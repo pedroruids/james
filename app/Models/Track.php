@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ActivityType;
 use App\Enums\Visibility;
+use Database\Factories\TrackFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
@@ -11,7 +12,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Um trilho gravado ou planeado (GPX/FIT). A geometria (PostGIS) está em
@@ -41,6 +41,7 @@ use Illuminate\Support\Facades\DB;
 #[Hidden(['geom', 'source_disk', 'source_path'])]
 class Track extends Model
 {
+    /** @use HasFactory<TrackFactory> */
     use HasFactory;
 
     protected function casts(): array
@@ -89,12 +90,12 @@ class Track extends Model
      */
     public function scopeInBbox(Builder $query, array $bbox): void
     {
-        $query->whereRaw('geom && ST_MakeEnvelope(?, ?, ?, ?, 4326)', array_values($bbox));
+        $query->whereRaw('geom && ST_MakeEnvelope(?, ?, ?, ?, 4326)', $bbox);
     }
 
     /**
-     * Junta a geometria como GeoJSON (coluna `geojson`). Com tolerância
-     * (graus), simplifica a linha para listas e mapas gerais.
+     * Junta a geometria como GeoJSON (coluna `geojson`) e a caixa envolvente.
+     * Com tolerância (graus), simplifica a linha para listas e mapas gerais.
      *
      * @param  Builder<Track>  $query
      */
@@ -104,10 +105,13 @@ class Track extends Model
             $query->select('tracks.*');
         }
 
-        $geom = $tolerance ? sprintf('ST_Simplify(geom, %F)', $tolerance) : 'geom';
+        if ($tolerance) {
+            $query->selectRaw('ST_AsGeoJSON(ST_Simplify(geom, ?), 6) AS geojson', [$tolerance]);
+        } else {
+            $query->selectRaw('ST_AsGeoJSON(geom, 6) AS geojson');
+        }
 
-        $query->addSelect(DB::raw("ST_AsGeoJSON({$geom}, 6) AS geojson"))
-            ->addSelect(DB::raw('ST_AsGeoJSON(ST_Envelope(geom)) AS bbox_geojson'));
+        $query->selectRaw('ST_XMin(geom) AS bbox_west, ST_YMin(geom) AS bbox_south, ST_XMax(geom) AS bbox_east, ST_YMax(geom) AS bbox_north');
     }
 
     /**
@@ -117,27 +121,29 @@ class Track extends Model
     {
         $raw = $this->getAttribute('geojson');
 
-        return $raw ? json_decode($raw, true) : null;
+        return is_string($raw) ? json_decode($raw, true) : null;
     }
 
     /**
+     * [oeste, sul, este, norte], disponível depois de withGeoJson().
+     *
      * @return array{0: float, 1: float, 2: float, 3: float}|null
      */
     public function bbox(): ?array
     {
-        $raw = $this->getAttribute('bbox_geojson');
-        if (! $raw) {
+        $values = [
+            $this->getAttribute('bbox_west'),
+            $this->getAttribute('bbox_south'),
+            $this->getAttribute('bbox_east'),
+            $this->getAttribute('bbox_north'),
+        ];
+
+        if (in_array(null, $values, true)) {
             return null;
         }
 
-        $geometry = json_decode($raw, true);
-        $coords = $geometry['type'] === 'Point'
-            ? [$geometry['coordinates']]
-            : $geometry['coordinates'][0];
+        [$west, $south, $east, $north] = array_map('floatval', $values);
 
-        $lons = array_column($coords, 0);
-        $lats = array_column($coords, 1);
-
-        return [min($lons), min($lats), max($lons), max($lats)];
+        return [$west, $south, $east, $north];
     }
 }

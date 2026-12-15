@@ -56,7 +56,7 @@ class Poi extends Model
      */
     public function scopeInBbox(Builder $query, array $bbox): void
     {
-        $query->whereRaw('location && ST_MakeEnvelope(?, ?, ?, ?, 4326)', array_values($bbox));
+        $query->whereRaw('location && ST_MakeEnvelope(?, ?, ?, ?, 4326)', $bbox);
     }
 
     /**
@@ -73,6 +73,8 @@ class Poi extends Model
 
     public function setLocation(float $lat, float $lon): static
     {
+        // Só números formatados por nós: seguro para interpolar.
+        // @phpstan-ignore argument.type
         $this->setAttribute('location', DB::raw(sprintf('ST_SetSRID(ST_MakePoint(%F, %F), 4326)', $lon, $lat)));
 
         return $this;

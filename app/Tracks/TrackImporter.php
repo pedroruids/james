@@ -49,6 +49,11 @@ class TrackImporter
     public function import(User $user, UploadedFile $file, array $attributes = []): Track
     {
         $contents = $file->get();
+
+        if (! is_string($contents)) {
+            throw new TrackParseException('Não foi possível ler o ficheiro.');
+        }
+
         $format = $this->detectFormat($contents)
             ?? throw new TrackParseException('Formato não suportado. Usa GPX ou FIT.');
 
@@ -83,6 +88,8 @@ class TrackImporter
                 'max_elevation_m' => $stats->maxElevationM,
                 'duration_s' => $stats->durationS,
                 'started_at' => $stats->startedAt,
+                // WKT só com números formatados por nós (ver lineStringZ()).
+                // @phpstan-ignore argument.type
                 'geom' => DB::raw(sprintf(
                     "ST_GeomFromText('%s', 4326)",
                     self::lineStringZ($parsed->points),

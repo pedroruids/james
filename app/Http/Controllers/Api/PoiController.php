@@ -23,8 +23,8 @@ class PoiController extends Controller
         $pois = Poi::query()
             ->approved()
             ->inBbox($bbox)
-            ->when($request->query('category'), fn ($q, $slug) => $q->whereHas(
-                'category', fn ($c) => $c->whereIn('slug', explode(',', $slug)),
+            ->when($request->string('category')->isNotEmpty(), fn ($q) => $q->whereHas(
+                'category', fn ($c) => $c->whereIn('slug', $request->string('category')->explode(',')),
             ))
             ->withCoordinates()
             ->with('category:id,slug,name,icon,group')

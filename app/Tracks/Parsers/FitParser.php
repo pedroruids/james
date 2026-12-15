@@ -78,7 +78,7 @@ class FitParser implements TrackParser
 
             $global = $definitions[$local]['global'];
 
-            if (isset($values[253]) && $global !== self::MSG_COURSE) {
+            if (is_int($values[253] ?? null) && $global !== self::MSG_COURSE) {
                 $lastTimestamp = $values[253];
             }
 
@@ -111,7 +111,7 @@ class FitParser implements TrackParser
             throw new TrackParseException('O ficheiro não é um FIT válido.');
         }
 
-        $dataSize = unpack('V', substr($this->data, 4, 4))[1];
+        $dataSize = $this->uint32(substr($this->data, 4, 4), false);
         $this->end = min($headerSize + $dataSize, strlen($this->data));
 
         return $headerSize;
@@ -124,7 +124,7 @@ class FitParser implements TrackParser
     {
         $this->pos++; // reservado
         $bigEndian = ord($this->take(1)) === 1;
-        $global = unpack($bigEndian ? 'n' : 'v', $this->take(2))[1];
+        $global = $this->uint16($this->take(2), $bigEndian);
         $count = ord($this->take(1));
 
         $fields = [];
@@ -174,7 +174,7 @@ class FitParser implements TrackParser
 
         // Nome do curso: string terminada em \0.
         if ($global === self::MSG_COURSE && $field === 5) {
-            return rtrim(strstr($bytes."\0", "\0", true));
+            return rtrim(explode("\0", $bytes, 2)[0]);
         }
 
         if ($size === 1) {
@@ -184,13 +184,13 @@ class FitParser implements TrackParser
         }
 
         if ($size === 2) {
-            $value = unpack($bigEndian ? 'n' : 'v', $bytes)[1];
+            $value = $this->uint16($bytes, $bigEndian);
 
             return $value === 0xFFFF ? null : $value;
         }
 
         if ($size === 4) {
-            $value = unpack($bigEndian ? 'N' : 'V', $bytes)[1];
+            $value = $this->uint32($bytes, $bigEndian);
 
             // Latitude/longitude são sint32.
             if ($global === self::MSG_RECORD && ($field === 0 || $field === 1)) {
@@ -198,7 +198,7 @@ class FitParser implements TrackParser
                     return null;
                 }
 
-                return $value >= 2 ** 31 ? $value - 2 ** 32 : $value;
+                return $value >= 0x80000000 ? $value - 0x100000000 : $value;
             }
 
             return $value === 0xFFFFFFFF ? null : $value;
@@ -212,28 +212,40 @@ class FitParser implements TrackParser
      */
     private function recordToPoint(array $values): ?TrackPoint
     {
-        if (! isset($values[0], $values[1])) {
+        $lat = $values[0] ?? null;
+        $lon = $values[1] ?? null;
+
+        if (! is_int($lat) || ! is_int($lon)) {
             return null; // registo sem GPS (ex.: em interior, só sensores)
         }
 
-        $elevation = null;
-        if (isset($values[78])) {
-            $elevation = $values[78] / 5 - 500;
-        } elseif (isset($values[2])) {
-            $elevation = $values[2] / 5 - 500;
-        }
-
-        $time = isset($values[253])
-            ? (new DateTimeImmutable)->setTimestamp($values[253] + self::FIT_EPOCH_OFFSET)
-            : null;
+        $altitude = $values[78] ?? $values[2] ?? null;
+        $timestamp = $values[253] ?? null;
+        $heartRate = $values[3] ?? null;
 
         return new TrackPoint(
-            lat: $values[0] * self::SEMICIRCLES_TO_DEGREES,
-            lon: $values[1] * self::SEMICIRCLES_TO_DEGREES,
-            elevation: $elevation,
-            time: $time,
-            heartRate: isset($values[3]) ? (int) $values[3] : null,
+            lat: $lat * self::SEMICIRCLES_TO_DEGREES,
+            lon: $lon * self::SEMICIRCLES_TO_DEGREES,
+            elevation: is_int($altitude) ? $altitude / 5 - 500 : null,
+            time: is_int($timestamp)
+                ? (new DateTimeImmutable)->setTimestamp($timestamp + self::FIT_EPOCH_OFFSET)
+                : null,
+            heartRate: is_int($heartRate) ? $heartRate : null,
         );
+    }
+
+    private function uint16(string $bytes, bool $bigEndian): int
+    {
+        $value = unpack($bigEndian ? 'n' : 'v', $bytes);
+
+        return is_array($value) && is_int($value[1]) ? $value[1] : throw new TrackParseException('Ficheiro FIT corrompido.');
+    }
+
+    private function uint32(string $bytes, bool $bigEndian): int
+    {
+        $value = unpack($bigEndian ? 'N' : 'V', $bytes);
+
+        return is_array($value) && is_int($value[1]) ? $value[1] : throw new TrackParseException('Ficheiro FIT corrompido.');
     }
 
     private function take(int $length): string

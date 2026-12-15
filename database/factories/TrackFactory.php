@@ -32,6 +32,7 @@ class TrackFactory extends Factory
             'source_path' => 'tracks/factory.gpx',
             'points_count' => 2,
             'distance_m' => 1000,
+            // @phpstan-ignore argument.type
             'geom' => DB::raw(sprintf(
                 "ST_GeomFromText('LINESTRING Z (%F %F 100, %F %F 120)', 4326)",
                 $lon, $lat, $lon + 0.01, $lat + 0.005,
