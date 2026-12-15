@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Dados de exemplo aproximados (Sé do Porto → Vilarinho), só para testes. -->
+<gpx version="1.1" creator="james-tests"
+     xmlns="http://www.topografix.com/GPX/1/1"
+     xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">
+  <metadata><name>Metadata name</name></metadata>
+  <trk>
+    <name>Caminho Português: Porto → Vilarinho</name>
+    <desc>Primeira etapa do Caminho Português Central.</desc>
+    <trkseg>
+      <trkpt lat="41.1429" lon="-8.6113"><ele>78</ele><time>2026-05-01T07:00:00Z</time>
+        <extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>96</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt>
+      <trkpt lat="41.1530" lon="-8.6180"><ele>95</ele><time>2026-05-01T07:20:00Z</time></trkpt>
+      <trkpt lat="41.1650" lon="-8.6260"><ele>112</ele><time>2026-05-01T07:45:00Z</time></trkpt>
+      <trkpt lat="41.1652" lon="-8.6262"><ele>113</ele><time>2026-05-01T07:46:00Z</time></trkpt>
+      <trkpt lat="41.2000" lon="-8.6450"><ele>90</ele><time>2026-05-01T08:40:00Z</time></trkpt>
+      <trkpt lat="41.2500" lon="-8.6500"><ele>120</ele><time>2026-05-01T09:50:00Z</time></trkpt>
+      <trkpt lat="41.2930" lon="-8.6400"><ele>65</ele><time>2026-05-01T11:00:00Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

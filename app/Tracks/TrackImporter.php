@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Tracks;
+
+use App\Enums\ActivityType;
+use App\Enums\Visibility;
+use App\Models\Track;
+use App\Models\User;
+use App\Tracks\Parsers\FitParser;
+use App\Tracks\Parsers\GpxParser;
+use App\Tracks\Parsers\TrackParser;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+class TrackImporter
+{
+    /**
+     * Deteta o formato pelo conteúdo (não pela extensão).
+     */
+    public function detectFormat(string $contents): ?string
+    {
+        if (strlen($contents) >= 12 && substr($contents, 8, 4) === '.FIT') {
+            return 'fit';
+        }
+
+        if (preg_match('/<gpx[\s>]/i', substr($contents, 0, 4096))) {
+            return 'gpx';
+        }
+
+        return null;
+    }
+
+    public function parser(string $format): TrackParser
+    {
+        return match ($format) {
+            'gpx' => new GpxParser,
+            'fit' => new FitParser,
+            default => throw new TrackParseException('Formato não suportado. Usa GPX ou FIT.'),
+        };
+    }
+
+    /**
+     * @param  array{name?: ?string, description?: ?string, activity_type?: ?string, visibility?: ?string}  $attributes
+     *
+     * @throws TrackParseException
+     */
+    public function import(User $user, UploadedFile $file, array $attributes = []): Track
+    {
+        $contents = $file->get();
+        $format = $this->detectFormat($contents)
+            ?? throw new TrackParseException('Formato não suportado. Usa GPX ou FIT.');
+
+        $parsed = $this->parser($format)->parse($contents);
+        $stats = TrackStatistics::fromPoints($parsed->points);
+
+        $disk = config('james.tracks_disk');
+        $path = sprintf('tracks/%d/%s.%s', $user->id, Str::ulid(), $format);
+        Storage::disk($disk)->put($path, $contents);
+
+        $name = $attributes['name'] ?? null ?: $parsed->name
+            ?: pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) ?: 'Trilho sem nome';
+
+        return DB::transaction(function () use ($user, $attributes, $parsed, $stats, $format, $disk, $path, $name) {
+            $track = new Track([
+                'name' => Str::limit($name, 250, ''),
+                'description' => $attributes['description'] ?? null ?: $parsed->description,
+                'activity_type' => $attributes['activity_type'] ?? null ?: ActivityType::Other->value,
+                'visibility' => $attributes['visibility'] ?? null ?: Visibility::Public->value,
+            ]);
+
+            $track->forceFill([
+                'user_id' => $user->id,
+                'source_format' => $format,
+                'source_disk' => $disk,
+                'source_path' => $path,
+                'points_count' => count($parsed->points),
+                'distance_m' => $stats->distanceM,
+                'elevation_gain_m' => $stats->elevationGainM,
+                'elevation_loss_m' => $stats->elevationLossM,
+                'min_elevation_m' => $stats->minElevationM,
+                'max_elevation_m' => $stats->maxElevationM,
+                'duration_s' => $stats->durationS,
+                'started_at' => $stats->startedAt,
+                'geom' => DB::raw(sprintf(
+                    "ST_GeomFromText('%s', 4326)",
+                    self::lineStringZ($parsed->points),
+                )),
+            ])->save();
+
+            return $track->refresh();
+        });
+    }
+
+    /**
+     * WKT só com números formatados por nós, portanto seguro para interpolar.
+     *
+     * @param  list<TrackPoint>  $points
+     */
+    public static function lineStringZ(array $points): string
+    {
+        $coords = array_map(
+            fn (TrackPoint $p) => sprintf('%.7F %.7F %.1F', $p->lon, $p->lat, $p->elevation ?? 0),
+            $points,
+        );
+
+        return 'LINESTRING Z ('.implode(',', $coords).')';
+    }
+}

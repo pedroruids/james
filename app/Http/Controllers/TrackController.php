@@ -1,0 +1,95 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\ActivityType;
+use App\Http\Requests\Tracks\StoreTrackRequest;
+use App\Http\Resources\TrackResource;
+use App\Models\Track;
+use App\Tracks\TrackImporter;
+use App\Tracks\TrackParseException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class TrackController extends Controller
+{
+    /** Simplificação (graus, ~10 m) das linhas na lista/mapa geral. */
+    private const LIST_TOLERANCE = 0.0001;
+
+    public function index(Request $request): Response
+    {
+        $tracks = Track::query()
+            ->visibleTo($request->user())
+            ->when($request->query('activity'), fn ($q, $type) => $q->where('activity_type', $type))
+            ->withGeoJson(self::LIST_TOLERANCE)
+            ->with('user:id,name')
+            ->latest()
+            ->paginate(50)
+            ->withQueryString();
+
+        return Inertia::render('tracks/index', [
+            'tracks' => TrackResource::collection($tracks),
+            'activityTypes' => ActivityType::options(),
+            'filters' => ['activity' => $request->query('activity')],
+        ]);
+    }
+
+    public function create(): Response
+    {
+        return Inertia::render('tracks/create', [
+            'activityTypes' => ActivityType::options(),
+            'maxUploadKb' => config('james.max_upload_kb'),
+        ]);
+    }
+
+    public function store(StoreTrackRequest $request, TrackImporter $importer): RedirectResponse
+    {
+        try {
+            $track = $importer->import(
+                $request->user(),
+                $request->file('file'),
+                $request->safe()->except('file'),
+            );
+        } catch (TrackParseException $e) {
+            return back()->withErrors(['file' => $e->getMessage()]);
+        }
+
+        return to_route('tracks.show', $track);
+    }
+
+    public function show(Request $request, int $track): Response
+    {
+        $model = Track::query()->withGeoJson()->with('user:id,name')->findOrFail($track);
+
+        Gate::authorize('view', $model);
+
+        return Inertia::render('tracks/show', [
+            'track' => (new TrackResource($model))->resolve($request),
+            'canDelete' => $request->user()?->can('delete', $model) ?? false,
+        ]);
+    }
+
+    public function download(Track $track): StreamedResponse
+    {
+        Gate::authorize('view', $track);
+
+        $filename = str($track->name)->slug()->append('.', $track->source_format)->toString();
+
+        return Storage::disk($track->source_disk)->download($track->source_path, $filename);
+    }
+
+    public function destroy(Track $track): RedirectResponse
+    {
+        Gate::authorize('delete', $track);
+
+        Storage::disk($track->source_disk)->delete($track->source_path);
+        $track->delete();
+
+        return to_route('tracks.index');
+    }
+}
