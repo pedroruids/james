@@ -3,7 +3,7 @@ import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { legColors, poiGroups } from '@/lib/itinerary';
-import { mapStyle } from '@/lib/map-style';
+import { createMap, mapStyle } from '@/lib/map-style';
 import type { Bbox, PoiFeature, PoiGroup } from '@/types';
 
 const PORTUGAL: Bbox = [-9.6, 36.9, -6.1, 42.2];
@@ -59,7 +59,7 @@ export function PoiMap({
         }
 
         const start = center ?? marker;
-        const map = new maplibregl.Map({
+        const map = createMap({
             container: container.current,
             style: mapStyle,
             ...(start
@@ -74,6 +74,11 @@ export function PoiMap({
             interactive,
             attributionControl: { compact: true },
         });
+
+        if (!map) {
+            return;
+        }
+
         mapRef.current = map;
 
         if (interactive) {

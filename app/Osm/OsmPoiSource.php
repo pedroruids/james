@@ -4,6 +4,7 @@ namespace App\Osm;
 
 use App\Models\Itinerary;
 use Closure;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -23,6 +24,12 @@ class OsmPoiSource
     private const EDGE = 0.004;
 
     private const USER_AGENT = 'james/1.0 (plataforma de trilhos)';
+
+    /** Tentativas por pedido quando o serviço está ocupado (429, 502–504) ou a ligação cai. */
+    private const ATTEMPTS = 6;
+
+    /** Espera máxima (s) entre tentativas, mesmo que o Retry-After peça mais. */
+    private const MAX_WAIT_S = 300;
 
     /** Etiquetas que interessam (para o Overpass). */
     private const FILTERS = [
@@ -53,8 +60,8 @@ class OsmPoiSource
             $box = sprintf('%.5F,%.5F,%.5F,%.5F', $s, $w, $n, $e);
             $parts = implode('', array_map(fn (string $f) => "nwr[{$f}]({$box});", self::FILTERS));
 
-            $response = Http::timeout(180)->withUserAgent(self::USER_AGENT)->asForm()
-                ->post($this->overpassUrl, ['data' => "[out:xml][timeout:120];({$parts});out center tags;"]);
+            $response = $this->send(fn () => Http::timeout(180)->withUserAgent(self::USER_AGENT)->asForm()
+                ->post($this->overpassUrl, ['data' => "[out:xml][timeout:120];({$parts});out center tags;"]), $progress);
 
             array_push($features, ...OsmFeature::fromXml($this->body($response, 'Overpass')));
             $this->pause();
@@ -74,7 +81,7 @@ class OsmPoiSource
 
         foreach (array_values($tiles) as $i => $tile) {
             $progress?->__invoke(sprintf('Mosaico %d de %d…', $i + 1, count($tiles)));
-            array_push($features, ...$this->apiBox($tile, 0));
+            array_push($features, ...$this->apiBox($tile, 0, $progress));
         }
 
         return $features;
@@ -82,12 +89,13 @@ class OsmPoiSource
 
     /**
      * @param  array{0: float, 1: float, 2: float, 3: float}  $box  [oeste, sul, este, norte]
+     * @param  (Closure(string): void)|null  $progress
      * @return list<OsmFeature>
      */
-    private function apiBox(array $box, int $depth): array
+    private function apiBox(array $box, int $depth, ?Closure $progress = null): array
     {
-        $response = Http::timeout(120)->withUserAgent(self::USER_AGENT)
-            ->get($this->apiUrl.'/map', ['bbox' => sprintf('%.5F,%.5F,%.5F,%.5F', ...$box)]);
+        $response = $this->send(fn () => Http::timeout(120)->withUserAgent(self::USER_AGENT)
+            ->get($this->apiUrl.'/map', ['bbox' => sprintf('%.5F,%.5F,%.5F,%.5F', ...$box)]), $progress);
         $this->pause();
 
         // 400: demasiados nós (cidades). Dividimos em quatro.
@@ -97,10 +105,10 @@ class OsmPoiSource
             $my = ($s + $n) / 2;
 
             return [
-                ...$this->apiBox([$w, $s, $mx, $my], $depth + 1),
-                ...$this->apiBox([$mx, $s, $e, $my], $depth + 1),
-                ...$this->apiBox([$w, $my, $mx, $n], $depth + 1),
-                ...$this->apiBox([$mx, $my, $e, $n], $depth + 1),
+                ...$this->apiBox([$w, $s, $mx, $my], $depth + 1, $progress),
+                ...$this->apiBox([$mx, $s, $e, $my], $depth + 1, $progress),
+                ...$this->apiBox([$w, $my, $mx, $n], $depth + 1, $progress),
+                ...$this->apiBox([$mx, $my, $e, $n], $depth + 1, $progress),
             ];
         }
 
@@ -186,6 +194,47 @@ class OsmPoiSource
             SQL, [$itinerary->id]);
 
         return array_values(array_map(fn ($r) => [(float) $r->lon, (float) $r->lat], $rows));
+    }
+
+    /**
+     * Faz o pedido e repete-o, com espera crescente, enquanto o serviço disser que está
+     * ocupado (429 com Retry-After, 502–504) ou a ligação falhar.
+     *
+     * @param  Closure(): Response  $request
+     * @param  (Closure(string): void)|null  $progress
+     */
+    private function send(Closure $request, ?Closure $progress = null): Response
+    {
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                $response = $request();
+
+                if (! in_array($response->status(), [429, 502, 503, 504], true) || $attempt >= self::ATTEMPTS) {
+                    return $response;
+                }
+
+                $wait = $this->retryWait($attempt, $response->header('Retry-After'));
+                $progress?->__invoke("Serviço ocupado ({$response->status()}): nova tentativa daqui a {$wait} s…");
+            } catch (ConnectionException $e) {
+                if ($attempt >= self::ATTEMPTS) {
+                    throw $e;
+                }
+
+                $wait = $this->retryWait($attempt, '');
+                $progress?->__invoke("Ligação falhou: nova tentativa daqui a {$wait} s…");
+            }
+
+            if ($this->pauseMs > 0) {
+                sleep($wait);
+            }
+        }
+    }
+
+    private function retryWait(int $attempt, string $retryAfter): int
+    {
+        $wait = ctype_digit($retryAfter) ? (int) $retryAfter : 15 * 2 ** ($attempt - 1);
+
+        return max(1, min(self::MAX_WAIT_S, $wait));
     }
 
     private function body(Response $response, string $service): string

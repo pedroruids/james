@@ -115,9 +115,15 @@ Artisan::command('james:pois-osm {rota : Slug da rota}
     }
 
     $progress = fn (string $message) => $this->line($message);
-    $features = $fonte === 'api'
-        ? $source->viaApi($itinerary, $progress)
-        : $source->viaOverpass($itinerary, $progress);
+    try {
+        $features = $fonte === 'api'
+            ? $source->viaApi($itinerary, $progress)
+            : $source->viaOverpass($itinerary, $progress);
+    } catch (RuntimeException $e) {
+        $this->error($e->getMessage().' Nada foi importado.');
+
+        return 1;
+    }
 
     $distance = is_numeric($this->option('distancia')) ? (float) $this->option('distancia') : 300.0;
     $stats = $importer->import($features, $itinerary, $distance);
