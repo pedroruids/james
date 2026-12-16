@@ -25,3 +25,75 @@ export const mapStyle: string | StyleSpecification = maptilerKey
           },
           layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
       };
+
+/**
+ * Cria o mapa sem deixar um erro do MapLibre (ex.: browser sem WebGL2) deitar abaixo
+ * a página inteira: nesse caso mostra uma mensagem no lugar do mapa e devolve null.
+ * Erros a carregar o estilo (chave do MapTiler, rede) também aparecem por cima do mapa.
+ */
+export function createMap(
+    options: maplibregl.MapOptions,
+): maplibregl.Map | null {
+    const container = options.container as HTMLElement;
+    let map: maplibregl.Map;
+
+    try {
+        map = new maplibregl.Map(options);
+    } catch (error) {
+        console.error(error);
+        showMapMessage(
+            container,
+            isWebGlError(error)
+                ? 'O mapa precisa de WebGL2, que este browser não tem ativo. Experimenta outro browser ou ativa a aceleração gráfica.'
+                : `Não foi possível abrir o mapa: ${errorText(error)}`,
+        );
+
+        return null;
+    }
+
+    let styleLoaded = false;
+    map.once('style.load', () => {
+        styleLoaded = true;
+        container.querySelector('[data-map-message]')?.remove();
+    });
+    map.on('error', (event) => {
+        console.error(event.error);
+
+        if (!styleLoaded) {
+            showMapMessage(
+                container,
+                `Não foi possível carregar o mapa base: ${errorText(event.error)}`,
+            );
+        }
+    });
+
+    return map;
+}
+
+function showMapMessage(container: HTMLElement, text: string): void {
+    container.querySelector('[data-map-message]')?.remove();
+
+    if (getComputedStyle(container).position === 'static') {
+        container.style.position = 'relative';
+    }
+
+    const box = document.createElement('div');
+    box.dataset.mapMessage = '';
+    box.setAttribute('role', 'alert');
+    box.className =
+        'absolute inset-0 z-10 flex items-center justify-center bg-muted p-6 text-center text-sm text-muted-foreground';
+    box.textContent = text;
+    container.appendChild(box);
+}
+
+function isWebGlError(error: unknown): boolean {
+    return /webgl/i.test(errorText(error));
+}
+
+function errorText(error: unknown): string {
+    if (error instanceof Error) {
+        return error.message;
+    }
+
+    return String(error ?? 'erro desconhecido');
+}

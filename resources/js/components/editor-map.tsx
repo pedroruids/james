@@ -3,7 +3,7 @@ import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { legColors } from '@/lib/itinerary';
-import { mapStyle } from '@/lib/map-style';
+import { createMap, mapStyle } from '@/lib/map-style';
 import type { CandidateTrack, EditorSegment } from '@/lib/track-editor';
 import { joinedSegments, segmentCoordinates } from '@/lib/track-editor';
 import type { Bbox } from '@/types';
@@ -50,7 +50,7 @@ export function EditorMap({
             return;
         }
 
-        const map = new maplibregl.Map({
+        const map = createMap({
             container: container.current,
             style: mapStyle,
             bounds: initialBbox ?? PORTUGAL,
@@ -58,6 +58,11 @@ export function EditorMap({
             attributionControl: { compact: true },
             doubleClickZoom: false,
         });
+
+        if (!map) {
+            return;
+        }
+
         mapRef.current = map;
         map.addControl(new maplibregl.NavigationControl(), 'top-right');
         map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }));

@@ -1,7 +1,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import * as maplibregl from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
-import { mapStyle } from '@/lib/map-style';
+import { createMap, mapStyle } from '@/lib/map-style';
 import type { Bbox, Track } from '@/types';
 
 const PORTUGAL: Bbox = [-9.6, 36.9, -6.1, 42.2];
@@ -22,12 +22,16 @@ export function TrackMap({ tracks, onSelect, className }: Props) {
             return;
         }
 
-        const map = new maplibregl.Map({
+        const map = createMap({
             container: container.current,
             style: mapStyle,
             bounds: unionBbox(tracks) ?? PORTUGAL,
             fitBoundsOptions: { padding: 40, maxZoom: 15 },
         });
+
+        if (!map) {
+            return;
+        }
 
         map.addControl(new maplibregl.NavigationControl(), 'top-right');
         map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }));
