@@ -1,0 +1,181 @@
+<?php
+
+namespace App\Itineraries;
+
+use App\Models\Itinerary;
+use App\Models\ItineraryEntry;
+use App\Models\ItineraryTrack;
+use App\Models\Track;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
+
+/**
+ * Prepara uma rota (tracks, totais, feed, POIs à volta) para as páginas e a API.
+ */
+class ItineraryPresenter
+{
+    /** Simplificação das linhas (graus, ~5 m): mantém a forma e a altimetria. */
+    private const TOLERANCE = 0.00005;
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function summary(Itinerary $itinerary): array
+    {
+        return [
+            'id' => $itinerary->id,
+            'slug' => $itinerary->slug,
+            'name' => $itinerary->name,
+            'description' => $itinerary->description,
+            'activity_type' => $itinerary->activity_type->value,
+            'activity_label' => $itinerary->activity_type->label(),
+            'visibility' => $itinerary->visibility->value,
+            'user' => $itinerary->relationLoaded('user')
+                ? ['id' => $itinerary->user->id, 'name' => $itinerary->user->name]
+                : null,
+            'created_at' => $itinerary->created_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function full(Itinerary $itinerary): array
+    {
+        $itinerary->loadMissing('user:id,name');
+        $legs = $itinerary->legs()->get();
+        $tracks = Track::query()
+            ->whereIn('id', $legs->pluck('track_id'))
+            ->withGeoJson(self::TOLERANCE)
+            ->get()
+            ->keyBy('id');
+
+        $labels = $this->labels($legs);
+        $stages = $legs->where('kind', ItineraryTrack::KIND_STAGE);
+
+        return [
+            ...$this->summary($itinerary),
+            'totals' => [
+                'stages' => $stages->count(),
+                'optional' => $legs->count() - $stages->count(),
+                'distance_m' => round($stages->sum(fn (ItineraryTrack $l) => $tracks[$l->track_id]->distance_m ?? 0), 1),
+                'elevation_gain_m' => round($stages->sum(fn (ItineraryTrack $l) => $tracks[$l->track_id]->elevation_gain_m ?? 0)),
+            ],
+            'legs' => $legs->map(function (ItineraryTrack $leg) use ($tracks, $labels) {
+                /** @var Track $track */
+                $track = $tracks[$leg->track_id];
+
+                return [
+                    'id' => $leg->id,
+                    'kind' => $leg->kind,
+                    'position' => $leg->position,
+                    'day' => $leg->day,
+                    'label' => $labels[$leg->id],
+                    'name' => $leg->name ?? $track->name,
+                    'alternative_to_id' => $leg->alternative_to_id,
+                    'alternative_to_label' => $leg->alternative_to_id ? ($labels[$leg->alternative_to_id] ?? null) : null,
+                    'track' => [
+                        'id' => $track->id,
+                        'name' => $track->name,
+                        'distance_m' => $track->distance_m,
+                        'elevation_gain_m' => $track->elevation_gain_m,
+                        'elevation_loss_m' => $track->elevation_loss_m,
+                        'max_elevation_m' => $track->max_elevation_m,
+                        'bbox' => $track->bbox(),
+                        'geometry' => $track->geoJsonGeometry(),
+                    ],
+                ];
+            })->values()->all(),
+            'entries' => $this->entries($itinerary, $labels),
+            'poi_groups' => $this->poiGroups($itinerary),
+        ];
+    }
+
+    /**
+     * "Dia 1", "Dia 2"... para etapas e "Variante 1", "Variante 2"... para opcionais.
+     *
+     * @param  Collection<int, ItineraryTrack>  $legs
+     * @return array<int, string>
+     */
+    public function labels(Collection $legs): array
+    {
+        $labels = [];
+        $optional = 0;
+
+        foreach ($legs as $leg) {
+            $labels[$leg->id] = $leg->kind === ItineraryTrack::KIND_STAGE
+                ? 'Dia '.$leg->day
+                : 'Variante '.++$optional;
+        }
+
+        return $labels;
+    }
+
+    /**
+     * @param  array<int, string>  $labels
+     * @return list<array<string, mixed>>
+     */
+    private function entries(Itinerary $itinerary, array $labels): array
+    {
+        return array_values(ItineraryEntry::query()
+            ->where('itinerary_id', $itinerary->id)
+            ->withCoordinates()
+            ->with(['user:id,name', 'poi.category'])
+            ->latest()
+            ->latest('id')
+            ->get()
+            ->map(fn (ItineraryEntry $entry) => [
+                'id' => $entry->id,
+                'type' => $entry->type,
+                'title' => $entry->title,
+                'body' => $entry->body,
+                'leg_id' => $entry->itinerary_track_id,
+                'leg_label' => $entry->itinerary_track_id ? ($labels[$entry->itinerary_track_id] ?? null) : null,
+                'lat' => $entry->getAttribute('lat') !== null ? (float) $entry->getAttribute('lat') : null,
+                'lon' => $entry->getAttribute('lon') !== null ? (float) $entry->getAttribute('lon') : null,
+                'poi' => $entry->poi ? [
+                    'id' => $entry->poi->id,
+                    'name' => $entry->poi->name,
+                    'category' => $entry->poi->category->name,
+                    'status' => $entry->poi->status,
+                ] : null,
+                'photo_url' => $entry->photo_path
+                    ? URL::route('itinerary-entries.photo', $entry)
+                    : null,
+                'user' => ['id' => $entry->user->id, 'name' => $entry->user->name],
+                'created_at' => $entry->created_at?->toIso8601String(),
+            ])
+            ->all());
+    }
+
+    /**
+     * POIs aprovados a menos de `james.poi_corridor_m` metros de cada track,
+     * contados por grupo (dormir, comer, ver, serviços).
+     *
+     * @return array<int, array<string, int>>
+     */
+    private function poiGroups(Itinerary $itinerary): array
+    {
+        $rows = DB::select(
+            <<<'SQL'
+                SELECT it.id AS leg_id, pc."group" AS grp, COUNT(DISTINCT p.id) AS total
+                FROM itinerary_tracks it
+                JOIN tracks t ON t.id = it.track_id
+                JOIN pois p ON p.status = 'approved'
+                    AND ST_DWithin(p.location::geography, ST_Force2D(t.geom)::geography, ?)
+                JOIN poi_categories pc ON pc.id = p.poi_category_id
+                WHERE it.itinerary_id = ?
+                GROUP BY it.id, pc."group"
+                SQL,
+            [config('james.poi_corridor_m'), $itinerary->id],
+        );
+
+        $groups = [];
+        foreach ($rows as $row) {
+            $groups[(int) $row->leg_id][(string) $row->grp] = (int) $row->total;
+        }
+
+        return $groups;
+    }
+}

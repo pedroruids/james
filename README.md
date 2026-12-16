@@ -56,7 +56,7 @@ Os testes usam a base `james_test` em PostgreSQL (o PostGIS é obrigatório).
 
 ## Próximos passos
 
-1. Páginas de rotas: criar rota, juntar tracks como etapas ou opcionais, feed.
+1. Editor de trilhos: desenhar e reutilizar troços de outros trilhos.
 2. POIs: mapa com camadas por categoria, propostas da comunidade e aprovação.
 3. Ficheiros no Wasabi (S3) e deploy no VPS OVH via Ploi.
 4. Piloto: Caminho Português Central.

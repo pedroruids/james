@@ -4,8 +4,12 @@
 - PostgreSQL + PostGIS é obrigatório (também nos testes: base `james_test`). Não usar SQLite.
 - Geometrias: `tracks.geom` é `geometry(LineStringZ, 4326)`; POIs em `geometry(Point, 4326)`.
   Nunca serializar a coluna diretamente: usar os scopes `withGeoJson()` / `withCoordinates()`.
-- "Rota" no produto = model `Itinerary` (evita confusão com `Route` do Laravel).
+- "Rota" no produto = model `Itinerary` (evita confusão com `Route` do Laravel). URLs em português (`/rotas`, `/rotas/{slug}/planear`).
+  Tracks da rota em `ItineraryTrack` (`kind` stage|optional); depois de mexer na ordem/tipo chamar `renumber()`.
+  Props das páginas e da API saem de `App\Itineraries\ItineraryPresenter`.
+- Design de referência (cores, letras): verde `forest` #1E4634, amarelo `caminho` #F2B705, laranja `variant` #B4501C; Inter + Space Grotesk (`font-display`).
 - Leitores GPX/FIT em `app/Tracks/Parsers`, sem dependências externas. Testes em `tests/Unit/Tracks`;
   `tests/Support/FitFileBuilder.php` gera ficheiros FIT para testes.
 - As helpers de rotas do frontend (`resources/js/routes`, `resources/js/actions`) são geradas pelo Wayfinder no build.
-- O worker do MapLibre tem de ser indicado com `setWorkerUrl` (ver `components/track-map.tsx`).
+- O worker do MapLibre é indicado com `setWorkerUrl` em `lib/map-style.ts`. O MapLibre põe `position: relative`
+  no contentor: posiciona um div à volta, não o contentor do mapa.

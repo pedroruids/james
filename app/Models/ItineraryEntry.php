@@ -4,8 +4,10 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Entrada do feed de uma rota: nota, POI ou foto, opcionalmente com local.
@@ -14,12 +16,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $itinerary_id
  * @property int $user_id
  * @property string $type
+ * @property int|null $itinerary_track_id
+ * @property string|null $title
  * @property string|null $body
  * @property int|null $poi_id
  * @property string|null $photo_disk
  * @property string|null $photo_path
  */
-#[Fillable(['type', 'body', 'poi_id'])]
+#[Fillable(['type', 'title', 'body', 'poi_id', 'itinerary_track_id'])]
 #[Hidden(['location', 'photo_disk', 'photo_path'])]
 class ItineraryEntry extends Model
 {
@@ -51,5 +55,34 @@ class ItineraryEntry extends Model
     public function poi(): BelongsTo
     {
         return $this->belongsTo(Poi::class);
+    }
+
+    /**
+     * @return BelongsTo<ItineraryTrack, $this>
+     */
+    public function leg(): BelongsTo
+    {
+        return $this->belongsTo(ItineraryTrack::class, 'itinerary_track_id');
+    }
+
+    /**
+     * @param  Builder<ItineraryEntry>  $query
+     */
+    public function scopeWithCoordinates(Builder $query): void
+    {
+        if ($query->getQuery()->columns === null) {
+            $query->select('itinerary_entries.*');
+        }
+
+        $query->selectRaw('ST_Y(location) AS lat, ST_X(location) AS lon');
+    }
+
+    public function setLocation(float $lat, float $lon): static
+    {
+        // Só números formatados por nós: seguro para interpolar.
+        // @phpstan-ignore argument.type
+        $this->setAttribute('location', DB::raw(sprintf('ST_SetSRID(ST_MakePoint(%F, %F), 4326)', $lon, $lat)));
+
+        return $this;
     }
 }

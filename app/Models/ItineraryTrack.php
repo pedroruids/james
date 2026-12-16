@@ -58,4 +58,17 @@ class ItineraryTrack extends Model
     {
         return $this->hasMany(self::class, 'alternative_to_id');
     }
+
+    /**
+     * @return HasMany<ItineraryEntry, $this>
+     */
+    public function entries(): HasMany
+    {
+        return $this->hasMany(ItineraryEntry::class);
+    }
+
+    public function isOptional(): bool
+    {
+        return $this->kind === self::KIND_OPTIONAL;
+    }
 }
