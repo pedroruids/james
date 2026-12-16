@@ -5,11 +5,16 @@ namespace App\Providers;
 use App\Models\Itinerary;
 use App\Models\Poi;
 use App\Models\User;
+use App\Routing\BRouter;
+use App\Terrain\CopernicusDem;
+use App\Terrain\ElevationProvider;
+use App\Terrain\NullElevationProvider;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -20,7 +25,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(ElevationProvider::class, fn () => config('services.dem.enabled')
+            ? new CopernicusDem((string) config('services.dem.url'), Storage::disk('local'))
+            : new NullElevationProvider);
+
+        $this->app->singleton(BRouter::class, fn () => new BRouter(
+            config('services.brouter.url') ?: null,
+            (int) config('services.brouter.timeout', 20),
+        ));
     }
 
     /**

@@ -15,11 +15,13 @@ import type {
     CandidateTrack,
     Coordinate,
     EditorSegment,
+    RoutingOptions,
 } from '@/lib/track-editor';
 import {
     composedLine,
     gainAndLoss,
     joinedSegments,
+    lastPoint,
     lineDistance,
     payloadSegments,
 } from '@/lib/track-editor';
@@ -38,6 +40,7 @@ type Props = {
         kind: 'stage' | 'optional';
     } | null;
     initialBbox: Bbox | null;
+    routing: RoutingOptions;
 };
 
 type Mode = 'draw' | 'reuse';
@@ -48,6 +51,7 @@ export default function TrackEditor({
     activityTypes,
     itinerary,
     initialBbox,
+    routing,
 }: Props) {
     const [segments, setSegments] = useState<EditorSegment[]>([]);
     const [history, setHistory] = useState<EditorSegment[][]>([]);
@@ -59,6 +63,8 @@ export default function TrackEditor({
     const [candidates, setCandidates] = useState<CandidateTrack[]>([]);
     const [hint, setHint] = useState<string | null>(null);
     const [slicing, setSlicing] = useState(false);
+    const [follow, setFollow] = useState(routing.available);
+    const [profile, setProfile] = useState(routing.profile);
 
     const form = useForm({
         name: '',
@@ -105,6 +111,44 @@ export default function TrackEditor({
     }, []);
     useEffect(() => () => clearTimeout(viewTimer.current), []);
 
+    /** Caminho entre dois pontos pelos trilhos e estradas (BRouter). */
+    const snap = async (
+        from: Coordinate,
+        to: [number, number],
+    ): Promise<Coordinate[] | null> => {
+        try {
+            const response = await fetch(
+                TrackEditorController.snap.url({
+                    query: {
+                        from: `${from[0]},${from[1]}`,
+                        to: `${to[0]},${to[1]}`,
+                        profile,
+                    },
+                }),
+                { headers: { Accept: 'application/json' } },
+            );
+            const body = (await response.json()) as {
+                coordinates?: Coordinate[];
+                message?: string;
+            };
+
+            if (response.ok && body.coordinates?.length) {
+                // O primeiro ponto é o fim do troço anterior.
+                return body.coordinates.slice(1);
+            }
+
+            setHint(
+                `${body.message ?? 'Não foi possível seguir os caminhos.'} Liguei em linha reta.`,
+            );
+        } catch {
+            setHint(
+                'O encaixe nos caminhos não respondeu. Liguei em linha reta.',
+            );
+        }
+
+        return null;
+    };
+
     const onMapClick = async (
         point: [number, number],
         trackId: number | null,
@@ -112,9 +156,41 @@ export default function TrackEditor({
         setHint(null);
 
         if (mode === 'draw') {
+            const start = lastPoint(segments);
+
+            if (follow && routing.available && start) {
+                setSlicing(true);
+                const snapped = await snap(start, point);
+                setSlicing(false);
+
+                if (snapped) {
+                    const last = segments[segments.length - 1];
+                    change(
+                        last?.kind === 'drawn' && last.snapped
+                            ? [
+                                  ...segments.slice(0, -1),
+                                  {
+                                      ...last,
+                                      points: [...last.points, ...snapped],
+                                  },
+                              ]
+                            : [
+                                  ...segments,
+                                  {
+                                      kind: 'drawn',
+                                      snapped: true,
+                                      points: snapped,
+                                  },
+                              ],
+                    );
+
+                    return;
+                }
+            }
+
             const last = segments[segments.length - 1];
             change(
-                last?.kind === 'drawn'
+                last?.kind === 'drawn' && !last.snapped
                     ? [
                           ...segments.slice(0, -1),
                           { ...last, points: [...last.points, point] },
@@ -268,9 +344,52 @@ export default function TrackEditor({
                         ))}
                     </div>
 
+                    {mode === 'draw' && (
+                        <div className="space-y-2 rounded-lg border p-3 text-sm">
+                            <label className="flex items-center gap-2 font-semibold">
+                                <input
+                                    type="checkbox"
+                                    className="size-4 accent-[#1E4634]"
+                                    checked={follow && routing.available}
+                                    disabled={!routing.available}
+                                    onChange={(e) =>
+                                        setFollow(e.target.checked)
+                                    }
+                                />
+                                Seguir caminhos
+                            </label>
+                            {routing.available ? (
+                                <select
+                                    aria-label="Tipo de caminho"
+                                    className={selectClass}
+                                    value={profile}
+                                    disabled={!follow}
+                                    onChange={(e) => setProfile(e.target.value)}
+                                >
+                                    {routing.profiles.map((p) => (
+                                        <option key={p.value} value={p.value}>
+                                            {p.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            ) : (
+                                <p className="text-xs text-muted-foreground">
+                                    O encaixe nos caminhos ainda não está ligado
+                                    neste servidor: a linha vai em reta e a
+                                    altitude vem do modelo de terreno ao
+                                    guardar.
+                                </p>
+                            )}
+                        </div>
+                    )}
+
                     <p className="rounded-lg border border-dashed p-3 text-sm">
                         {mode === 'draw' ? (
-                            'Clica no mapa para acrescentar pontos. A linha continua a partir do fim do trilho.'
+                            follow && routing.available ? (
+                                'Clica no mapa para onde queres ir: a linha segue os caminhos e estradas a partir do fim do trilho.'
+                            ) : (
+                                'Clica no mapa para acrescentar pontos. A linha continua em reta a partir do fim do trilho.'
+                            )
                         ) : pending ? (
                             <>
                                 Início marcado em{' '}
@@ -363,12 +482,16 @@ export default function TrackEditor({
                                             }}
                                         >
                                             {segment.kind === 'drawn'
-                                                ? 'DESENHADO POR TI'
+                                                ? segment.snapped
+                                                    ? 'PELOS CAMINHOS'
+                                                    : 'DESENHADO POR TI'
                                                 : 'REUTILIZADO'}
                                         </span>
                                         <p className="truncate font-medium">
                                             {segment.kind === 'drawn'
-                                                ? `${segment.points.length} ${segment.points.length === 1 ? 'ponto' : 'pontos'}`
+                                                ? segment.snapped
+                                                    ? 'Encaixado nos caminhos'
+                                                    : `${segment.points.length} ${segment.points.length === 1 ? 'ponto' : 'pontos'}`
                                                 : segment.track_name}
                                         </p>
                                         {segment.kind === 'reused' && (

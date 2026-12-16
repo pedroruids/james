@@ -17,3 +17,5 @@
   no contentor: posiciona um div à volta, não o contentor do mapa.
 - POIs: `status` pending|approved|rejected; usar `Poi::visibleTo($user)` e `PoiPolicy`. Moderação com `$poi->review()`
   e gate `moderate` (`users.is_admin`, comando `james:admin`). Avaliações via trait `HasRatings` (morph map `poi`, `itinerary`).
+- Altitude: `App\Terrain\ElevationProvider` (Copernicus DEM; `NullElevationProvider` nos testes, `DEM_ENABLED=false`).
+  Encaixe: `App\Routing\BRouter` (`BROUTER_URL`; sem ele o editor desenha em reta). Testes com `Http::fake` e `tests/Support/GeoTiffBuilder.php`.

@@ -35,4 +35,16 @@ return [
         ],
     ],
 
+    // Modelo de terreno (altitude dos pontos desenhados no editor).
+    'dem' => [
+        'enabled' => (bool) env('DEM_ENABLED', true),
+        'url' => env('DEM_URL', 'https://copernicus-dem-30m.s3.amazonaws.com'),
+    ],
+
+    // Encaixe nos caminhos (BRouter self-hosted). Sem URL, o editor desenha em linha reta.
+    'brouter' => [
+        'url' => env('BROUTER_URL'),
+        'timeout' => (int) env('BROUTER_TIMEOUT', 20),
+    ],
+
 ];

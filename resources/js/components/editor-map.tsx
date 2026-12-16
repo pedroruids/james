@@ -270,8 +270,9 @@ export function EditorMap({
                 .filter((f) => f.geometry.coordinates.length >= 2),
         });
 
+        // Pontos clicados; os troços encaixados só mostram o ponto final.
         const vertices = segments.flatMap((s) =>
-            s.kind === 'drawn' ? s.points : [],
+            s.kind !== 'drawn' ? [] : s.snapped ? s.points.slice(-1) : s.points,
         );
         const all = segments.flatMap(segmentCoordinates);
         const ends = all.length

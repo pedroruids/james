@@ -3,7 +3,17 @@ export type Coordinate = number[];
 
 export type DrawnSegment = {
     kind: 'drawn';
-    points: [number, number][];
+    /** [lon, lat] ou, quando encaixado nos caminhos, [lon, lat, altitude]. */
+    points: Coordinate[];
+    /** Pontos vindos do encaixe nos caminhos (BRouter). */
+    snapped?: boolean;
+};
+
+/** Configuração do encaixe nos caminhos (props da página). */
+export type RoutingOptions = {
+    available: boolean;
+    profile: string;
+    profiles: { value: string; label: string }[];
 };
 
 export type ReusedSegment = {
@@ -174,7 +184,10 @@ export function haversine(a: Coordinate, b: Coordinate): number {
 export function payloadSegments(segments: EditorSegment[]) {
     return segments.map((s) =>
         s.kind === 'drawn'
-            ? { kind: s.kind, points: s.points }
+            ? {
+                  kind: s.kind,
+                  points: s.points.map((p) => [p[0], p[1]]),
+              }
             : { kind: s.kind, track_id: s.track_id, from: s.from, to: s.to },
     );
 }
