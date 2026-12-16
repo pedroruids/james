@@ -69,7 +69,9 @@ export default function PoiShow({ poi, ratings, can }: Props) {
                         <p className="text-sm text-muted-foreground">
                             {poi.source === 'admin'
                                 ? 'Carregado pela equipa do james'
-                                : `Proposto por ${poi.user?.name ?? 'alguém da comunidade'}`}
+                                : poi.source === 'osm'
+                                  ? 'Dados do OpenStreetMap (© contribuidores do OSM, ODbL)'
+                                  : `Proposto por ${poi.user?.name ?? 'alguém da comunidade'}`}
                             {poi.created_at &&
                                 ` · ${formatDate(poi.created_at)}`}
                         </p>

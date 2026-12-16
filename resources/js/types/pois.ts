@@ -37,7 +37,7 @@ export type PoiDetail = {
     lat: number;
     lon: number;
     category: { id: number; slug: string; name: string; group: PoiGroup };
-    source: 'admin' | 'community';
+    source: 'admin' | 'community' | 'osm';
     status: PoiStatus;
     review_note: string | null;
     user: { id: number; name: string } | null;
