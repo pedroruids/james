@@ -5,7 +5,7 @@ de um papel com o nome do utilizador do site (`SITE_USER`, ver no Ploi) e de uma
 A ligação é por socket com peer auth: sem password em sítio nenhum.
 
 ```bash
-SITE_USER=james-xxxxx   # utilizador do site no Ploi
+SITE_USER=james-mpuxm   # utilizador do site no Ploi
 PG=$(pg_lsclusters -h | awk 'NR==1{print $1}')
 sudo apt-get install -y "postgresql-$PG-postgis-3"
 sudo -u postgres createuser "$SITE_USER"
@@ -26,7 +26,7 @@ DB_CONNECTION=pgsql
 DB_HOST=/var/run/postgresql
 DB_PORT=5432
 DB_DATABASE=james
-DB_USERNAME=james-xxxxx
+DB_USERNAME=james-mpuxm
 DB_PASSWORD=
 
 DEM_ENABLED=true
