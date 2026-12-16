@@ -1,0 +1,308 @@
+import 'maplibre-gl/dist/maplibre-gl.css';
+import * as maplibregl from 'maplibre-gl';
+import type { GeoJSONSource } from 'maplibre-gl';
+import { useEffect, useRef, useState } from 'react';
+import { entryStyles, legColors } from '@/lib/itinerary';
+import { mapStyle } from '@/lib/map-style';
+import type { Bbox, ItineraryEntry, ItineraryLeg } from '@/types';
+
+const PORTUGAL: Bbox = [-9.6, 36.9, -6.1, 42.2];
+
+type Props = {
+    legs: ItineraryLeg[];
+    selectedId?: number | null;
+    entries?: ItineraryEntry[];
+    /** Ponto escolhido no mapa (ex.: para uma entrada do feed). */
+    draftPoint?: { lat: number; lon: number } | null;
+    onSelectLeg?: (id: number) => void;
+    onMapClick?: (point: { lat: number; lon: number }) => void;
+    className?: string;
+    /** Sem controlos nem interação (ex.: faixa de topo da página da rota). */
+    static?: boolean;
+};
+
+/**
+ * Mapa de uma rota: etapas a verde, variantes a laranja tracejado, o track
+ * selecionado destacado, e as entradas do feed com local como pontos.
+ */
+export function LegsMap({
+    legs,
+    selectedId = null,
+    entries = [],
+    draftPoint = null,
+    onSelectLeg,
+    onMapClick,
+    className,
+    static: isStatic = false,
+}: Props) {
+    const container = useRef<HTMLDivElement>(null);
+    const mapRef = useRef<maplibregl.Map | null>(null);
+    const [loaded, setLoaded] = useState(false);
+    const callbacks = useRef({ onSelectLeg, onMapClick });
+    callbacks.current = { onSelectLeg, onMapClick };
+
+    // Cria o mapa uma vez.
+    useEffect(() => {
+        if (!container.current) {
+            return;
+        }
+
+        const map = new maplibregl.Map({
+            container: container.current,
+            style: mapStyle,
+            bounds: unionBbox(legs) ?? PORTUGAL,
+            fitBoundsOptions: { padding: 40, maxZoom: 14 },
+            interactive: !isStatic,
+            attributionControl: { compact: true },
+        });
+        mapRef.current = map;
+
+        if (!isStatic) {
+            map.addControl(new maplibregl.NavigationControl(), 'top-right');
+            map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }));
+        }
+
+        map.on('load', () => {
+            map.addSource('legs', { type: 'geojson', data: emptyCollection() });
+            map.addSource('entries', {
+                type: 'geojson',
+                data: emptyCollection(),
+            });
+            map.addSource('draft', {
+                type: 'geojson',
+                data: emptyCollection(),
+            });
+
+            map.addLayer({
+                id: 'legs-casing',
+                type: 'line',
+                source: 'legs',
+                layout: { 'line-cap': 'round', 'line-join': 'round' },
+                paint: {
+                    'line-color': '#ffffff',
+                    'line-width': ['case', ['get', 'selected'], 10, 7],
+                },
+            });
+            map.addLayer({
+                id: 'legs-line',
+                type: 'line',
+                source: 'legs',
+                layout: { 'line-cap': 'round', 'line-join': 'round' },
+                paint: {
+                    'line-color': [
+                        'case',
+                        ['get', 'selected'],
+                        legColors.selected,
+                        ['==', ['get', 'kind'], 'optional'],
+                        legColors.optional,
+                        legColors.stage,
+                    ],
+                    'line-width': ['case', ['get', 'selected'], 6, 4],
+                    'line-opacity': ['case', ['get', 'dimmed'], 0.45, 1],
+                    'line-dasharray': [
+                        'case',
+                        ['==', ['get', 'kind'], 'optional'],
+                        ['literal', [2, 1.5]],
+                        ['literal', [1, 0]],
+                    ],
+                },
+            });
+            map.addLayer({
+                id: 'entries-dot',
+                type: 'circle',
+                source: 'entries',
+                paint: {
+                    'circle-radius': 7,
+                    'circle-color': ['get', 'color'],
+                    'circle-stroke-color': '#ffffff',
+                    'circle-stroke-width': 2.5,
+                },
+            });
+            map.addLayer({
+                id: 'draft-dot',
+                type: 'circle',
+                source: 'draft',
+                paint: {
+                    'circle-radius': 9,
+                    'circle-color': '#17211b',
+                    'circle-stroke-color': legColors.selected,
+                    'circle-stroke-width': 3,
+                },
+            });
+
+            map.on('click', (event) => {
+                const hit = map.queryRenderedFeatures(event.point, {
+                    layers: ['legs-line'],
+                })[0];
+                const legId = hit?.properties?.id as number | undefined;
+
+                if (
+                    legId &&
+                    callbacks.current.onSelectLeg &&
+                    !callbacks.current.onMapClick
+                ) {
+                    callbacks.current.onSelectLeg(legId);
+
+                    return;
+                }
+
+                callbacks.current.onMapClick?.({
+                    lat: event.lngLat.lat,
+                    lon: event.lngLat.lng,
+                });
+            });
+            map.on('mouseenter', 'legs-line', () => {
+                if (callbacks.current.onSelectLeg) {
+                    map.getCanvas().style.cursor = 'pointer';
+                }
+            });
+            map.on('mouseleave', 'legs-line', () => {
+                map.getCanvas().style.cursor = '';
+            });
+
+            map.resize();
+            setLoaded(true);
+        });
+
+        // O contentor pode mudar de tamanho depois de o mapa nascer (layout, sidebar).
+        const observer = new ResizeObserver(() => map.resize());
+        observer.observe(container.current);
+
+        return () => {
+            observer.disconnect();
+            map.remove();
+            mapRef.current = null;
+            setLoaded(false);
+        };
+        // O mapa é criado uma vez; os dados são atualizados nos efeitos abaixo.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // Linhas dos tracks.
+    useEffect(() => {
+        const source = loaded
+            ? (mapRef.current?.getSource('legs') as GeoJSONSource | undefined)
+            : undefined;
+        void source?.setData({
+            type: 'FeatureCollection',
+            features: legs
+                .filter((leg) => leg.track.geometry)
+                .map((leg) => ({
+                    type: 'Feature',
+                    properties: {
+                        id: leg.id,
+                        kind: leg.kind,
+                        selected: leg.id === selectedId,
+                        dimmed: selectedId !== null && leg.id !== selectedId,
+                    },
+                    geometry: leg.track.geometry!,
+                })),
+        });
+    }, [legs, selectedId, loaded]);
+
+    // Ajusta a vista quando a lista de tracks muda (ex.: um track novo).
+    const legIds = legs.map((l) => l.id).join(',');
+    useEffect(() => {
+        const bounds = unionBbox(legs);
+
+        if (loaded && bounds) {
+            mapRef.current?.fitBounds(bounds, {
+                padding: 40,
+                maxZoom: 14,
+                duration: 0,
+            });
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [legIds, loaded]);
+
+    // Entradas do feed com local.
+    useEffect(() => {
+        const source = loaded
+            ? (mapRef.current?.getSource('entries') as
+                  | GeoJSONSource
+                  | undefined)
+            : undefined;
+        void source?.setData({
+            type: 'FeatureCollection',
+            features: entries
+                .filter((e) => e.lat !== null && e.lon !== null)
+                .map((e) => ({
+                    type: 'Feature',
+                    properties: { id: e.id, color: entryStyles[e.type].fg },
+                    geometry: { type: 'Point', coordinates: [e.lon!, e.lat!] },
+                })),
+        });
+    }, [entries, loaded]);
+
+    // Ponto escolhido para a próxima entrada.
+    useEffect(() => {
+        const source = loaded
+            ? (mapRef.current?.getSource('draft') as GeoJSONSource | undefined)
+            : undefined;
+        void source?.setData(
+            draftPoint
+                ? {
+                      type: 'FeatureCollection',
+                      features: [
+                          {
+                              type: 'Feature',
+                              properties: {},
+                              geometry: {
+                                  type: 'Point',
+                                  coordinates: [draftPoint.lon, draftPoint.lat],
+                              },
+                          },
+                      ],
+                  }
+                : emptyCollection(),
+        );
+    }, [draftPoint, loaded]);
+
+    // Centra no track selecionado quando a seleção muda (no início mostra a rota toda).
+    const previousSelected = useRef(selectedId);
+    useEffect(() => {
+        if (!loaded || previousSelected.current === selectedId) {
+            return;
+        }
+
+        previousSelected.current = selectedId;
+        const leg = legs.find((l) => l.id === selectedId);
+
+        if (leg?.track.bbox) {
+            mapRef.current?.fitBounds(leg.track.bbox, {
+                padding: 60,
+                maxZoom: 14,
+            });
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedId, loaded]);
+
+    // O MapLibre põe `position: relative` no contentor, por isso o
+    // posicionamento (ex.: absolute) fica num div à volta.
+    return (
+        <div className={className}>
+            <div ref={container} className="h-full w-full" />
+        </div>
+    );
+}
+
+function emptyCollection(): GeoJSON.FeatureCollection {
+    return { type: 'FeatureCollection', features: [] };
+}
+
+function unionBbox(legs: ItineraryLeg[]): Bbox | null {
+    const boxes = legs
+        .map((l) => l.track.bbox)
+        .filter((b): b is Bbox => b !== null);
+
+    if (boxes.length === 0) {
+        return null;
+    }
+
+    return [
+        Math.min(...boxes.map((b) => b[0])),
+        Math.min(...boxes.map((b) => b[1])),
+        Math.max(...boxes.map((b) => b[2])),
+        Math.max(...boxes.map((b) => b[3])),
+    ];
+}

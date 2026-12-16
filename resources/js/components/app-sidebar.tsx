@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { FolderGit2, LayoutGrid, Map, Upload } from 'lucide-react';
+import { FolderGit2, LayoutGrid, Map, Route, Upload } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -14,6 +14,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as itinerariesIndex } from '@/routes/itineraries';
 import { create as createTrack, index as tracksIndex } from '@/routes/tracks';
 import type { NavItem } from '@/types';
 
@@ -27,6 +28,11 @@ const mainNavItems: NavItem[] = [
         title: 'Explorar trilhos',
         href: tracksIndex(),
         icon: Map,
+    },
+    {
+        title: 'Rotas',
+        href: itinerariesIndex(),
+        icon: Route,
     },
     {
         title: 'Carregar trilho',
