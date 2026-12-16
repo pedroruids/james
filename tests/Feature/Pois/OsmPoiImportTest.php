@@ -129,6 +129,34 @@ class OsmPoiImportTest extends TestCase
         $this->assertSame(4, Poi::query()->count());
     }
 
+    public function test_the_osm_api_is_retried_when_it_is_busy(): void
+    {
+        $itinerary = $this->itinerary();
+        $calls = 0;
+        Http::fake(function (Request $request) use (&$calls) {
+            $calls++;
+
+            // Primeiro pedido: limite de pedidos (429). O seguinte já responde.
+            return $calls === 1
+                ? Http::response('Too many requests', 429, ['Retry-After' => '2'])
+                : Http::response($this->xml());
+        });
+
+        $this->artisan('james:pois-osm', ['rota' => $itinerary->slug, '--fonte' => 'api'])
+            ->expectsOutputToContain('nova tentativa daqui a 2 s')
+            ->expectsOutputToContain('4 POIs novos')
+            ->assertSuccessful();
+    }
+
+    public function test_the_command_gives_up_after_repeated_busy_answers(): void
+    {
+        $itinerary = $this->itinerary();
+        Http::fake(['*' => Http::response('Too many requests', 429)]);
+
+        $this->artisan('james:pois-osm', ['rota' => $itinerary->slug, '--fonte' => 'api'])->assertFailed();
+        Http::assertSentCount(6);
+    }
+
     public function test_the_command_can_use_overpass(): void
     {
         $itinerary = $this->itinerary();
