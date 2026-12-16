@@ -130,8 +130,13 @@ Uma ficha que passe a ser gerida por alguém (origem diferente de `osm`) já nã
 `--fonte=api` usa a API principal do OSM em mosaicos de 0,05° (mais lento; só quando o Overpass
 não está acessível).
 
+Um hostel só conta como albergue de peregrinos se o disser (no nome: albergue, peregrinos,
+pelegrins, pilgrims; ou etiquetas `pilgrimage=yes`, `hostel=pilgrim`); os outros ficam como
+alojamento. Os albergues de peregrinos e os postos de informação do peregrino ficam marcados
+como "Carimba a credencial" (`pois.stamps`), tal como qualquer sítio com `stamp=yes`. O dono da
+ficha pode ligar ou desligar o carimbo, e o filtro "Carimbo da credencial" mostra todos.
+
 ## Próximos passos
 
 1. Ficheiros no Wasabi (S3) e deploy no VPS OVH via Ploi.
-2. Piloto: rever os POIs do Caminho (carimbos da credencial, albergues de peregrinos vs. hostels).
-3. Editor: altitude também na pré-visualização (antes de guardar) e afinar cliques em pontos partilhados por 2 trilhos.
+2. Editor: altitude também na pré-visualização (antes de guardar) e afinar cliques em pontos partilhados por 2 trilhos.

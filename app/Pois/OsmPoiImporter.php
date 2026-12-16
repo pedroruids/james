@@ -26,7 +26,7 @@ class OsmPoiImporter
     {
         $stats = ['created' => 0, 'updated' => 0, 'far' => 0, 'ignored' => 0];
 
-        /** @var array<string, array{feature: OsmFeature, poi: array{category: string, name: string, address: ?string, website: ?string, phone: ?string, opening_hours: ?string}}> $candidates */
+        /** @var array<string, array{feature: OsmFeature, poi: array{category: string, name: string, address: ?string, website: ?string, phone: ?string, opening_hours: ?string, stamps: bool}}> $candidates */
         $candidates = [];
         foreach ($features as $feature) {
             $mapped = OsmPoiMapper::map($feature);
@@ -71,6 +71,7 @@ class OsmPoiImporter
                     'website' => $data['website'],
                     'phone' => $data['phone'],
                     'opening_hours' => $data['opening_hours'],
+                    'stamps' => $data['stamps'],
                     'elevation_m' => $elevations[$i] ?? null,
                 ]);
                 $poi->forceFill([

@@ -2,6 +2,7 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import PoiController from '@/actions/App/Http/Controllers/PoiController';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { PoiDetail } from '@/types';
@@ -16,6 +17,7 @@ export default function PoiEdit({ poi }: Props) {
         website: poi.website ?? '',
         phone: poi.phone ?? '',
         opening_hours: poi.opening_hours ?? '',
+        stamps: poi.stamps,
     });
 
     const field = (
@@ -90,6 +92,19 @@ export default function PoiEdit({ poi }: Props) {
                         }
                     />
                     <InputError message={form.errors.opening_hours} />
+                </div>
+
+                <div className="flex items-center gap-2">
+                    <Checkbox
+                        id="stamps"
+                        checked={form.data.stamps}
+                        onCheckedChange={(checked) =>
+                            form.setData('stamps', checked === true)
+                        }
+                    />
+                    <Label htmlFor="stamps">
+                        Carimbamos a credencial do peregrino
+                    </Label>
                 </div>
 
                 {field('address', 'Morada')}
