@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Poi;
+use App\Pois\PoiPresenter;
 use App\Support\Bbox;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +16,7 @@ class PoiController extends Controller
      * GET /api/pois?bbox=oeste,sul,este,norte&category=albergue
      * Devolve uma FeatureCollection GeoJSON (até 1000 POIs aprovados).
      */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, PoiPresenter $presenter): JsonResponse
     {
         $bbox = Bbox::fromQuery($request->query('bbox'))
             ?? throw ValidationException::withMessages(['bbox' => 'O parâmetro bbox é obrigatório.']);
@@ -33,22 +34,7 @@ class PoiController extends Controller
 
         return response()->json([
             'type' => 'FeatureCollection',
-            'features' => $pois->map(fn (Poi $poi) => [
-                'type' => 'Feature',
-                'id' => $poi->id,
-                'geometry' => [
-                    'type' => 'Point',
-                    'coordinates' => [(float) $poi->getAttribute('lon'), (float) $poi->getAttribute('lat')],
-                ],
-                'properties' => [
-                    'name' => $poi->name,
-                    'description' => $poi->description,
-                    'category' => $poi->category->slug,
-                    'category_name' => $poi->category->name,
-                    'group' => $poi->category->group,
-                    'icon' => $poi->category->icon,
-                ],
-            ])->all(),
+            'features' => $pois->map(fn (Poi $poi) => $presenter->feature($poi))->all(),
         ]);
     }
 }

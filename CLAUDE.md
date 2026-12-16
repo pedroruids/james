@@ -15,3 +15,5 @@
 - As helpers de rotas do frontend (`resources/js/routes`, `resources/js/actions`) são geradas pelo Wayfinder no build.
 - O worker do MapLibre é indicado com `setWorkerUrl` em `lib/map-style.ts`. O MapLibre põe `position: relative`
   no contentor: posiciona um div à volta, não o contentor do mapa.
+- POIs: `status` pending|approved|rejected; usar `Poi::visibleTo($user)` e `PoiPolicy`. Moderação com `$poi->review()`
+  e gate `moderate` (`users.is_admin`, comando `james:admin`). Avaliações via trait `HasRatings` (morph map `poi`, `itinerary`).

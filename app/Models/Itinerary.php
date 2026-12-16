@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ActivityType;
 use App\Enums\Visibility;
+use App\Models\Concerns\HasRatings;
 use Database\Factories\ItineraryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,7 +31,7 @@ use Illuminate\Support\Str;
 class Itinerary extends Model
 {
     /** @use HasFactory<ItineraryFactory> */
-    use HasFactory;
+    use HasFactory, HasRatings;
 
     protected static function booted(): void
     {

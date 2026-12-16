@@ -73,6 +73,8 @@ class ItineraryController extends Controller
         return Inertia::render('itineraries/show', [
             'itinerary' => $this->presenter->full($itinerary),
             'canEdit' => $request->user()?->can('update', $itinerary) ?? false,
+            'ratings' => $itinerary->ratingSummary($request->user()),
+            'canRate' => $request->user()?->can('rate', $itinerary) ?? false,
         ]);
     }
 

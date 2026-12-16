@@ -1,8 +1,11 @@
 <?php
 
+use App\Http\Controllers\Admin\PoiModerationController;
 use App\Http\Controllers\ItineraryController;
 use App\Http\Controllers\ItineraryEntryController;
 use App\Http\Controllers\ItineraryLegController;
+use App\Http\Controllers\PoiController;
+use App\Http\Controllers\RatingController;
 use App\Http\Controllers\TrackController;
 use App\Http\Controllers\TrackEditorController;
 use Illuminate\Support\Facades\Route;
@@ -35,12 +38,29 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('rotas/{itinerary}/feed', [ItineraryEntryController::class, 'store'])->name('itineraries.entries.store');
     Route::delete('feed/{entry}', [ItineraryEntryController::class, 'destroy'])->name('itinerary-entries.destroy');
+
+    // POIs: propostas da comunidade, avaliações e moderação.
+    Route::get('pois/propor', [PoiController::class, 'create'])->name('pois.create');
+    Route::post('pois', [PoiController::class, 'store'])->name('pois.store');
+    Route::delete('pois/{poi}', [PoiController::class, 'destroy'])->name('pois.destroy');
+
+    Route::post('pois/{poi}/avaliacao', [RatingController::class, 'ratePoi'])->name('pois.rating.store');
+    Route::delete('pois/{poi}/avaliacao', [RatingController::class, 'unratePoi'])->name('pois.rating.destroy');
+    Route::post('rotas/{itinerary}/avaliacao', [RatingController::class, 'rateItinerary'])->name('itineraries.rating.store');
+    Route::delete('rotas/{itinerary}/avaliacao', [RatingController::class, 'unrateItinerary'])->name('itineraries.rating.destroy');
+
+    Route::get('admin/pois', [PoiModerationController::class, 'index'])->name('admin.pois.index');
+    Route::patch('admin/pois/{poi}', [PoiModerationController::class, 'update'])->name('admin.pois.update');
 });
 
 Route::get('rotas', [ItineraryController::class, 'index'])->name('itineraries.index');
 Route::get('rotas/{itinerary}', [ItineraryController::class, 'show'])->name('itineraries.show');
 Route::get('rotas/{itinerary}/gpx', [ItineraryController::class, 'download'])->name('itineraries.download');
 Route::get('feed/{entry}/foto', [ItineraryEntryController::class, 'photo'])->name('itinerary-entries.photo');
+
+Route::get('pois', [PoiController::class, 'index'])->name('pois.index');
+Route::get('pois/mapa', [PoiController::class, 'map'])->name('pois.map');
+Route::get('pois/{poi}', [PoiController::class, 'show'])->whereNumber('poi')->name('pois.show');
 
 // Explorar trilhos não exige conta.
 Route::get('tracks', [TrackController::class, 'index'])->name('tracks.index');
