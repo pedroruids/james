@@ -58,14 +58,28 @@ class TrackImporter
             ?? throw new TrackParseException('Formato não suportado. Usa GPX ou FIT.');
 
         $parsed = $this->parser($format)->parse($contents);
+
+        $name = $attributes['name'] ?? null ?: $parsed->name
+            ?: pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) ?: 'Trilho sem nome';
+
+        return $this->store($user, $parsed, $contents, [...$attributes, 'name' => $name]);
+    }
+
+    /**
+     * Guarda o ficheiro original no disco dos trilhos e cria o Track.
+     *
+     * @param  array{name?: ?string, description?: ?string, activity_type?: ?string, visibility?: ?string}  $attributes
+     */
+    public function store(User $user, ParsedTrack $parsed, string $contents, array $attributes = []): Track
+    {
+        $format = $parsed->format;
         $stats = TrackStatistics::fromPoints($parsed->points);
 
         $disk = config('james.tracks_disk');
         $path = sprintf('tracks/%d/%s.%s', $user->id, Str::ulid(), $format);
         Storage::disk($disk)->put($path, $contents);
 
-        $name = $attributes['name'] ?? null ?: $parsed->name
-            ?: pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) ?: 'Trilho sem nome';
+        $name = $attributes['name'] ?? null ?: $parsed->name ?: 'Trilho sem nome';
 
         return DB::transaction(function () use ($user, $attributes, $parsed, $stats, $format, $disk, $path, $name) {
             $track = new Track([

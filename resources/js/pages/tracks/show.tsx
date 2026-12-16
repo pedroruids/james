@@ -1,4 +1,4 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import { Download, Trash2 } from 'lucide-react';
 import TrackController from '@/actions/App/Http/Controllers/TrackController';
 import { ElevationProfile } from '@/components/elevation-profile';
@@ -6,15 +6,25 @@ import { TrackMap } from '@/components/track-map';
 import { TrackStats } from '@/components/track-stats';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { download, index } from '@/routes/tracks';
+import { formatDistance } from '@/lib/format';
+import { legColors } from '@/lib/itinerary';
+import { download, index, show } from '@/routes/tracks';
 import type { Track } from '@/types';
+
+type Segment = {
+    position: number;
+    kind: 'drawn' | 'reused';
+    distance_m: number;
+    source: { id: number; name: string; author: string } | null;
+};
 
 type Props = {
     track: Track;
     canDelete: boolean;
+    segments: Segment[];
 };
 
-export default function TrackShow({ track, canDelete }: Props) {
+export default function TrackShow({ track, canDelete, segments }: Props) {
     return (
         <>
             <Head title={track.name} />
@@ -76,6 +86,56 @@ export default function TrackShow({ track, canDelete }: Props) {
                     <section className="rounded-xl border p-4">
                         <h2 className="mb-2 text-sm font-medium">Altimetria</h2>
                         <ElevationProfile geometry={track.geometry} />
+                    </section>
+                )}
+
+                {segments.length > 0 && (
+                    <section className="rounded-xl border p-4">
+                        <h2 className="mb-2 text-sm font-medium">
+                            Feito no editor: {segments.length}{' '}
+                            {segments.length === 1 ? 'troço' : 'troços'}
+                        </h2>
+                        <ol className="space-y-1 text-sm">
+                            {segments.map((segment) => (
+                                <li
+                                    key={segment.position}
+                                    className="flex items-center gap-2"
+                                >
+                                    <span
+                                        className="h-1 w-4 shrink-0 rounded"
+                                        style={{
+                                            background:
+                                                segment.kind === 'drawn'
+                                                    ? legColors.optional
+                                                    : legColors.stage,
+                                        }}
+                                    />
+                                    <span className="flex-1">
+                                        {segment.kind === 'drawn' ? (
+                                            'Desenhado à mão'
+                                        ) : segment.source ? (
+                                            <>
+                                                Reutilizado de{' '}
+                                                <Link
+                                                    href={show(
+                                                        segment.source.id,
+                                                    )}
+                                                    className="font-medium text-forest hover:underline"
+                                                >
+                                                    {segment.source.name}
+                                                </Link>{' '}
+                                                por {segment.source.author}
+                                            </>
+                                        ) : (
+                                            'Reutilizado de um trilho que já não é público'
+                                        )}
+                                    </span>
+                                    <span className="text-muted-foreground tabular-nums">
+                                        {formatDistance(segment.distance_m)}
+                                    </span>
+                                </li>
+                            ))}
+                        </ol>
                     </section>
                 )}
 

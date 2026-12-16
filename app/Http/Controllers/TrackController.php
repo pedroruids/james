@@ -6,6 +6,7 @@ use App\Enums\ActivityType;
 use App\Http\Requests\Tracks\StoreTrackRequest;
 use App\Http\Resources\TrackResource;
 use App\Models\Track;
+use App\Models\TrackSegment;
 use App\Tracks\TrackImporter;
 use App\Tracks\TrackParseException;
 use Illuminate\Http\RedirectResponse;
@@ -71,6 +72,7 @@ class TrackController extends Controller
         return Inertia::render('tracks/show', [
             'track' => (new TrackResource($model))->resolve($request),
             'canDelete' => $request->user()?->can('delete', $model) ?? false,
+            'segments' => $this->segments($request, $model),
         ]);
     }
 
@@ -91,5 +93,32 @@ class TrackController extends Controller
         $track->delete();
 
         return to_route('tracks.index');
+    }
+
+    /**
+     * Troços de um trilho feito no editor, com o crédito aos trilhos de origem
+     * (só se continuarem visíveis para quem está a ver).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function segments(Request $request, Track $track): array
+    {
+        return array_values($track->segments()->with('sourceTrack.user:id,name')->get()
+            ->map(function (TrackSegment $segment) use ($request) {
+                $source = $segment->sourceTrack;
+                $visible = $source && Gate::forUser($request->user())->allows('view', $source);
+
+                return [
+                    'position' => $segment->position,
+                    'kind' => $segment->kind,
+                    'distance_m' => $segment->distance_m,
+                    'source' => $visible ? [
+                        'id' => $source->id,
+                        'name' => $source->name,
+                        'author' => $source->user->name,
+                    ] : null,
+                ];
+            })
+            ->all());
     }
 }
