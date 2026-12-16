@@ -95,5 +95,9 @@ function errorText(error: unknown): string {
         return error.message;
     }
 
-    return String(error ?? 'erro desconhecido');
+    if (typeof error === 'string' && error !== '') {
+        return error;
+    }
+
+    return 'erro desconhecido';
 }
