@@ -21,3 +21,4 @@
   Encaixe: `App\Routing\BRouter` (`BROUTER_URL`; sem ele o editor desenha em reta). Testes com `Http::fake` e `tests/Support/GeoTiffBuilder.php`.
 - Caminhos: `php artisan james:caminho {ficheiro}` (`App\Osm\OsmRoute` + `App\Itineraries\CaminhoImporter`, configs em `database/data/caminhos`).
 - POIs do OSM: `php artisan james:pois-osm {rota}` (`App\Osm\OsmPoiSource`, `App\Pois\OsmPoiMapper`/`OsmPoiImporter`; origem `osm`, `source_ref`).
+- Donos de POIs: `pois.owner_id` + `poi_claims` (pedido → `PoiClaim::review()` pelo admin); `PoiPolicy::update/claim`.

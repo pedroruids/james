@@ -48,6 +48,8 @@ class PoiPresenter
             'address' => $poi->address,
             'website' => $poi->website,
             'phone' => $poi->phone,
+            'opening_hours' => $poi->opening_hours,
+            'managed' => $poi->owner_id !== null,
             'elevation_m' => $poi->elevation_m,
             'lat' => (float) $poi->getAttribute('lat'),
             'lon' => (float) $poi->getAttribute('lon'),

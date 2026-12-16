@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Poi;
 use App\Models\PoiCategory;
+use App\Models\PoiClaim;
 use App\Pois\PoiPresenter;
 use App\Support\Bbox;
 use Illuminate\Http\JsonResponse;
@@ -128,8 +129,65 @@ class PoiController extends Controller
                 'review' => $user?->can('review', $model) ?? false,
                 'delete' => $user?->can('delete', $model) ?? false,
                 'rate' => $user?->can('rate', $model) ?? false,
+                'update' => $user?->can('update', $model) ?? false,
+                'claim' => $user?->can('claim', $model) ?? false,
             ],
+            'myClaim' => $user ? $model->claims()->where('user_id', $user->id)->latest('id')->first(['status', 'review_note', 'created_at']) : null,
         ]);
+    }
+
+    /**
+     * POST pois/{poi}/gerir: "sou o dono, quero gerir esta ficha".
+     */
+    public function claim(Request $request, Poi $poi): RedirectResponse
+    {
+        Gate::authorize('claim', $poi);
+
+        $data = $request->validate([
+            'message' => ['required', 'string', 'min:20', 'max:1000'],
+        ], [
+            'message.required' => 'Conta-nos como estás ligado a este sítio.',
+            'message.min' => 'Conta-nos um pouco mais (pelo menos 20 caracteres).',
+        ]);
+
+        $claim = new PoiClaim(['message' => $data['message']]);
+        $claim->forceFill(['poi_id' => $poi->id, 'user_id' => $request->user()->id])->save();
+
+        return to_route('pois.show', $poi->id);
+    }
+
+    public function edit(Poi $poi): Response
+    {
+        Gate::authorize('update', $poi);
+
+        $model = Poi::query()->withCoordinates()->with(['category', 'user:id,name'])->findOrFail($poi->id);
+
+        return Inertia::render('pois/edit', [
+            'poi' => $this->presenter->detail($model),
+        ]);
+    }
+
+    /**
+     * PATCH pois/{poi}: o dono (ou o admin) atualiza a ficha.
+     */
+    public function update(Request $request, Poi $poi): RedirectResponse
+    {
+        Gate::authorize('update', $poi);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:200'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'address' => ['nullable', 'string', 'max:250'],
+            'website' => ['nullable', 'url:http,https', 'max:250'],
+            'phone' => ['nullable', 'string', 'max:32'],
+            'opening_hours' => ['nullable', 'string', 'max:500'],
+        ], [
+            'website.url' => 'Indica um endereço completo, por exemplo https://exemplo.pt.',
+        ], ['name' => 'nome', 'description' => 'descrição', 'address' => 'morada', 'phone' => 'telefone', 'opening_hours' => 'horário']);
+
+        $poi->fill($data)->save();
+
+        return to_route('pois.show', $poi->id);
     }
 
     public function destroy(Request $request, Poi $poi): RedirectResponse

@@ -7,7 +7,7 @@ use App\Osm\OsmFeature;
 /**
  * Traduz as etiquetas do OpenStreetMap para as categorias de POI do james.
  *
- * @phpstan-type MappedPoi array{category: string, name: string, address: ?string, website: ?string, phone: ?string}
+ * @phpstan-type MappedPoi array{category: string, name: string, address: ?string, website: ?string, phone: ?string, opening_hours: ?string}
  */
 class OsmPoiMapper
 {
@@ -104,6 +104,7 @@ class OsmPoiMapper
             'address' => $address !== '' ? mb_substr($address, 0, 250) : null,
             'website' => $website !== null && filter_var($website, FILTER_VALIDATE_URL) ? mb_substr($website, 0, 250) : null,
             'phone' => $phone !== null && $phone !== '' ? mb_substr($phone, 0, 32) : null,
+            'opening_hours' => isset($t['opening_hours']) ? mb_substr($t['opening_hours'], 0, 500) : null,
         ];
     }
 }
