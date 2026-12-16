@@ -15,6 +15,7 @@ import type {
     CandidateTrack,
     Coordinate,
     EditorSegment,
+    LegElevations,
     RoutingOptions,
 } from '@/lib/track-editor';
 import {
@@ -22,6 +23,7 @@ import {
     gainAndLoss,
     joinedSegments,
     lastPoint,
+    legKey,
     lineDistance,
     payloadSegments,
 } from '@/lib/track-editor';
@@ -58,6 +60,8 @@ export default function TrackEditor({
     const [mode, setMode] = useState<Mode>('reuse');
     const [pending, setPending] = useState<{
         trackId: number;
+        /** Todos os trilhos debaixo do primeiro clique. */
+        trackIds: number[];
         point: [number, number];
     } | null>(null);
     const [candidates, setCandidates] = useState<CandidateTrack[]>([]);
@@ -65,6 +69,7 @@ export default function TrackEditor({
     const [slicing, setSlicing] = useState(false);
     const [follow, setFollow] = useState(routing.available);
     const [profile, setProfile] = useState(routing.profile);
+    const [legElevations, setLegElevations] = useState<LegElevations>({});
 
     const form = useForm({
         name: '',
@@ -149,10 +154,38 @@ export default function TrackEditor({
         return null;
     };
 
-    const onMapClick = async (
-        point: [number, number],
-        trackId: number | null,
-    ) => {
+    /** Altitude do terreno numa reta desenhada, para o perfil antes de guardar. */
+    const fetchLegElevation = async (from: Coordinate, to: Coordinate) => {
+        const key = legKey(from, to);
+
+        if (legElevations[key]) {
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                TrackEditorController.elevation.url({
+                    query: {
+                        from: `${from[0]},${from[1]}`,
+                        to: `${to[0]},${to[1]}`,
+                    },
+                }),
+                { headers: { Accept: 'application/json' } },
+            );
+            const body = (await response.json()) as {
+                coordinates?: Coordinate[] | null;
+            };
+
+            if (response.ok && body.coordinates) {
+                const coordinates = body.coordinates;
+                setLegElevations((legs) => ({ ...legs, [key]: coordinates }));
+            }
+        } catch {
+            // Sem altitude na pré-visualização; o servidor calcula ao guardar.
+        }
+    };
+
+    const onMapClick = async (point: [number, number], trackIds: number[]) => {
         setHint(null);
 
         if (mode === 'draw') {
@@ -188,6 +221,10 @@ export default function TrackEditor({
                 }
             }
 
+            if (start) {
+                void fetchLegElevation(start, point);
+            }
+
             const last = segments[segments.length - 1];
             change(
                 last?.kind === 'drawn' && !last.snapped
@@ -201,17 +238,27 @@ export default function TrackEditor({
             return;
         }
 
-        if (trackId === null) {
+        if (trackIds.length === 0) {
             setHint('Clica em cima de um dos trilhos a azul.');
 
             return;
         }
 
-        if (!pending || pending.trackId !== trackId) {
-            setPending({ trackId, point });
+        // Onde dois trilhos se sobrepõem, fica o que passa pelos dois cliques
+        // (de preferência o que já estava escolhido).
+        const shared = pending
+            ? trackIds.filter((id) => pending.trackIds.includes(id))
+            : [];
+
+        if (!pending || shared.length === 0) {
+            setPending({ trackId: trackIds[0], trackIds, point });
 
             return;
         }
+
+        const trackId = shared.includes(pending.trackId)
+            ? pending.trackId
+            : shared[0];
 
         setSlicing(true);
         const response = await fetch(
@@ -255,7 +302,10 @@ export default function TrackEditor({
         setPending(null);
     };
 
-    const line = useMemo(() => composedLine(segments), [segments]);
+    const line = useMemo(
+        () => composedLine(segments, legElevations),
+        [segments, legElevations],
+    );
     const distance = lineDistance(line);
     const { gain, loss } = gainAndLoss(line);
     const pieces = joinedSegments(segments);
@@ -375,9 +425,8 @@ export default function TrackEditor({
                             ) : (
                                 <p className="text-xs text-muted-foreground">
                                     O encaixe nos caminhos ainda não está ligado
-                                    neste servidor: a linha vai em reta e a
-                                    altitude vem do modelo de terreno ao
-                                    guardar.
+                                    neste servidor: a linha vai em reta, com a
+                                    altitude do terreno.
                                 </p>
                             )}
                         </div>
@@ -653,8 +702,8 @@ export default function TrackEditor({
                     mode={mode}
                     pending={pending}
                     onViewChange={onViewChange}
-                    onClick={(point, trackId) =>
-                        void onMapClick(point, trackId)
+                    onClick={(point, trackIds) =>
+                        void onMapClick(point, trackIds)
                     }
                 />
             </div>
