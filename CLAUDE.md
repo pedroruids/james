@@ -19,3 +19,4 @@
   e gate `moderate` (`users.is_admin`, comando `james:admin`). Avaliações via trait `HasRatings` (morph map `poi`, `itinerary`).
 - Altitude: `App\Terrain\ElevationProvider` (Copernicus DEM; `NullElevationProvider` nos testes, `DEM_ENABLED=false`).
   Encaixe: `App\Routing\BRouter` (`BROUTER_URL`; sem ele o editor desenha em reta). Testes com `Http::fake` e `tests/Support/GeoTiffBuilder.php`.
+- Caminhos: `php artisan james:caminho {ficheiro}` (`App\Osm\OsmRoute` + `App\Itineraries\CaminhoImporter`, configs em `database/data/caminhos`).
