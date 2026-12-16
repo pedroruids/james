@@ -26,7 +26,7 @@ class OsmPoiImporter
     {
         $stats = ['created' => 0, 'updated' => 0, 'far' => 0, 'ignored' => 0];
 
-        /** @var array<string, array{feature: OsmFeature, poi: array{category: string, name: string, address: ?string, website: ?string, phone: ?string}}> $candidates */
+        /** @var array<string, array{feature: OsmFeature, poi: array{category: string, name: string, address: ?string, website: ?string, phone: ?string, opening_hours: ?string}}> $candidates */
         $candidates = [];
         foreach ($features as $feature) {
             $mapped = OsmPoiMapper::map($feature);
@@ -58,7 +58,7 @@ class OsmPoiImporter
                 }
 
                 $poi = Poi::query()->where('source_ref', $feature->ref())->first();
-                if ($poi !== null && $poi->source !== Poi::SOURCE_OSM) {
+                if ($poi !== null && ($poi->source !== Poi::SOURCE_OSM || $poi->owner_id !== null)) {
                     continue; // alguém tomou conta da ficha: não mexemos
                 }
 
@@ -70,6 +70,7 @@ class OsmPoiImporter
                     'address' => $data['address'],
                     'website' => $data['website'],
                     'phone' => $data['phone'],
+                    'opening_hours' => $data['opening_hours'],
                     'elevation_m' => $elevations[$i] ?? null,
                 ]);
                 $poi->forceFill([

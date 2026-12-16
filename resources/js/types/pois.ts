@@ -33,6 +33,9 @@ export type PoiDetail = {
     address: string | null;
     website: string | null;
     phone: string | null;
+    opening_hours: string | null;
+    /** Ficha gerida pelo dono do sítio. */
+    managed: boolean;
     elevation_m: number | null;
     lat: number;
     lon: number;
@@ -55,4 +58,10 @@ export type RatingSummary = {
         user: string;
         created_at: string | null;
     }[];
+};
+
+export type PoiClaimStatus = {
+    status: 'pending' | 'approved' | 'rejected';
+    review_note: string | null;
+    created_at: string | null;
 };

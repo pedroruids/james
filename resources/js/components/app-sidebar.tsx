@@ -77,9 +77,10 @@ export function AppSidebar() {
         ? [
               ...mainNavItems,
               {
-                  title: moderation.pendingPois
-                      ? `Moderação (${moderation.pendingPois})`
-                      : 'Moderação',
+                  title:
+                      moderation.pendingPois + moderation.pendingClaims
+                          ? `Moderação (${moderation.pendingPois + moderation.pendingClaims})`
+                          : 'Moderação',
                   href: PoiModerationController.index(),
                   icon: ShieldCheck,
               },

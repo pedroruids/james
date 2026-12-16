@@ -1,7 +1,17 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Globe, MapPin, Navigation, Phone, Trash2 } from 'lucide-react';
+import {
+    BadgeCheck,
+    Clock,
+    Globe,
+    MapPin,
+    Navigation,
+    Pencil,
+    Phone,
+    Trash2,
+} from 'lucide-react';
 import PoiController from '@/actions/App/Http/Controllers/PoiController';
 import RatingController from '@/actions/App/Http/Controllers/RatingController';
+import { PoiClaimBox } from '@/components/poi-claim-box';
 import { PoiMap } from '@/components/poi-map';
 import { ReviewBox } from '@/components/poi-review-box';
 import { RatingsSection } from '@/components/ratings-section';
@@ -9,15 +19,27 @@ import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/itinerary';
 import { groupOf, statusLabels } from '@/lib/pois';
 import { cn } from '@/lib/utils';
-import type { PoiDetail, PoiFeature, RatingSummary } from '@/types';
+import type {
+    PoiClaimStatus,
+    PoiDetail,
+    PoiFeature,
+    RatingSummary,
+} from '@/types';
 
 type Props = {
     poi: PoiDetail;
     ratings: RatingSummary;
-    can: { review: boolean; delete: boolean; rate: boolean };
+    can: {
+        review: boolean;
+        delete: boolean;
+        rate: boolean;
+        update: boolean;
+        claim: boolean;
+    };
+    myClaim: PoiClaimStatus | null;
 };
 
-export default function PoiShow({ poi, ratings, can }: Props) {
+export default function PoiShow({ poi, ratings, can, myClaim }: Props) {
     const group = groupOf(poi.category.group);
     const feature: PoiFeature = {
         type: 'Feature',
@@ -66,6 +88,12 @@ export default function PoiShow({ poi, ratings, can }: Props) {
                         <h1 className="font-display text-3xl font-bold">
                             {poi.name}
                         </h1>
+                        {poi.managed && (
+                            <p className="inline-flex items-center gap-1 rounded-full bg-[#1E4634]/10 px-2.5 py-0.5 text-xs font-semibold text-[#1E4634]">
+                                <BadgeCheck className="size-3.5" />
+                                Ficha gerida pelo dono
+                            </p>
+                        )}
                         <p className="text-sm text-muted-foreground">
                             {poi.source === 'admin'
                                 ? 'Carregado pela equipa do james'
@@ -95,7 +123,9 @@ export default function PoiShow({ poi, ratings, can }: Props) {
                         cannotRateReason={
                             poi.status !== 'approved'
                                 ? 'Só se avalia depois de aprovado.'
-                                : 'Não podes avaliar um ponto proposto por ti.'
+                                : poi.managed && can.update
+                                  ? 'É o teu sítio: as avaliações são de quem passa por cá.'
+                                  : 'Não podes avaliar um ponto proposto por ti.'
                         }
                     />
                 </div>
@@ -125,6 +155,14 @@ export default function PoiShow({ poi, ratings, can }: Props) {
                                 <div className="flex gap-2">
                                     <MapPin className="size-4 shrink-0 text-muted-foreground" />
                                     <dd>{poi.address}</dd>
+                                </div>
+                            )}
+                            {poi.opening_hours && (
+                                <div className="flex gap-2">
+                                    <Clock className="size-4 shrink-0 text-muted-foreground" />
+                                    <dd className="whitespace-pre-line">
+                                        {poi.opening_hours}
+                                    </dd>
                                 </div>
                             )}
                             {poi.phone && (
@@ -160,6 +198,22 @@ export default function PoiShow({ poi, ratings, can }: Props) {
                             </div>
                         </dl>
                     </div>
+
+                    {can.update && (
+                        <Button asChild variant="outline" className="w-full">
+                            <Link href={PoiController.edit.url(poi.id)}>
+                                <Pencil /> Editar ficha
+                            </Link>
+                        </Button>
+                    )}
+
+                    {poi.status === 'approved' && !poi.managed && (
+                        <PoiClaimBox
+                            poiId={poi.id}
+                            canClaim={can.claim}
+                            claim={myClaim}
+                        />
+                    )}
 
                     {can.review && poi.status === 'pending' && (
                         <ReviewBox poi={poi} />

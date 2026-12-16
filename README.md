@@ -84,6 +84,9 @@ Em `/tracks/editor` (ou a partir do planeador da rota, com `?rota={slug}&tipo=st
   duplicados (mesma categoria a menos de 75 m).
 - Avaliações (1 a 5 estrelas + comentário) em POIs aprovados e em rotas, uma por
   utilizador (tabela `ratings`, polimórfica). Não se avalia o que é seu.
+- Donos dos sítios: na ficha de um POI aprovado, "Pedir para gerir esta ficha". O admin aprova em
+  `/admin/pois` (secção "Pedidos para gerir fichas"); o dono passa a editar nome, descrição, horário,
+  morada, telefone e site. A importação do OSM deixa de mexer nessas fichas.
 - Dar ou tirar permissões de admin: `php artisan james:admin email@exemplo.pt [--remove]`.
 
 ### BRouter (encaixe nos caminhos)
@@ -131,5 +134,4 @@ não está acessível).
 
 1. Ficheiros no Wasabi (S3) e deploy no VPS OVH via Ploi.
 2. Piloto: rever os POIs do Caminho (carimbos da credencial, albergues de peregrinos vs. hostels).
-3. Donos dos locais a gerir a ficha do POI.
-4. Editor: altitude também na pré-visualização (antes de guardar) e afinar cliques em pontos partilhados por 2 trilhos.
+3. Editor: altitude também na pré-visualização (antes de guardar) e afinar cliques em pontos partilhados por 2 trilhos.

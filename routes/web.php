@@ -46,6 +46,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('pois/propor', [PoiController::class, 'create'])->name('pois.create');
     Route::post('pois', [PoiController::class, 'store'])->name('pois.store');
     Route::delete('pois/{poi}', [PoiController::class, 'destroy'])->name('pois.destroy');
+    Route::post('pois/{poi}/gerir', [PoiController::class, 'claim'])->name('pois.claim');
+    Route::get('pois/{poi}/editar', [PoiController::class, 'edit'])->name('pois.edit');
+    Route::patch('pois/{poi}', [PoiController::class, 'update'])->name('pois.update');
 
     Route::post('pois/{poi}/avaliacao', [RatingController::class, 'ratePoi'])->name('pois.rating.store');
     Route::delete('pois/{poi}/avaliacao', [RatingController::class, 'unratePoi'])->name('pois.rating.destroy');
@@ -54,6 +57,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('admin/pois', [PoiModerationController::class, 'index'])->name('admin.pois.index');
     Route::patch('admin/pois/{poi}', [PoiModerationController::class, 'update'])->name('admin.pois.update');
+    Route::patch('admin/pedidos/{claim}', [PoiModerationController::class, 'reviewClaim'])->name('admin.claims.update');
 });
 
 Route::get('rotas', [ItineraryController::class, 'index'])->name('itineraries.index');

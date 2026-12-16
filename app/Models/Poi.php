@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -27,6 +28,8 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $address
  * @property string|null $website
  * @property string|null $phone
+ * @property int|null $owner_id
+ * @property string|null $opening_hours
  * @property string $source
  * @property string|null $source_ref
  * @property string $status
@@ -36,7 +39,7 @@ use Illuminate\Support\Facades\DB;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['poi_category_id', 'name', 'description', 'elevation_m', 'address', 'website', 'phone'])]
+#[Fillable(['poi_category_id', 'name', 'description', 'elevation_m', 'address', 'website', 'phone', 'opening_hours'])]
 #[Hidden(['location'])]
 class Poi extends Model
 {
@@ -124,6 +127,24 @@ class Poi extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Quem gere a ficha (o dono do sítio), se houver.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    /**
+     * @return HasMany<PoiClaim, $this>
+     */
+    public function claims(): HasMany
+    {
+        return $this->hasMany(PoiClaim::class);
     }
 
     /**
