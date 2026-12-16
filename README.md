@@ -54,9 +54,24 @@ php artisan test
 
 Os testes usam a base `james_test` em PostgreSQL (o PostGIS é obrigatório).
 
+## Editor de trilhos
+
+Em `/tracks/editor` (ou a partir do planeador da rota, com `?rota={slug}&tipo=stage|optional`):
+
+- **Reutilizar troço**: clicar num trilho existente onde o troço começa e onde acaba
+  (pode ser no sentido contrário). O servidor corta a linha com `ST_LineLocatePoint` +
+  `ST_LineSubstring` (`App\Tracks\Editor\TrackSlicer`), mantendo a altitude.
+- **Desenhar**: pontos clicados no mapa, ligados em linha reta (o encaixe nos
+  caminhos com BRouter vem depois). Sem modelo de terreno ainda, a altitude dos
+  pontos desenhados é interpolada entre os troços reutilizados.
+- Ao guardar, `TrackComposer` refaz a linha no servidor, escreve um GPX e cria o
+  trilho com os seus troços em `track_segments` (origem e frações da linha original).
+  A página do trilho dá crédito aos trilhos e autores de origem.
+- Só se podem reutilizar trilhos públicos ou do próprio utilizador.
+
 ## Próximos passos
 
-1. Editor de trilhos: desenhar e reutilizar troços de outros trilhos.
-2. POIs: mapa com camadas por categoria, propostas da comunidade e aprovação.
+1. POIs: mapa com camadas por categoria, propostas da comunidade e aprovação.
+2. Editor: encaixe dos troços desenhados nos caminhos (BRouter) e altitude (Copernicus DEM).
 3. Ficheiros no Wasabi (S3) e deploy no VPS OVH via Ploi.
 4. Piloto: Caminho Português Central.

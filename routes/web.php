@@ -4,6 +4,7 @@ use App\Http\Controllers\ItineraryController;
 use App\Http\Controllers\ItineraryEntryController;
 use App\Http\Controllers\ItineraryLegController;
 use App\Http\Controllers\TrackController;
+use App\Http\Controllers\TrackEditorController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -14,6 +15,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('tracks/create', [TrackController::class, 'create'])->name('tracks.create');
     Route::post('tracks', [TrackController::class, 'store'])->name('tracks.store');
     Route::delete('tracks/{track}', [TrackController::class, 'destroy'])->name('tracks.destroy');
+
+    // Editor: desenhar e reutilizar troços de outros trilhos.
+    Route::get('tracks/editor', [TrackEditorController::class, 'create'])->name('tracks.editor');
+    Route::get('tracks/editor/trilhos', [TrackEditorController::class, 'candidates'])->name('tracks.editor.candidates');
+    Route::get('tracks/editor/troco', [TrackEditorController::class, 'slice'])->name('tracks.editor.slice');
+    Route::post('tracks/editor', [TrackEditorController::class, 'store'])->name('tracks.editor.store');
 
     // Rotas (vários tracks: etapas e opcionais) e o seu feed.
     Route::get('rotas/criar', [ItineraryController::class, 'create'])->name('itineraries.create');

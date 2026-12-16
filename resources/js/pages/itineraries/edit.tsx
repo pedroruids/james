@@ -5,6 +5,7 @@ import {
     Download,
     Eye,
     MapPin,
+    PenLine,
     Plus,
     Settings,
     Trash2,
@@ -14,6 +15,7 @@ import { useMemo, useState } from 'react';
 import ItineraryController from '@/actions/App/Http/Controllers/ItineraryController';
 import ItineraryEntryController from '@/actions/App/Http/Controllers/ItineraryEntryController';
 import ItineraryLegController from '@/actions/App/Http/Controllers/ItineraryLegController';
+import TrackEditorController from '@/actions/App/Http/Controllers/TrackEditorController';
 import { FeedEntry } from '@/components/feed-entry';
 import InputError from '@/components/input-error';
 import {
@@ -635,6 +637,16 @@ function AddLegForm({
                         {processing && <Spinner />}
                         Juntar à rota
                     </Button>
+
+                    <Link
+                        href={TrackEditorController.create.url({
+                            query: { rota: itinerary.slug, tipo: kind },
+                        })}
+                        className="flex items-center justify-center gap-1.5 text-sm font-semibold text-forest hover:underline"
+                    >
+                        <PenLine className="size-4" />
+                        Ou desenha um track novo no editor
+                    </Link>
                 </>
             )}
         </Form>

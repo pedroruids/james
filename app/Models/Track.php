@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -64,6 +65,16 @@ class Track extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Troços (desenhados ou reutilizados), só nos trilhos feitos no editor.
+     *
+     * @return HasMany<TrackSegment, $this>
+     */
+    public function segments(): HasMany
+    {
+        return $this->hasMany(TrackSegment::class)->orderBy('position');
     }
 
     /**

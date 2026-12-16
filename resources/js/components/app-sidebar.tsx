@@ -1,5 +1,13 @@
 import { Link } from '@inertiajs/react';
-import { FolderGit2, LayoutGrid, Map, Route, Upload } from 'lucide-react';
+import {
+    FolderGit2,
+    LayoutGrid,
+    Map,
+    PenLine,
+    Route,
+    Upload,
+} from 'lucide-react';
+import TrackEditorController from '@/actions/App/Http/Controllers/TrackEditorController';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -38,6 +46,11 @@ const mainNavItems: NavItem[] = [
         title: 'Carregar trilho',
         href: createTrack(),
         icon: Upload,
+    },
+    {
+        title: 'Desenhar trilho',
+        href: TrackEditorController.create(),
+        icon: PenLine,
     },
 ];
 

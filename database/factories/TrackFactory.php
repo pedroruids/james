@@ -44,4 +44,20 @@ class TrackFactory extends Factory
     {
         return $this->state(['visibility' => Visibility::Private]);
     }
+
+    /**
+     * Trilho com uma linha concreta.
+     *
+     * @param  list<array{0: float, 1: float, 2: float}>  $coordinates  [lon, lat, altitude]
+     */
+    public function along(array $coordinates): static
+    {
+        $wkt = implode(',', array_map(fn (array $c) => sprintf('%F %F %F', $c[0], $c[1], $c[2]), $coordinates));
+
+        return $this->state([
+            'points_count' => count($coordinates),
+            // @phpstan-ignore argument.type
+            'geom' => DB::raw(sprintf("ST_GeomFromText('LINESTRING Z (%s)', 4326)", $wkt)),
+        ]);
+    }
 }

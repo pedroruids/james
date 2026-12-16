@@ -83,6 +83,15 @@ export function TrackMap({ tracks, onSelect, className }: Props) {
             map.on('mouseleave', 'tracks-line', () => {
                 map.getCanvas().style.cursor = '';
             });
+
+            // O contentor pode ter mudado de tamanho desde que o mapa nasceu:
+            // volta a enquadrar os trilhos.
+            map.resize();
+            map.fitBounds(unionBbox(tracks) ?? PORTUGAL, {
+                padding: 40,
+                maxZoom: 15,
+                duration: 0,
+            });
         });
 
         return () => map.remove();
