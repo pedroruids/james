@@ -139,4 +139,4 @@ ficha pode ligar ou desligar o carimbo, e o filtro "Carimbo da credencial" mostr
 ## Próximos passos
 
 1. Ficheiros no Wasabi (S3) e deploy no VPS OVH via Ploi.
-2. Editor: altitude também na pré-visualização (antes de guardar) e afinar cliques em pontos partilhados por 2 trilhos.
+2. Servidor BRouter para o "Seguir caminhos" do editor.

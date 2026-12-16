@@ -21,7 +21,8 @@ type Props = {
     /** Início escolhido de um troço a reutilizar, à espera do fim. */
     pending: { trackId: number; point: [number, number] } | null;
     onViewChange: (bbox: Bbox) => void;
-    onClick: (point: [number, number], trackId: number | null) => void;
+    /** trackIds: os trilhos debaixo do clique (vários onde se sobrepõem). */
+    onClick: (point: [number, number], trackIds: number[]) => void;
     className?: string;
 };
 
@@ -178,17 +179,19 @@ export function EditorMap({
                     [event.point.x - 6, event.point.y - 6],
                     [event.point.x + 6, event.point.y + 6],
                 ];
-                const hit =
+                const hits =
                     callbacks.current.mode === 'reuse'
                         ? map.queryRenderedFeatures(box, {
                               layers: ['candidates-hit'],
-                          })[0]
-                        : undefined;
-                const trackId = hit?.properties?.id as number | undefined;
+                          })
+                        : [];
+                const trackIds = [
+                    ...new Set(hits.map((hit) => Number(hit.properties?.id))),
+                ].filter((id) => Number.isFinite(id));
 
                 callbacks.current.onClick(
                     [event.lngLat.lng, event.lngLat.lat],
-                    trackId ?? null,
+                    trackIds,
                 );
             });
             map.on('mousemove', 'candidates-hit', () => {

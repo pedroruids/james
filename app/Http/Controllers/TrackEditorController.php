@@ -11,6 +11,7 @@ use App\Models\TrackSegment;
 use App\Routing\BRouter;
 use App\Routing\RoutingException;
 use App\Support\Bbox;
+use App\Terrain\ElevationProvider;
 use App\Tracks\Editor\TrackComposer;
 use App\Tracks\Editor\TrackSlicer;
 use App\Tracks\TrackParseException;
@@ -33,6 +34,9 @@ class TrackEditorController extends Controller
 {
     /** Simplificação (graus, ~5 m) dos trilhos mostrados para reutilizar. */
     private const CANDIDATE_TOLERANCE = 0.00005;
+
+    /** Retas mais compridas do que isto ficam sem perfil na pré-visualização. */
+    private const ELEVATION_MAX_M = 50_000.0;
 
     public function create(Request $request, BRouter $router): Response
     {
@@ -96,6 +100,45 @@ class TrackEditorController extends Controller
         return response()->json([
             'coordinates' => $coordinates,
             'distance_m' => round($distance, 1),
+        ]);
+    }
+
+    /**
+     * GET tracks/editor/altitude?from=lon,lat&to=lon,lat: a reta entre dois
+     * pontos, com um ponto a cada 25 m e a altitude do modelo de terreno,
+     * para o perfil e a subida aparecerem antes de guardar.
+     */
+    public function elevation(Request $request, ElevationProvider $elevations): JsonResponse
+    {
+        $data = $request->validate([
+            'from' => ['required', 'string'],
+            'to' => ['required', 'string'],
+        ]);
+
+        $from = $this->lonLat($data['from'], 'from');
+        $to = $this->lonLat($data['to'], 'to');
+
+        $distance = TrackStatistics::haversine(
+            new TrackPoint(lat: $from[1], lon: $from[0]),
+            new TrackPoint(lat: $to[1], lon: $to[0]),
+        );
+        if ($distance > self::ELEVATION_MAX_M) {
+            return response()->json(['coordinates' => null]);
+        }
+
+        $points = TrackComposer::densify([$from, $to], TrackComposer::DENSIFY_STEP_M);
+        $values = $elevations->elevations($points);
+
+        if (array_filter($values, fn (?float $e) => $e !== null) === []) {
+            return response()->json(['coordinates' => null]);
+        }
+
+        return response()->json([
+            'coordinates' => array_map(
+                fn (array $p, ?float $e) => $e === null ? $p : [$p[0], $p[1], round($e, 1)],
+                $points,
+                $values,
+            ),
         ]);
     }
 

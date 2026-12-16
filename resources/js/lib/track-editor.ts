@@ -72,11 +72,43 @@ export function joinedSegments(segments: EditorSegment[]): Coordinate[][] {
     return lines;
 }
 
-/** A linha completa, com altitude interpolada nos troços desenhados. */
-export function composedLine(segments: EditorSegment[]): Coordinate[] {
+/** Chave de uma reta desenhada (do ponto a ao ponto b). */
+export function legKey(a: Coordinate, b: Coordinate): string {
+    return `${a[0].toFixed(6)},${a[1].toFixed(6)}>${b[0].toFixed(6)},${b[1].toFixed(6)}`;
+}
+
+/**
+ * Retas desenhadas com altitude do modelo de terreno (um ponto a cada 25 m),
+ * vindas de tracks/editor/altitude, por legKey().
+ */
+export type LegElevations = Record<string, Coordinate[]>;
+
+/**
+ * A linha completa. As retas desenhadas usam a altitude do terreno quando já
+ * a temos (legs); o resto é interpolado a partir dos pontos com altitude.
+ */
+export function composedLine(
+    segments: EditorSegment[],
+    legs: LegElevations = {},
+): Coordinate[] {
     const line: Coordinate[] = [];
 
-    for (const coords of segments.map(segmentCoordinates)) {
+    for (const segment of segments) {
+        let coords = segmentCoordinates(segment);
+
+        if (segment.kind === 'drawn' && !segment.snapped) {
+            const expanded: Coordinate[] = [];
+            let previous: Coordinate | undefined = line[line.length - 1];
+
+            for (const p of coords) {
+                const leg = previous ? legs[legKey(previous, p)] : undefined;
+                expanded.push(...(leg ? leg.slice(1) : [p]));
+                previous = p;
+            }
+
+            coords = expanded;
+        }
+
         for (const c of coords) {
             const last = line[line.length - 1];
             if (last && haversine(last, c) < 0.05) {

@@ -26,6 +26,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('tracks/editor/encaixe', [TrackEditorController::class, 'snap'])
         ->middleware('throttle:120,1')
         ->name('tracks.editor.snap');
+    Route::get('tracks/editor/altitude', [TrackEditorController::class, 'elevation'])
+        ->middleware('throttle:240,1')
+        ->name('tracks.editor.elevation');
     Route::post('tracks/editor', [TrackEditorController::class, 'store'])->name('tracks.editor.store');
 
     // Rotas (vários tracks: etapas e opcionais) e o seu feed.

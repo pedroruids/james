@@ -32,7 +32,7 @@ class TrackComposer
     ) {}
 
     /** Distância máxima (m) entre pontos desenhados quando há modelo de terreno. */
-    private const DENSIFY_STEP_M = 25.0;
+    public const DENSIFY_STEP_M = 25.0;
 
     /**
      * @param  list<DrawnSegment|ReusedSegment>  $segments

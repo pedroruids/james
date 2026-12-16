@@ -139,4 +139,42 @@ class TrackEditorRoutingTest extends TestCase
         $this->assertEqualsWithDelta(0.0, $track->elevation_loss_m, 0.1);
         $this->assertSame(46, $track->segments()->sole()->points_count);
     }
+
+    public function test_the_preview_gets_the_elevation_of_a_straight_leg(): void
+    {
+        $this->app->instance(ElevationProvider::class, new class implements ElevationProvider
+        {
+            public function elevations(array $points): array
+            {
+                return array_map(fn (array $p) => round(($p[1] - 41.0) * 10000, 1), $points);
+            }
+        });
+        $user = User::factory()->create();
+
+        // ~111 m para norte: um ponto a cada 25 m no máximo.
+        $response = $this->actingAs($user)
+            ->getJson(route('tracks.editor.elevation', ['from' => '-8.6,41.0', 'to' => '-8.6,41.001']))
+            ->assertOk();
+
+        $coordinates = $response->json('coordinates');
+        $this->assertCount(6, $coordinates);
+        $this->assertEquals([-8.6, 41.0, 0], $coordinates[0]);
+        $this->assertEquals([-8.6, 41.001, 10], $coordinates[5]);
+
+        $this->actingAs($user)
+            ->getJson(route('tracks.editor.elevation', ['from' => '-8.6,41.0', 'to' => '-8.6,42.0']))
+            ->assertOk()
+            ->assertJsonPath('coordinates', null);
+        $this->actingAs($user)
+            ->getJson(route('tracks.editor.elevation', ['from' => 'x', 'to' => '-8.6,42.0']))
+            ->assertUnprocessable();
+    }
+
+    public function test_the_preview_has_no_elevation_without_a_terrain_model(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->getJson(route('tracks.editor.elevation', ['from' => '-8.6,41.0', 'to' => '-8.6,41.001']))
+            ->assertOk()
+            ->assertJsonPath('coordinates', null);
+    }
 }
