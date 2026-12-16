@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Itinerary;
 use App\Models\Poi;
 use App\Models\User;
+use App\Osm\OsmPoiSource;
 use App\Routing\BRouter;
 use App\Terrain\CopernicusDem;
 use App\Terrain\ElevationProvider;
@@ -28,6 +29,12 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(ElevationProvider::class, fn () => config('services.dem.enabled')
             ? new CopernicusDem((string) config('services.dem.url'), Storage::disk('local'))
             : new NullElevationProvider);
+
+        $this->app->bind(OsmPoiSource::class, fn () => new OsmPoiSource(
+            (string) config('services.osm.overpass_url'),
+            (string) config('services.osm.api_url'),
+            $this->app->runningUnitTests() ? 0 : 1000,
+        ));
 
         $this->app->singleton(BRouter::class, fn () => new BRouter(
             config('services.brouter.url') ?: null,

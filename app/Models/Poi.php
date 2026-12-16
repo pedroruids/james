@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $website
  * @property string|null $phone
  * @property string $source
+ * @property string|null $source_ref
  * @property string $status
  * @property int|null $reviewed_by
  * @property Carbon|null $reviewed_at
@@ -51,6 +52,9 @@ class Poi extends Model
     public const SOURCE_ADMIN = 'admin';
 
     public const SOURCE_COMMUNITY = 'community';
+
+    /** Importado do OpenStreetMap (ver `source_ref`). */
+    public const SOURCE_OSM = 'osm';
 
     protected function casts(): array
     {

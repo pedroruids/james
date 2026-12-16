@@ -115,9 +115,21 @@ vias numa linha, corta-a nas localidades de `database/data/caminhos/portugues-ce
 e cria uma rota pública com uma etapa por dia, com altitude do Copernicus DEM. Para outro
 Caminho basta outro ficheiro nessa pasta.
 
+Depois, os POIs reais à volta do traçado (albergues, alojamento, restaurantes, cafés, fontes,
+igrejas, monumentos, farmácias, multibanco...):
+
+```bash
+php artisan james:pois-osm caminho-portugues-central [--distancia=300] [--fonte=overpass|api]
+```
+
+Ficam aprovados, com origem `osm` e `source_ref` (`osm:node/123`) para reimportar sem duplicar.
+Uma ficha que passe a ser gerida por alguém (origem diferente de `osm`) já não é tocada.
+`--fonte=api` usa a API principal do OSM em mosaicos de 0,05° (mais lento; só quando o Overpass
+não está acessível).
+
 ## Próximos passos
 
 1. Ficheiros no Wasabi (S3) e deploy no VPS OVH via Ploi.
-2. Piloto: POIs reais ao longo do Caminho (albergues, fontes, igrejas) a partir do OSM.
+2. Piloto: rever os POIs do Caminho (carimbos da credencial, albergues de peregrinos vs. hostels).
 3. Donos dos locais a gerir a ficha do POI.
 4. Editor: altitude também na pré-visualização (antes de guardar) e afinar cliques em pontos partilhados por 2 trilhos.

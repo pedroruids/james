@@ -41,6 +41,12 @@ return [
         'url' => env('DEM_URL', 'https://copernicus-dem-30m.s3.amazonaws.com'),
     ],
 
+    // OpenStreetMap: traçados dos Caminhos e POIs à volta deles.
+    'osm' => [
+        'overpass_url' => env('OSM_OVERPASS_URL', 'https://overpass-api.de/api/interpreter'),
+        'api_url' => env('OSM_API_URL', 'https://api.openstreetmap.org/api/0.6'),
+    ],
+
     // Encaixe nos caminhos (BRouter self-hosted). Sem URL, o editor desenha em linha reta.
     'brouter' => [
         'url' => env('BROUTER_URL'),

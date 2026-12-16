@@ -1,8 +1,11 @@
 <?php
 
 use App\Itineraries\CaminhoImporter;
+use App\Models\Itinerary;
 use App\Models\User;
+use App\Osm\OsmPoiSource;
 use App\Osm\OsmRoute;
+use App\Pois\OsmPoiImporter;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
@@ -93,3 +96,39 @@ Artisan::command('james:caminho {caminho=portugues-central : Ficheiro em databas
 
     return 0;
 })->purpose('Importa um Caminho de Santiago do OpenStreetMap como rota com etapas');
+
+Artisan::command('james:pois-osm {rota : Slug da rota}
+    {--distancia=300 : Distância máxima ao traçado, em metros}
+    {--fonte=overpass : overpass ou api (API principal do OSM, em mosaicos)}', function (OsmPoiSource $source, OsmPoiImporter $importer, string $rota) {
+    $itinerary = Itinerary::query()->where('slug', $rota)->first();
+    if (! $itinerary) {
+        $this->error("Não existe a rota {$rota}.");
+
+        return 1;
+    }
+
+    $fonte = $this->option('fonte');
+    if (! in_array($fonte, ['overpass', 'api'], true)) {
+        $this->error('A fonte tem de ser overpass ou api.');
+
+        return 1;
+    }
+
+    $progress = fn (string $message) => $this->line($message);
+    $features = $fonte === 'api'
+        ? $source->viaApi($itinerary, $progress)
+        : $source->viaOverpass($itinerary, $progress);
+
+    $distance = is_numeric($this->option('distancia')) ? (float) $this->option('distancia') : 300.0;
+    $stats = $importer->import($features, $itinerary, $distance);
+
+    $this->info(sprintf(
+        '%d POIs novos, %d atualizados (%d longe do traçado, %d elementos sem interesse).',
+        $stats['created'],
+        $stats['updated'],
+        $stats['far'],
+        $stats['ignored'],
+    ));
+
+    return 0;
+})->purpose('Importa do OpenStreetMap os POIs (albergues, fontes, igrejas...) à volta de uma rota');
