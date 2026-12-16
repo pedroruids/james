@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Poi;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -41,6 +42,10 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            // Propostas de POIs à espera do admin (só para quem modera).
+            'moderation' => fn () => $request->user()?->is_admin
+                ? ['pendingPois' => Poi::query()->where('status', Poi::STATUS_PENDING)->count()]
+                : null,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

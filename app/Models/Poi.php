@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasRatings;
+use Database\Factories\PoiFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,13 +23,89 @@ use Illuminate\Support\Facades\DB;
  * @property int|null $user_id
  * @property string $name
  * @property string|null $description
+ * @property float|null $elevation_m
+ * @property string|null $address
+ * @property string|null $website
+ * @property string|null $phone
  * @property string $source
  * @property string $status
+ * @property int|null $reviewed_by
+ * @property Carbon|null $reviewed_at
+ * @property string|null $review_note
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 #[Fillable(['poi_category_id', 'name', 'description', 'elevation_m', 'address', 'website', 'phone'])]
 #[Hidden(['location'])]
 class Poi extends Model
 {
+    /** @use HasFactory<PoiFactory> */
+    use HasFactory, HasRatings;
+
+    public const STATUS_PENDING = 'pending';
+
+    public const STATUS_APPROVED = 'approved';
+
+    public const STATUS_REJECTED = 'rejected';
+
+    public const SOURCE_ADMIN = 'admin';
+
+    public const SOURCE_COMMUNITY = 'community';
+
+    protected function casts(): array
+    {
+        return [
+            'elevation_m' => 'float',
+            'reviewed_at' => 'datetime',
+        ];
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->status === self::STATUS_APPROVED;
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    /**
+     * Aprovados, mais as propostas do próprio utilizador (o admin vê tudo).
+     *
+     * @param  Builder<Poi>  $query
+     */
+    public function scopeVisibleTo(Builder $query, ?User $user): void
+    {
+        if ($user?->is_admin) {
+            return;
+        }
+
+        $query->where(function (Builder $q) use ($user) {
+            $q->where('status', self::STATUS_APPROVED);
+
+            if ($user) {
+                $q->orWhere('user_id', $user->id);
+            }
+        });
+    }
+
+    /**
+     * Aprova ou rejeita uma proposta.
+     */
+    public function review(User $reviewer, string $status, ?string $note = null): void
+    {
+        $this->forceFill([
+            'status' => $status,
+            'reviewed_by' => $reviewer->id,
+            'reviewed_at' => now(),
+            'review_note' => $note,
+        ])->save();
+    }
+
     /**
      * @return BelongsTo<PoiCategory, $this>
      */
@@ -47,7 +127,7 @@ class Poi extends Model
      */
     public function scopeApproved(Builder $query): void
     {
-        $query->where('status', 'approved');
+        $query->where('status', self::STATUS_APPROVED);
     }
 
     /**

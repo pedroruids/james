@@ -69,9 +69,21 @@ Em `/tracks/editor` (ou a partir do planeador da rota, com `?rota={slug}&tipo=st
   A página do trilho dá crédito aos trilhos e autores de origem.
 - Só se podem reutilizar trilhos públicos ou do próprio utilizador.
 
+## POIs da comunidade
+
+- `/pois` ("À minha volta"): mapa com camadas por grupo (dormir, comer e beber, ver,
+  serviços) e filtro por categoria. `?lat=&lon=` centra o mapa num ponto.
+- `/pois/propor`: qualquer utilizador propõe um POI (fica `pending`); um admin cria-o já aprovado.
+  Os pendentes só são visíveis para quem os propôs e para os admins.
+- `/admin/pois`: fila de moderação (aprovar/rejeitar com nota), com aviso de possíveis
+  duplicados (mesma categoria a menos de 75 m).
+- Avaliações (1 a 5 estrelas + comentário) em POIs aprovados e em rotas, uma por
+  utilizador (tabela `ratings`, polimórfica). Não se avalia o que é seu.
+- Dar ou tirar permissões de admin: `php artisan james:admin email@exemplo.pt [--remove]`.
+
 ## Próximos passos
 
-1. POIs: mapa com camadas por categoria, propostas da comunidade e aprovação.
-2. Editor: encaixe dos troços desenhados nos caminhos (BRouter) e altitude (Copernicus DEM).
-3. Ficheiros no Wasabi (S3) e deploy no VPS OVH via Ploi.
-4. Piloto: Caminho Português Central.
+1. Editor: encaixe dos troços desenhados nos caminhos (BRouter) e altitude (Copernicus DEM).
+2. Ficheiros no Wasabi (S3) e deploy no VPS OVH via Ploi.
+3. Piloto: Caminho Português Central.
+4. Donos dos locais a gerir a ficha do POI.

@@ -25,4 +25,10 @@ class ItineraryPolicy
     {
         return $user->id === $itinerary->user_id;
     }
+
+    /** Avalia-se uma rota visível, mas não a própria. */
+    public function rate(User $user, Itinerary $itinerary): bool
+    {
+        return $this->view($user, $itinerary) && $user->id !== $itinerary->user_id;
+    }
 }

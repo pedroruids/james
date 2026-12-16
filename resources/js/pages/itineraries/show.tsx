@@ -3,22 +3,31 @@ import { Download, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { ElevationProfile } from '@/components/elevation-profile';
 import { FeedEntry } from '@/components/feed-entry';
+import RatingController from '@/actions/App/Http/Controllers/RatingController';
 import { LegsMap } from '@/components/legs-map';
+import { RatingsSection } from '@/components/ratings-section';
 import { Button } from '@/components/ui/button';
 import { formatDistance, formatElevation } from '@/lib/format';
 import { estimateTimes, legColors, poiGroups } from '@/lib/itinerary';
 import { cn } from '@/lib/utils';
 import { download, edit, index, show } from '@/routes/itineraries';
-import type { Itinerary, ItineraryLeg } from '@/types';
+import type { Itinerary, ItineraryLeg, RatingSummary } from '@/types';
 
 type Props = {
     itinerary: Itinerary;
     canEdit: boolean;
+    ratings: RatingSummary;
+    canRate: boolean;
 };
 
 type Tab = 'etapas' | 'feed';
 
-export default function ItineraryShow({ itinerary, canEdit }: Props) {
+export default function ItineraryShow({
+    itinerary,
+    canEdit,
+    ratings,
+    canRate,
+}: Props) {
     const [tab, setTab] = useState<Tab>('etapas');
     const [selectedId, setSelectedId] = useState<number | null>(
         itinerary.legs[0]?.id ?? null,
@@ -204,6 +213,24 @@ export default function ItineraryShow({ itinerary, canEdit }: Props) {
                                     ))}
                                 </div>
                             ))}
+
+                        <div className="mt-6">
+                            <RatingsSection
+                                ratings={ratings}
+                                canRate={canRate}
+                                storeUrl={RatingController.rateItinerary.url(
+                                    itinerary.slug,
+                                )}
+                                destroyUrl={RatingController.unrateItinerary.url(
+                                    itinerary.slug,
+                                )}
+                                cannotRateReason={
+                                    canEdit
+                                        ? 'É a tua rota: as avaliações são de quem a faz.'
+                                        : undefined
+                                }
+                            />
+                        </div>
                     </main>
 
                     <aside className="flex flex-col gap-4 lg:w-80 lg:shrink-0">

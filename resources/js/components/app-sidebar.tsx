@@ -1,12 +1,16 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import {
     FolderGit2,
     LayoutGrid,
     Map,
+    MapPin,
     PenLine,
     Route,
+    ShieldCheck,
     Upload,
 } from 'lucide-react';
+import PoiModerationController from '@/actions/App/Http/Controllers/Admin/PoiModerationController';
+import PoiController from '@/actions/App/Http/Controllers/PoiController';
 import TrackEditorController from '@/actions/App/Http/Controllers/TrackEditorController';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
@@ -43,6 +47,11 @@ const mainNavItems: NavItem[] = [
         icon: Route,
     },
     {
+        title: 'Pontos de interesse',
+        href: PoiController.index(),
+        icon: MapPin,
+    },
+    {
         title: 'Carregar trilho',
         href: createTrack(),
         icon: Upload,
@@ -63,6 +72,20 @@ const footerNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
+    const { moderation } = usePage().props;
+    const items: NavItem[] = moderation
+        ? [
+              ...mainNavItems,
+              {
+                  title: moderation.pendingPois
+                      ? `Moderação (${moderation.pendingPois})`
+                      : 'Moderação',
+                  href: PoiModerationController.index(),
+                  icon: ShieldCheck,
+              },
+          ]
+        : mainNavItems;
+
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
@@ -78,7 +101,7 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                <NavMain items={items} />
             </SidebarContent>
 
             <SidebarFooter>
