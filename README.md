@@ -102,9 +102,22 @@ cd .. && ./misc/scripts/standalone/server.sh   # escuta em 17777
 
 No `.env`: `BROUTER_URL=http://127.0.0.1:17777`. Sem esta variável a opção fica desligada.
 
+## Caminhos de Santiago (piloto)
+
+O Caminho Português Central (Porto → Santiago, 11 etapas) importa-se do OpenStreetMap:
+
+```bash
+php artisan james:caminho portugues-central --owner=email@exemplo.pt [--replace]
+```
+
+Vai buscar a relação 12786090 à API do OSM (ou `--file=` com o XML já descarregado), junta as
+vias numa linha, corta-a nas localidades de `database/data/caminhos/portugues-central.php`
+e cria uma rota pública com uma etapa por dia, com altitude do Copernicus DEM. Para outro
+Caminho basta outro ficheiro nessa pasta.
+
 ## Próximos passos
 
 1. Ficheiros no Wasabi (S3) e deploy no VPS OVH via Ploi.
-2. Piloto: Caminho Português Central.
+2. Piloto: POIs reais ao longo do Caminho (albergues, fontes, igrejas) a partir do OSM.
 3. Donos dos locais a gerir a ficha do POI.
 4. Editor: altitude também na pré-visualização (antes de guardar) e afinar cliques em pontos partilhados por 2 trilhos.
