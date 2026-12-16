@@ -99,6 +99,7 @@ class PoiOwnerTest extends TestCase
             'website' => 'https://albergue.example.pt',
             'phone' => '+351 252 000 000',
             'opening_hours' => "Abre às 14h\nmarço a outubro",
+            'stamps' => true,
         ];
 
         $this->actingAs($owner)->get(route('pois.edit', $poi))->assertOk()
@@ -108,6 +109,7 @@ class PoiOwnerTest extends TestCase
         $poi->refresh();
         $this->assertSame('Albergue São Miguel', $poi->name);
         $this->assertSame("Abre às 14h\nmarço a outubro", $poi->opening_hours);
+        $this->assertTrue($poi->stamps);
 
         $this->actingAs($owner)->patch(route('pois.update', $poi), [...$data, 'website' => 'albergue'])->assertSessionHasErrors('website');
         $this->actingAs(User::factory()->create())->patch(route('pois.update', $poi), $data)->assertForbidden();

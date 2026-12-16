@@ -181,6 +181,7 @@ class PoiController extends Controller
             'website' => ['nullable', 'url:http,https', 'max:250'],
             'phone' => ['nullable', 'string', 'max:32'],
             'opening_hours' => ['nullable', 'string', 'max:500'],
+            'stamps' => ['boolean'],
         ], [
             'website.url' => 'Indica um endereço completo, por exemplo https://exemplo.pt.',
         ], ['name' => 'nome', 'description' => 'descrição', 'address' => 'morada', 'phone' => 'telefone', 'opening_hours' => 'horário']);

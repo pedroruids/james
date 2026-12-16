@@ -30,6 +30,7 @@ class PoiPresenter
                 'group' => $poi->category->group,
                 'icon' => $poi->category->icon,
                 'status' => $poi->status,
+                'stamps' => $poi->stamps,
             ],
         ];
     }
@@ -49,6 +50,7 @@ class PoiPresenter
             'website' => $poi->website,
             'phone' => $poi->phone,
             'opening_hours' => $poi->opening_hours,
+            'stamps' => $poi->stamps,
             'managed' => $poi->owner_id !== null,
             'elevation_m' => $poi->elevation_m,
             'lat' => (float) $poi->getAttribute('lat'),

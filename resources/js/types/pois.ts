@@ -23,6 +23,8 @@ export type PoiFeature = {
         group: PoiGroup;
         icon: string | null;
         status: PoiStatus;
+        /** Carimba a credencial do peregrino. */
+        stamps: boolean;
     };
 };
 
@@ -34,6 +36,8 @@ export type PoiDetail = {
     website: string | null;
     phone: string | null;
     opening_hours: string | null;
+    /** Carimba a credencial do peregrino. */
+    stamps: boolean;
     /** Ficha gerida pelo dono do sítio. */
     managed: boolean;
     elevation_m: number | null;

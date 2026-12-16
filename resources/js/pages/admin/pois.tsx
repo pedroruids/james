@@ -87,6 +87,7 @@ export default function AdminPois({ pending, reviewedToday, claims }: Props) {
                                             group: poi.category.group,
                                             icon: null,
                                             status: 'approved',
+                                            stamps: false,
                                         },
                                     },
                                 ]}

@@ -69,6 +69,22 @@ class ApiTest extends TestCase
         $this->getJson('/api/pois')->assertUnprocessable();
     }
 
+    public function test_the_stamp_filter_includes_every_place_that_stamps(): void
+    {
+        $this->seed(PoiCategorySeeder::class);
+        $albergue = PoiCategory::where('slug', 'albergue')->first();
+        $cafe = PoiCategory::where('slug', 'cafe')->first();
+
+        $this->poi($albergue, 'Albergue de Vilarinho', 41.293, -8.640, 'approved')->forceFill(['stamps' => true])->save();
+        $this->poi($cafe, 'Café que carimba', 41.294, -8.641, 'approved')->forceFill(['stamps' => true])->save();
+        $this->poi($cafe, 'Café sem carimbo', 41.295, -8.642, 'approved');
+
+        $this->getJson('/api/pois?bbox=-8.7,41.2,-8.6,41.3&category=carimbo')
+            ->assertOk()
+            ->assertJsonCount(2, 'features')
+            ->assertJsonPath('features.0.properties.stamps', true);
+    }
+
     private function trackAt(float $lat, float $lon): Track
     {
         return Track::factory()->create([

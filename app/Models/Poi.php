@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $phone
  * @property int|null $owner_id
  * @property string|null $opening_hours
+ * @property bool $stamps
  * @property string $source
  * @property string|null $source_ref
  * @property string $status
@@ -39,7 +40,7 @@ use Illuminate\Support\Facades\DB;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['poi_category_id', 'name', 'description', 'elevation_m', 'address', 'website', 'phone', 'opening_hours'])]
+#[Fillable(['poi_category_id', 'name', 'description', 'elevation_m', 'address', 'website', 'phone', 'opening_hours', 'stamps'])]
 #[Hidden(['location'])]
 class Poi extends Model
 {
@@ -63,6 +64,7 @@ class Poi extends Model
     {
         return [
             'elevation_m' => 'float',
+            'stamps' => 'boolean',
             'reviewed_at' => 'datetime',
         ];
     }

@@ -51,8 +51,14 @@ export default function PoisIndex({ categories, focus }: Props) {
     const visible = useMemo(
         () =>
             pois
-                .filter((p) => groups.includes(p.properties.group))
-                .filter((p) => !category || p.properties.category === category)
+                .filter((p) =>
+                    // "Carimbo" mostra todos os sítios que carimbam a credencial.
+                    category === 'carimbo'
+                        ? p.properties.category === 'carimbo' ||
+                          p.properties.stamps
+                        : groups.includes(p.properties.group) &&
+                          (!category || p.properties.category === category),
+                )
                 .sort((a, b) =>
                     a.properties.name.localeCompare(b.properties.name, 'pt'),
                 ),
@@ -168,6 +174,8 @@ export default function PoisIndex({ categories, focus }: Props) {
                                 }}
                             >
                                 {selected.properties.category_name}
+                                {selected.properties.stamps &&
+                                    ' · carimba a credencial'}
                             </span>
                             <p className="font-display text-lg font-bold">
                                 {selected.properties.name}

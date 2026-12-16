@@ -7,7 +7,7 @@ use App\Osm\OsmFeature;
 /**
  * Traduz as etiquetas do OpenStreetMap para as categorias de POI do james.
  *
- * @phpstan-type MappedPoi array{category: string, name: string, address: ?string, website: ?string, phone: ?string, opening_hours: ?string}
+ * @phpstan-type MappedPoi array{category: string, name: string, address: ?string, website: ?string, phone: ?string, opening_hours: ?string, stamps: bool}
  */
 class OsmPoiMapper
 {
@@ -22,6 +22,41 @@ class OsmPoiMapper
         'multibanco' => 'Multibanco',
     ];
 
+    /** @var list<string> */
+    private const LODGING = ['hostel', 'guest_house', 'hotel', 'motel', 'apartment', 'chalet'];
+
+    /**
+     * Um hostel só é albergue de peregrinos se o disser: no nome (albergue,
+     * peregrinos, pilgrims...) ou nas etiquetas. Os hostels da cidade ficam
+     * como alojamento.
+     *
+     * @param  array<string, string>  $tags
+     */
+    public static function forPilgrims(array $tags): bool
+    {
+        foreach (['pilgrimage', 'pilgrims', 'pilgrim'] as $key) {
+            if (in_array($tags[$key] ?? null, ['yes', 'only'], true)) {
+                return true;
+            }
+        }
+        if (in_array($tags['hostel'] ?? null, ['pilgrim', 'pilgrims'], true)) {
+            return true;
+        }
+
+        $names = implode(' ', array_filter([$tags['name'] ?? null, $tags['name:pt'] ?? null, $tags['official_name'] ?? null]));
+
+        return (bool) preg_match('/\b(albergue|aubergue|alberg)\b|peregrin|pelegrin|pilgrim/iu', $names);
+    }
+
+    /**
+     * @param  array<string, string>  $tags
+     */
+    public static function stamps(string $category, array $tags): bool
+    {
+        return in_array($category, ['albergue', 'carimbo'], true)
+            || in_array($tags['stamp'] ?? null, ['yes', 'pilgrim'], true);
+    }
+
     public static function category(OsmFeature $feature): ?string
     {
         $t = $feature->tags;
@@ -30,8 +65,11 @@ class OsmPoiMapper
         $shop = $t['shop'] ?? null;
         $historic = $t['historic'] ?? null;
 
-        if ($tourism === 'hostel' || ($t['pilgrimage'] ?? null) === 'yes' && in_array($tourism, ['guest_house', 'hostel'], true)) {
+        if (in_array($tourism, ['hostel', 'guest_house'], true) && self::forPilgrims($t)) {
             return 'albergue';
+        }
+        if ($tourism === 'information' && in_array($t['information'] ?? null, ['office', 'visitor_centre'], true) && self::forPilgrims($t)) {
+            return 'carimbo'; // posto de turismo / oficina do peregrino
         }
 
         if (($t['drinking_water'] ?? null) === 'no') {
@@ -42,7 +80,7 @@ class OsmPoiMapper
         }
 
         return match (true) {
-            in_array($tourism, ['guest_house', 'hotel', 'motel', 'apartment', 'chalet'], true) => 'alojamento',
+            in_array($tourism, self::LODGING, true) => 'alojamento',
             $tourism === 'camp_site' => 'parque-campismo',
             in_array($amenity, ['restaurant', 'fast_food'], true) => 'restaurante',
             in_array($amenity, ['cafe', 'bar', 'pub'], true) => 'cafe',
@@ -105,6 +143,7 @@ class OsmPoiMapper
             'website' => $website !== null && filter_var($website, FILTER_VALIDATE_URL) ? mb_substr($website, 0, 250) : null,
             'phone' => $phone !== null && $phone !== '' ? mb_substr($phone, 0, 32) : null,
             'opening_hours' => isset($t['opening_hours']) ? mb_substr($t['opening_hours'], 0, 500) : null,
+            'stamps' => self::stamps($category, $t),
         ];
     }
 }

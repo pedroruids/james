@@ -14,6 +14,7 @@ class PoiController extends Controller
 {
     /**
      * GET /api/pois?bbox=oeste,sul,este,norte&category=albergue
+     * (category=carimbo inclui todos os sítios que carimbam a credencial).
      * Devolve uma FeatureCollection GeoJSON (até 1000 POIs aprovados).
      */
     public function index(Request $request, PoiPresenter $presenter): JsonResponse
@@ -24,9 +25,16 @@ class PoiController extends Controller
         $pois = Poi::query()
             ->approved()
             ->inBbox($bbox)
-            ->when($request->string('category')->isNotEmpty(), fn ($q) => $q->whereHas(
-                'category', fn ($c) => $c->whereIn('slug', $request->string('category')->explode(',')),
-            ))
+            ->when($request->string('category')->isNotEmpty(), function ($q) use ($request) {
+                $slugs = $request->string('category')->explode(',')->all();
+                $q->where(function ($q) use ($slugs) {
+                    $q->whereHas('category', fn ($c) => $c->whereIn('slug', $slugs));
+                    // "carimbo" também apanha os sítios de outras categorias que carimbam.
+                    if (in_array('carimbo', $slugs, true)) {
+                        $q->orWhere('stamps', true);
+                    }
+                });
+            })
             ->withCoordinates()
             ->with('category:id,slug,name,icon,group')
             ->limit(1000)

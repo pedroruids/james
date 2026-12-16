@@ -7,6 +7,7 @@ import {
     Navigation,
     Pencil,
     Phone,
+    Stamp,
     Trash2,
 } from 'lucide-react';
 import PoiController from '@/actions/App/Http/Controllers/PoiController';
@@ -54,6 +55,7 @@ export default function PoiShow({ poi, ratings, can, myClaim }: Props) {
             group: poi.category.group,
             icon: null,
             status: poi.status,
+            stamps: poi.stamps,
         },
     };
     const directions = `https://www.google.com/maps/dir/?api=1&destination=${poi.lat},${poi.lon}`;
@@ -92,6 +94,12 @@ export default function PoiShow({ poi, ratings, can, myClaim }: Props) {
                             <p className="inline-flex items-center gap-1 rounded-full bg-[#1E4634]/10 px-2.5 py-0.5 text-xs font-semibold text-[#1E4634]">
                                 <BadgeCheck className="size-3.5" />
                                 Ficha gerida pelo dono
+                            </p>
+                        )}
+                        {poi.stamps && (
+                            <p className="ml-1 inline-flex items-center gap-1 rounded-full bg-[#F2B705]/20 px-2.5 py-0.5 text-xs font-semibold text-[#6b5200]">
+                                <Stamp className="size-3.5" />
+                                Carimba a credencial
                             </p>
                         )}
                         <p className="text-sm text-muted-foreground">
