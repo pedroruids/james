@@ -61,9 +61,14 @@ Em `/tracks/editor` (ou a partir do planeador da rota, com `?rota={slug}&tipo=st
 - **Reutilizar troço**: clicar num trilho existente onde o troço começa e onde acaba
   (pode ser no sentido contrário). O servidor corta a linha com `ST_LineLocatePoint` +
   `ST_LineSubstring` (`App\Tracks\Editor\TrackSlicer`), mantendo a altitude.
-- **Desenhar**: pontos clicados no mapa, ligados em linha reta (o encaixe nos
-  caminhos com BRouter vem depois). Sem modelo de terreno ainda, a altitude dos
-  pontos desenhados é interpolada entre os troços reutilizados.
+- **Desenhar**: pontos clicados no mapa. Com "Seguir caminhos" (precisa do BRouter,
+  ver abaixo) cada clique liga ao anterior pelos caminhos e estradas do OpenStreetMap,
+  com perfil a pé, bicicleta, BTT ou estrada. Sem BRouter, liga em linha reta.
+- **Altitude**: ao guardar, os pontos desenhados recebem a altitude do Copernicus
+  DEM GLO-30 (30 m), lido dos GeoTIFF públicos no S3 (`App\Terrain\CopernicusDem`).
+  As retas ganham pontos a cada 25 m para o perfil acompanhar o relevo. Só se
+  descarregam os mosaicos necessários (cache em `storage/app/private/dem`).
+  `DEM_ENABLED=false` desliga (fica a interpolação entre troços reutilizados).
 - Ao guardar, `TrackComposer` refaz a linha no servidor, escreve um GPX e cria o
   trilho com os seus troços em `track_segments` (origem e frações da linha original).
   A página do trilho dá crédito aos trilhos e autores de origem.
@@ -81,9 +86,25 @@ Em `/tracks/editor` (ou a partir do planeador da rota, com `?rota={slug}&tipo=st
   utilizador (tabela `ratings`, polimórfica). Não se avalia o que é seu.
 - Dar ou tirar permissões de admin: `php artisan james:admin email@exemplo.pt [--remove]`.
 
+### BRouter (encaixe nos caminhos)
+
+O BRouter corre à parte (Java). Em desenvolvimento ou no servidor (confirma os passos no README do BRouter):
+
+```bash
+git clone https://github.com/abrensch/brouter.git && cd brouter
+./gradlew clean build fatJar
+mkdir -p segments4 && cd segments4
+# Portugal continental: W10_N35 e W10_N40 (5×5 graus cada)
+curl -O https://brouter.de/brouter/segments4/W10_N35.rd5
+curl -O https://brouter.de/brouter/segments4/W10_N40.rd5
+cd .. && ./misc/scripts/standalone/server.sh   # escuta em 17777
+```
+
+No `.env`: `BROUTER_URL=http://127.0.0.1:17777`. Sem esta variável a opção fica desligada.
+
 ## Próximos passos
 
-1. Editor: encaixe dos troços desenhados nos caminhos (BRouter) e altitude (Copernicus DEM).
-2. Ficheiros no Wasabi (S3) e deploy no VPS OVH via Ploi.
-3. Piloto: Caminho Português Central.
-4. Donos dos locais a gerir a ficha do POI.
+1. Ficheiros no Wasabi (S3) e deploy no VPS OVH via Ploi.
+2. Piloto: Caminho Português Central.
+3. Donos dos locais a gerir a ficha do POI.
+4. Editor: altitude também na pré-visualização (antes de guardar) e afinar cliques em pontos partilhados por 2 trilhos.

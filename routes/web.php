@@ -23,6 +23,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('tracks/editor', [TrackEditorController::class, 'create'])->name('tracks.editor');
     Route::get('tracks/editor/trilhos', [TrackEditorController::class, 'candidates'])->name('tracks.editor.candidates');
     Route::get('tracks/editor/troco', [TrackEditorController::class, 'slice'])->name('tracks.editor.slice');
+    Route::get('tracks/editor/encaixe', [TrackEditorController::class, 'snap'])
+        ->middleware('throttle:120,1')
+        ->name('tracks.editor.snap');
     Route::post('tracks/editor', [TrackEditorController::class, 'store'])->name('tracks.editor.store');
 
     // Rotas (vários tracks: etapas e opcionais) e o seu feed.

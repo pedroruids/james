@@ -6,6 +6,8 @@ use App\Itineraries\GpxWriter;
 use App\Models\Track;
 use App\Models\TrackSegment;
 use App\Models\User;
+use App\Terrain\ElevationProvider;
+use App\Terrain\NullElevationProvider;
 use App\Tracks\ParsedTrack;
 use App\Tracks\TrackImporter;
 use App\Tracks\TrackParseException;
@@ -26,7 +28,11 @@ class TrackComposer
         private readonly TrackSlicer $slicer,
         private readonly TrackImporter $importer,
         private readonly GpxWriter $gpx,
+        private readonly ElevationProvider $elevations,
     ) {}
+
+    /** Distância máxima (m) entre pontos desenhados quando há modelo de terreno. */
+    private const DENSIFY_STEP_M = 25.0;
 
     /**
      * @param  list<DrawnSegment|ReusedSegment>  $segments
@@ -49,10 +55,7 @@ class TrackComposer
                 $slice = $this->slicer->slice($source, $segment['from'], $segment['to']);
                 $piece = $slice->points;
             } else {
-                $piece = array_map(
-                    fn (array $c) => new TrackPoint(lat: (float) $c[1], lon: (float) $c[0]),
-                    $segment['points'],
-                );
+                $piece = $this->drawnPoints($segment['points']);
             }
 
             $added = $this->append($points, $piece);
@@ -89,6 +92,63 @@ class TrackComposer
     }
 
     /**
+     * Pontos desenhados (ou encaixados nos caminhos) com a altitude do modelo
+     * de terreno. As retas longas ganham pontos intermédios para o perfil
+     * acompanhar o relevo.
+     *
+     * @param  list<array{0: float, 1: float}>  $coordinates
+     * @return list<TrackPoint>
+     */
+    private function drawnPoints(array $coordinates): array
+    {
+        if ($this->elevations instanceof NullElevationProvider) {
+            return array_map(fn (array $c) => new TrackPoint(lat: (float) $c[1], lon: (float) $c[0]), $coordinates);
+        }
+
+        $dense = self::densify($coordinates, self::DENSIFY_STEP_M);
+        $elevations = $this->elevations->elevations($dense);
+
+        return array_map(
+            fn (array $c, ?float $e) => new TrackPoint(lat: $c[1], lon: $c[0], elevation: $e),
+            $dense,
+            $elevations,
+        );
+    }
+
+    /**
+     * @param  list<array{0: float, 1: float}>  $coordinates
+     * @return list<array{0: float, 1: float}>
+     */
+    public static function densify(array $coordinates, float $step): array
+    {
+        $result = [];
+
+        foreach ($coordinates as $i => $c) {
+            $c = [(float) $c[0], (float) $c[1]];
+
+            if ($i > 0) {
+                $prev = $result[count($result) - 1];
+                $distance = TrackStatistics::haversine(
+                    new TrackPoint(lat: $prev[1], lon: $prev[0]),
+                    new TrackPoint(lat: $c[1], lon: $c[0]),
+                );
+                $pieces = (int) ceil($distance / $step);
+                for ($k = 1; $k < $pieces; $k++) {
+                    $t = $k / $pieces;
+                    $result[] = [
+                        round($prev[0] + ($c[0] - $prev[0]) * $t, 7),
+                        round($prev[1] + ($c[1] - $prev[1]) * $t, 7),
+                    ];
+                }
+            }
+
+            $result[] = $c;
+        }
+
+        return $result;
+    }
+
+    /**
      * Acrescenta os pontos de um troço à linha e devolve a distância
      * acrescentada (incluindo a ligação ao fim do troço anterior).
      *
@@ -122,7 +182,7 @@ class TrackComposer
     }
 
     /**
-     * Os pontos desenhados não têm altitude (ainda sem modelo de terreno):
+     * Pontos ainda sem altitude (sem modelo de terreno, ou fora dele):
      * interpolamos entre as altitudes conhecidas dos troços reutilizados.
      *
      * @param  list<TrackPoint>  $points

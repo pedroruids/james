@@ -8,10 +8,14 @@ use App\Models\Itinerary;
 use App\Models\ItineraryTrack;
 use App\Models\Track;
 use App\Models\TrackSegment;
+use App\Routing\BRouter;
+use App\Routing\RoutingException;
 use App\Support\Bbox;
 use App\Tracks\Editor\TrackComposer;
 use App\Tracks\Editor\TrackSlicer;
 use App\Tracks\TrackParseException;
+use App\Tracks\TrackPoint;
+use App\Tracks\TrackStatistics;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,7 +34,7 @@ class TrackEditorController extends Controller
     /** Simplificação (graus, ~5 m) dos trilhos mostrados para reutilizar. */
     private const CANDIDATE_TOLERANCE = 0.00005;
 
-    public function create(Request $request): Response
+    public function create(Request $request, BRouter $router): Response
     {
         $itinerary = $this->itinerary($request, $request->query('rota'));
         $kind = $request->query('tipo') === ItineraryTrack::KIND_OPTIONAL
@@ -47,6 +51,51 @@ class TrackEditorController extends Controller
                 'kind' => $kind,
             ] : null,
             'initialBbox' => $this->initialBbox($request, $itinerary),
+            'routing' => [
+                'available' => $router->available(),
+                'profile' => BRouter::profileFor($itinerary?->activity_type),
+                'profiles' => [
+                    ['value' => 'hiking-mountain', 'label' => 'A pé'],
+                    ['value' => 'trekking', 'label' => 'Bicicleta (trekking, gravel)'],
+                    ['value' => 'mtb', 'label' => 'BTT'],
+                    ['value' => 'fastbike', 'label' => 'Estrada'],
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * GET tracks/editor/encaixe?from=lon,lat&to=lon,lat&profile=...: caminho
+     * entre dois pontos seguindo os trilhos e estradas do OpenStreetMap.
+     */
+    public function snap(Request $request, BRouter $router): JsonResponse
+    {
+        $data = $request->validate([
+            'from' => ['required', 'string'],
+            'to' => ['required', 'string'],
+            'profile' => ['required', Rule::in(BRouter::PROFILES)],
+        ]);
+
+        $from = $this->lonLat($data['from'], 'from');
+        $to = $this->lonLat($data['to'], 'to');
+
+        try {
+            $coordinates = $router->route([$from, $to], $data['profile']);
+        } catch (RoutingException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        $distance = 0.0;
+        for ($i = 1; $i < count($coordinates); $i++) {
+            $distance += TrackStatistics::haversine(
+                new TrackPoint(lat: $coordinates[$i - 1][1], lon: $coordinates[$i - 1][0]),
+                new TrackPoint(lat: $coordinates[$i][1], lon: $coordinates[$i][0]),
+            );
+        }
+
+        return response()->json([
+            'coordinates' => $coordinates,
+            'distance_m' => round($distance, 1),
         ]);
     }
 
