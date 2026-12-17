@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Itineraries\FeedNotifier;
 use App\Models\Itinerary;
 use App\Models\ItineraryEntry;
 use App\Models\Poi;
@@ -19,7 +20,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class ItineraryEntryController extends Controller
 {
-    public function store(Request $request, Itinerary $itinerary): RedirectResponse
+    public function store(Request $request, Itinerary $itinerary, FeedNotifier $notifier): RedirectResponse
     {
         Gate::authorize('post', $itinerary);
 
@@ -44,7 +45,7 @@ class ItineraryEntryController extends Controller
             'photo' => 'foto',
         ]);
 
-        DB::transaction(function () use ($request, $itinerary, $data) {
+        $entry = DB::transaction(function () use ($request, $itinerary, $data) {
             $entry = new ItineraryEntry([
                 'type' => $data['type'],
                 'title' => $data['title'],
@@ -84,7 +85,11 @@ class ItineraryEntryController extends Controller
             }
 
             $entry->save();
+
+            return $entry;
         });
+
+        $notifier->entryPosted($entry);
 
         return back();
     }

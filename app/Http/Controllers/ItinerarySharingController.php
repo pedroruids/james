@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\MemberRole;
+use App\Itineraries\FeedNotifier;
 use App\Models\Itinerary;
 use App\Models\ItineraryInvite;
 use App\Models\ItineraryMember;
@@ -19,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  */
 class ItinerarySharingController extends Controller
 {
-    public function storeMember(Request $request, Itinerary $itinerary): RedirectResponse
+    public function storeMember(Request $request, Itinerary $itinerary, FeedNotifier $notifier): RedirectResponse
     {
         Gate::authorize('update', $itinerary);
 
@@ -40,7 +41,11 @@ class ItinerarySharingController extends Controller
             throw ValidationException::withMessages(['email' => 'Esta rota já é tua.']);
         }
 
-        $itinerary->addMember($user, MemberRole::from($data['role']), $request->user(), downgrade: true);
+        $member = $itinerary->addMember($user, MemberRole::from($data['role']), $request->user(), downgrade: true);
+
+        if ($member?->wasRecentlyCreated) {
+            $notifier->memberAdded($member, $request->user());
+        }
 
         return back();
     }
@@ -98,12 +103,14 @@ class ItinerarySharingController extends Controller
     }
 
     /** Abrir um link de convite: passa a convidado e vai para a rota. */
-    public function accept(Request $request, ItineraryInvite $invite): RedirectResponse
+    public function accept(Request $request, ItineraryInvite $invite, FeedNotifier $notifier): RedirectResponse
     {
         $itinerary = $invite->itinerary;
+        $member = $itinerary->addMember($request->user(), $invite->role, $invite->created_by_id ? User::find($invite->created_by_id) : null);
 
-        if ($itinerary->addMember($request->user(), $invite->role, $invite->created_by_id ? User::find($invite->created_by_id) : null)) {
+        if ($member?->wasRecentlyCreated) {
             $invite->increment('uses');
+            $notifier->memberJoined($member);
         }
 
         return to_route('itineraries.show', $itinerary);

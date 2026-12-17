@@ -23,6 +23,9 @@ if [ ! -s ~/edge-tls/privkey.pem ]; then
 fi
 
 composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
+# O Wayfinder gera as helpers do frontend a partir das rotas: com a cache do deploy
+# anterior, rotas e controllers novos ficavam de fora do build.
+php artisan optimize:clear
 npm ci --no-audit --no-fund
 npm run build
 

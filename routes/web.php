@@ -8,6 +8,7 @@ use App\Http\Controllers\ItineraryController;
 use App\Http\Controllers\ItineraryEntryController;
 use App\Http\Controllers\ItineraryLegController;
 use App\Http\Controllers\ItinerarySharingController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PoiController;
 use App\Http\Controllers\RatingController;
 use App\Http\Controllers\TrackController;
@@ -20,6 +21,8 @@ Route::get('/', fn () => redirect()->route(auth()->check() ? 'dashboard' : 'logi
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('feed', FeedController::class)->name('feed');
+    Route::get('avisos', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::delete('avisos', [NotificationController::class, 'destroyAll'])->name('notifications.destroy');
 
     Route::get('tracks/create', [TrackController::class, 'create'])->name('tracks.create');
     Route::post('tracks', [TrackController::class, 'store'])->name('tracks.store');

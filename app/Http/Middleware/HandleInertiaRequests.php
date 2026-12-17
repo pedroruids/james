@@ -50,6 +50,8 @@ class HandleInertiaRequests extends Middleware
                     'pendingClaims' => PoiClaim::query()->where('status', PoiClaim::STATUS_PENDING)->count(),
                 ]
                 : null,
+            // Avisos por ler (feed das rotas e convites).
+            'unreadNotifications' => fn () => $request->user()?->unreadNotifications()->count() ?? 0,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }
