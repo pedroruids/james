@@ -21,7 +21,7 @@ class ItineraryEntryController extends Controller
 {
     public function store(Request $request, Itinerary $itinerary): RedirectResponse
     {
-        Gate::authorize('update', $itinerary);
+        Gate::authorize('post', $itinerary);
 
         $data = $request->validate([
             'type' => ['required', Rule::in([ItineraryEntry::TYPE_NOTE, ItineraryEntry::TYPE_POI, ItineraryEntry::TYPE_PHOTO])],
@@ -91,7 +91,7 @@ class ItineraryEntryController extends Controller
 
     public function destroy(ItineraryEntry $entry): RedirectResponse
     {
-        Gate::authorize('update', $entry->itinerary);
+        Gate::authorize('delete', $entry);
 
         if ($entry->photo_path && $entry->photo_disk) {
             Storage::disk($entry->photo_disk)->delete($entry->photo_path);
@@ -104,7 +104,7 @@ class ItineraryEntryController extends Controller
 
     public function photo(ItineraryEntry $entry): StreamedResponse
     {
-        Gate::authorize('view', $entry->itinerary);
+        Gate::authorize('view', $entry);
         abort_unless($entry->photo_path && $entry->photo_disk, 404);
 
         return Storage::disk($entry->photo_disk)->response($entry->photo_path);

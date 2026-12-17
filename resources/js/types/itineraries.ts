@@ -37,7 +37,40 @@ export type ItineraryEntry = {
     poi: { id: number; name: string; category: string; status: string } | null;
     photo_url: string | null;
     user: { id: number; name: string };
+    can_delete: boolean;
+    can_interact: boolean;
+    likes_count: number;
+    liked: boolean;
+    comments: EntryComment[];
     created_at: string | null;
+};
+
+export type EntryComment = {
+    id: number;
+    body: string;
+    user: { id: number; name: string };
+    can_delete: boolean;
+    created_at: string | null;
+};
+
+/** Entrada no feed do dashboard, com a rota e a origem. */
+export type DashboardFeedEntry = ItineraryEntry & {
+    source: 'mine' | 'shared' | 'public';
+    itinerary: { slug: string; name: string };
+};
+
+export type ItineraryVisibility = 'public' | 'unlisted' | 'private';
+export type FeedVisibility = 'route' | 'members';
+export type MemberRole = 'viewer' | 'editor';
+
+export type ItinerarySharing = {
+    share_url: string | null;
+    members: {
+        id: number;
+        role: MemberRole;
+        user: { id: number; name: string; email: string };
+    }[];
+    invites: { id: number; role: MemberRole; uses: number; url: string }[];
 };
 
 export type ItinerarySummary = {
@@ -47,7 +80,8 @@ export type ItinerarySummary = {
     description: string | null;
     activity_type: string;
     activity_label: string;
-    visibility: 'public' | 'private';
+    visibility: ItineraryVisibility;
+    feed_visibility: FeedVisibility;
     user: { id: number; name: string } | null;
     created_at: string | null;
 };
@@ -66,6 +100,7 @@ export type Itinerary = ItinerarySummary & {
         elevation_gain_m: number;
     };
     legs: ItineraryLeg[];
+    feed_hidden: boolean;
     entries: ItineraryEntry[];
     poi_groups: Record<number, Partial<Record<PoiGroup, number>>>;
 };

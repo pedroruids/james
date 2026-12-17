@@ -2,33 +2,64 @@
 
 namespace App\Policies;
 
-use App\Enums\Visibility;
+use App\Enums\FeedVisibility;
+use App\Enums\ItineraryVisibility;
+use App\Enums\MemberRole;
+use App\Itineraries\ShareLinkAccess;
 use App\Models\Itinerary;
 use App\Models\User;
 
+/**
+ * Quem vê e mexe numa rota: o dono planeia; os convidados veem e, se forem
+ * editores, escrevem no feed; as rotas por link abrem para quem tem a chave.
+ */
 class ItineraryPolicy
 {
     public function view(?User $user, Itinerary $itinerary): bool
     {
-        return $itinerary->visibility === Visibility::Public || $user?->id === $itinerary->user_id;
+        return match ($itinerary->visibility) {
+            ItineraryVisibility::Public => true,
+            ItineraryVisibility::Unlisted => $this->isMemberOrOwner($user, $itinerary)
+                || app(ShareLinkAccess::class)->has($itinerary),
+            ItineraryVisibility::Private => $this->isMemberOrOwner($user, $itinerary),
+        };
     }
 
-    /**
-     * Por agora só o dono planeia e escreve no feed da rota.
-     */
+    /** O feed pode ser só para o dono e os convidados, mesmo numa rota pública. */
+    public function viewFeed(?User $user, Itinerary $itinerary): bool
+    {
+        if (! $this->view($user, $itinerary)) {
+            return false;
+        }
+
+        return $itinerary->feed_visibility === FeedVisibility::Route || $this->isMemberOrOwner($user, $itinerary);
+    }
+
+    /** Escrever no feed: o dono e os convidados editores. */
+    public function post(User $user, Itinerary $itinerary): bool
+    {
+        return $itinerary->isOwnedBy($user) || $itinerary->roleOf($user) === MemberRole::Editor;
+    }
+
+    /** Planear (tracks, definições) e gerir a partilha: só o dono. */
     public function update(User $user, Itinerary $itinerary): bool
     {
-        return $user->id === $itinerary->user_id;
+        return $itinerary->isOwnedBy($user);
     }
 
     public function delete(User $user, Itinerary $itinerary): bool
     {
-        return $user->id === $itinerary->user_id;
+        return $itinerary->isOwnedBy($user);
     }
 
     /** Avalia-se uma rota visível, mas não a própria. */
     public function rate(User $user, Itinerary $itinerary): bool
     {
-        return $this->view($user, $itinerary) && $user->id !== $itinerary->user_id;
+        return $this->view($user, $itinerary) && ! $itinerary->isOwnedBy($user);
+    }
+
+    private function isMemberOrOwner(?User $user, Itinerary $itinerary): bool
+    {
+        return $itinerary->isOwnedBy($user) || $itinerary->roleOf($user) !== null;
     }
 }

@@ -23,3 +23,8 @@
 - POIs do OSM: `php artisan james:pois-osm {rota}` (`App\Osm\OsmPoiSource`, `App\Pois\OsmPoiMapper`/`OsmPoiImporter`; origem `osm`, `source_ref`).
   Albergue = hostel/guest_house com sinal de peregrinos (`OsmPoiMapper::forPilgrims`); `pois.stamps` = carimba a credencial.
 - Donos de POIs: `pois.owner_id` + `poi_claims` (pedido → `PoiClaim::review()` pelo admin); `PoiPolicy::update/claim`.
+- Partilha de rotas: `itineraries.visibility` public|unlisted|private (`ItineraryVisibility`; unlisted abre com `?chave=share_token`,
+  lembrado na sessão por `ShareLinkAccess`), `feed_visibility` route|members. Convidados em `itinerary_members` (viewer|editor)
+  e links `itinerary_invites` (`/convite/{token}`). Permissões em `ItineraryPolicy` (`view`, `viewFeed`, `post`, `update`).
+- Feed: página `/feed` (`FeedController`, consultas em `App\Itineraries\RoutesFeed`: mine|shared|public). Comentários e gostos
+  em `itinerary_entry_comments`/`itinerary_entry_likes` (`FeedInteractionController`, gate `interact` = vê o feed).

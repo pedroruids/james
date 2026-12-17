@@ -18,6 +18,6 @@ class ItineraryController extends Controller
     {
         Gate::forUser($request->user())->authorize('view', $itinerary);
 
-        return response()->json(['data' => $presenter->full($itinerary)]);
+        return response()->json(['data' => $presenter->full($itinerary, $request->user())]);
     }
 }

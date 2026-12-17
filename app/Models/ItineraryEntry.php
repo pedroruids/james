@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -63,6 +64,36 @@ class ItineraryEntry extends Model
     public function leg(): BelongsTo
     {
         return $this->belongsTo(ItineraryTrack::class, 'itinerary_track_id');
+    }
+
+    /**
+     * @return HasMany<ItineraryEntryComment, $this>
+     */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(ItineraryEntryComment::class)->oldest()->oldest('id');
+    }
+
+    /**
+     * @return HasMany<ItineraryEntryLike, $this>
+     */
+    public function likes(): HasMany
+    {
+        return $this->hasMany(ItineraryEntryLike::class);
+    }
+
+    /**
+     * Junta os comentários (com autor), o número de gostos e se `$user` gostou.
+     *
+     * @param  Builder<ItineraryEntry>  $query
+     */
+    public function scopeWithInteractions(Builder $query, ?User $user): void
+    {
+        $query->with(['comments.user:id,name'])->withCount('likes');
+
+        if ($user) {
+            $query->withExists(['likes as liked' => fn ($q) => $q->where('user_id', $user->id)]);
+        }
     }
 
     /**

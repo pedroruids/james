@@ -5,6 +5,7 @@ import {
     MapPin,
     PenLine,
     Route,
+    Rss,
     ShieldCheck,
     Upload,
 } from 'lucide-react';
@@ -23,7 +24,7 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
+import { dashboard, feed } from '@/routes';
 import { index as itinerariesIndex } from '@/routes/itineraries';
 import { create as createTrack, index as tracksIndex } from '@/routes/tracks';
 import type { NavItem } from '@/types';
@@ -33,6 +34,11 @@ const mainNavItems: NavItem[] = [
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
+    },
+    {
+        title: 'Feed',
+        href: feed(),
+        icon: Rss,
     },
     {
         title: 'Explorar trilhos',

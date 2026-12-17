@@ -14,6 +14,7 @@ type Props = {
         description?: string | null;
         activity_type?: string;
         visibility?: string;
+        feed_visibility?: string;
     };
 };
 
@@ -39,7 +40,7 @@ export function ItinerarySettingsFields({
                 <InputError message={errors.name} />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-3">
                 <div className="grid gap-2">
                     <Label htmlFor="activity_type">Atividade</Label>
                     <select
@@ -65,9 +66,23 @@ export function ItinerarySettingsFields({
                         className={selectClass}
                     >
                         <option value="public">Pública</option>
-                        <option value="private">Só eu</option>
+                        <option value="unlisted">Quem tiver o link</option>
+                        <option value="private">Só eu e os convidados</option>
                     </select>
                     <InputError message={errors.visibility} />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="feed_visibility">Quem vê o feed</Label>
+                    <select
+                        id="feed_visibility"
+                        name="feed_visibility"
+                        defaultValue={defaults.feed_visibility ?? 'route'}
+                        className={selectClass}
+                    >
+                        <option value="route">Quem vê a rota</option>
+                        <option value="members">Só eu e os convidados</option>
+                    </select>
+                    <InputError message={errors.feed_visibility} />
                 </div>
             </div>
 
@@ -82,6 +97,10 @@ export function ItinerarySettingsFields({
                 />
                 <InputError message={errors.description} />
             </div>
+            <p className="-mt-2 text-xs text-muted-foreground">
+                As rotas pelo link não aparecem em Explorar. Os convidados veem
+                sempre a rota e o feed; podes deixá-los escrever no feed.
+            </p>
         </>
     );
 }

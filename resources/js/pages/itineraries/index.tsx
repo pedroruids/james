@@ -57,10 +57,13 @@ export default function ItinerariesIndex({
                                             <RouteIcon className="size-5" />
                                         </span>
                                         <div className="flex gap-1">
-                                            {itinerary.visibility ===
-                                                'private' && (
+                                            {itinerary.visibility !==
+                                                'public' && (
                                                 <Badge variant="outline">
-                                                    Privada
+                                                    {itinerary.visibility ===
+                                                    'private'
+                                                        ? 'Privada'
+                                                        : 'Por link'}
                                                 </Badge>
                                             )}
                                             <Badge variant="secondary">

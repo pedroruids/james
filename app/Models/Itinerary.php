@@ -3,10 +3,13 @@
 namespace App\Models;
 
 use App\Enums\ActivityType;
-use App\Enums\Visibility;
+use App\Enums\FeedVisibility;
+use App\Enums\ItineraryVisibility;
+use App\Enums\MemberRole;
 use App\Models\Concerns\HasRatings;
 use Database\Factories\ItineraryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -25,18 +28,37 @@ use Illuminate\Support\Str;
  * @property string $slug
  * @property string|null $description
  * @property ActivityType $activity_type
- * @property Visibility $visibility
+ * @property ItineraryVisibility $visibility
+ * @property FeedVisibility $feed_visibility
+ * @property string|null $share_token
  */
-#[Fillable(['name', 'description', 'activity_type', 'visibility'])]
+#[Fillable(['name', 'description', 'activity_type', 'visibility', 'feed_visibility'])]
+#[Hidden(['share_token'])]
 class Itinerary extends Model
 {
     /** @use HasFactory<ItineraryFactory> */
     use HasFactory, HasRatings;
 
+    /** @var array<int, MemberRole|null> */
+    private array $roles = [];
+
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'visibility' => 'public',
+        'feed_visibility' => 'route',
+    ];
+
     protected static function booted(): void
     {
         static::creating(function (Itinerary $itinerary) {
             $itinerary->slug ??= static::uniqueSlug($itinerary->name);
+        });
+
+        // As rotas por link precisam de uma chave; muda-se com `regenerateShareToken()`.
+        static::saving(function (Itinerary $itinerary) {
+            if ($itinerary->visibility === ItineraryVisibility::Unlisted && $itinerary->share_token === null) {
+                $itinerary->share_token = Str::random(32);
+            }
         });
     }
 
@@ -62,7 +84,8 @@ class Itinerary extends Model
     {
         return [
             'activity_type' => ActivityType::class,
-            'visibility' => Visibility::class,
+            'visibility' => ItineraryVisibility::class,
+            'feed_visibility' => FeedVisibility::class,
         ];
     }
 
@@ -101,6 +124,77 @@ class Itinerary extends Model
     }
 
     /**
+     * Convidados da rota.
+     *
+     * @return HasMany<ItineraryMember, $this>
+     */
+    public function members(): HasMany
+    {
+        return $this->hasMany(ItineraryMember::class);
+    }
+
+    /**
+     * Links de convite ativos.
+     *
+     * @return HasMany<ItineraryInvite, $this>
+     */
+    public function invites(): HasMany
+    {
+        return $this->hasMany(ItineraryInvite::class);
+    }
+
+    public function isOwnedBy(?User $user): bool
+    {
+        return $user !== null && $user->id === $this->user_id;
+    }
+
+    /**
+     * Papel de um convidado, ou null se não for convidado (o dono não é convidado).
+     */
+    public function roleOf(?User $user): ?MemberRole
+    {
+        if ($user === null) {
+            return null;
+        }
+
+        // Guardado por pedido: a página pergunta muitas vezes (uma por entrada do feed).
+        if (! array_key_exists($user->id, $this->roles)) {
+            $this->roles[$user->id] = $this->members()->where('user_id', $user->id)->first()?->role;
+        }
+
+        return $this->roles[$user->id];
+    }
+
+    /**
+     * Junta (ou promove) um convidado. Nunca baixa um editor a leitor por um
+     * convite de leitura, e o dono não passa a convidado.
+     */
+    public function addMember(User $user, MemberRole $role, ?User $invitedBy = null, bool $downgrade = false): ?ItineraryMember
+    {
+        if ($this->isOwnedBy($user)) {
+            return null;
+        }
+
+        $member = $this->members()->firstOrNew(['user_id' => $user->id]);
+        if (! $member->exists) {
+            $member->invited_by_id = $invitedBy?->id;
+        }
+        if (! $member->exists || $downgrade || $role === MemberRole::Editor) {
+            $member->role = $role;
+        }
+        $member->save();
+        unset($this->roles[$user->id]);
+
+        return $member;
+    }
+
+    public function regenerateShareToken(): void
+    {
+        $this->share_token = Str::random(32);
+        $this->save();
+    }
+
+    /**
      * @return HasMany<ItineraryEntry, $this>
      */
     public function entries(): HasMany
@@ -109,19 +203,31 @@ class Itinerary extends Model
     }
 
     /**
-     * Rotas públicas, mais as do próprio utilizador.
+     * Rotas que aparecem nas listas: públicas, as do próprio utilizador e
+     * aquelas para que foi convidado. As rotas por link não aparecem.
      *
      * @param  Builder<Itinerary>  $query
      */
     public function scopeVisibleTo(Builder $query, ?User $user): void
     {
         $query->where(function (Builder $q) use ($user) {
-            $q->where('visibility', Visibility::Public->value);
+            $q->where('itineraries.visibility', ItineraryVisibility::Public->value);
 
             if ($user) {
-                $q->orWhere('user_id', $user->id);
+                $q->orWhere('itineraries.user_id', $user->id)
+                    ->orWhereIn('itineraries.id', ItineraryMember::query()->select('itinerary_id')->where('user_id', $user->id));
             }
         });
+    }
+
+    /**
+     * Rotas para que o utilizador foi convidado.
+     *
+     * @param  Builder<Itinerary>  $query
+     */
+    public function scopeSharedWith(Builder $query, User $user): void
+    {
+        $query->whereIn('itineraries.id', ItineraryMember::query()->select('itinerary_id')->where('user_id', $user->id));
     }
 
     /**

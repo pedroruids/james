@@ -1,10 +1,13 @@
-import { Head, Link } from '@inertiajs/react';
-import { Download, Pencil } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import { Download, LogOut, Pencil, Users } from 'lucide-react';
 import { useState } from 'react';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
 import { ElevationProfile } from '@/components/elevation-profile';
+import { FeedComposer } from '@/components/feed-composer';
 import { FeedEntry } from '@/components/feed-entry';
+import ItinerarySharingController from '@/actions/App/Http/Controllers/ItinerarySharingController';
 import RatingController from '@/actions/App/Http/Controllers/RatingController';
+import { ItinerarySharingPanel } from '@/components/itinerary-sharing';
 import { LegsMap } from '@/components/legs-map';
 import { RatingsSection } from '@/components/ratings-section';
 import { Button } from '@/components/ui/button';
@@ -13,24 +16,42 @@ import { estimateTimes, legColors, poiGroups } from '@/lib/itinerary';
 import { cn } from '@/lib/utils';
 import { download, edit, index, show } from '@/routes/itineraries';
 import { index as poisIndex } from '@/routes/pois';
-import type { Itinerary, ItineraryLeg, RatingSummary } from '@/types';
+import type {
+    Itinerary,
+    ItineraryLeg,
+    ItinerarySharing,
+    MemberRole,
+    PoiCategoryOption,
+    RatingSummary,
+} from '@/types';
 
 type Props = {
     itinerary: Itinerary;
     canEdit: boolean;
+    canPost: boolean;
+    membership: { id: number; role: MemberRole } | null;
+    sharing: ItinerarySharing | null;
+    poiCategories: PoiCategoryOption[];
     ratings: RatingSummary;
     canRate: boolean;
 };
+
+type Point = { lat: number; lon: number };
 
 type Tab = 'etapas' | 'feed';
 
 export default function ItineraryShow({
     itinerary,
     canEdit,
+    canPost,
+    membership,
+    sharing,
+    poiCategories,
     ratings,
     canRate,
 }: Props) {
     const [tab, setTab] = useState<Tab>('etapas');
+    const [draftPoint, setDraftPoint] = useState<Point | null>(null);
     const [selectedId, setSelectedId] = useState<number | null>(
         itinerary.legs[0]?.id ?? null,
     );
@@ -53,7 +74,12 @@ export default function ItineraryShow({
     const { totals } = itinerary;
     const tabs: { key: Tab; label: string }[] = [
         { key: 'etapas', label: 'Etapas' },
-        { key: 'feed', label: `Feed (${itinerary.entries.length})` },
+        {
+            key: 'feed',
+            label: itinerary.feed_hidden
+                ? 'Feed'
+                : `Feed (${itinerary.entries.length})`,
+        },
     ];
 
     return (
@@ -71,6 +97,12 @@ export default function ItineraryShow({
                         selectedId={selectedId}
                         entries={itinerary.entries}
                         onSelectLeg={setSelectedId}
+                        draftPoint={canPost ? draftPoint : null}
+                        onMapClick={
+                            canPost && tab === 'feed'
+                                ? setDraftPoint
+                                : undefined
+                        }
                         className="h-full w-full"
                     />
                 </ResizableMapFrame>
@@ -214,23 +246,46 @@ export default function ItineraryShow({
                                 </ol>
                             ))}
 
-                        {tab === 'feed' &&
-                            (itinerary.entries.length === 0 ? (
-                                <p className="rounded-2xl bg-card p-6 text-muted-foreground">
-                                    Ainda não há notas, POIs ou fotos nesta
-                                    rota.
-                                </p>
-                            ) : (
-                                <div className="flex flex-col gap-3">
-                                    {itinerary.entries.map((entry) => (
+                        {tab === 'feed' && itinerary.feed_hidden && (
+                            <p className="rounded-2xl bg-card p-6 text-muted-foreground">
+                                O feed desta rota é só para quem foi convidado.
+                            </p>
+                        )}
+
+                        {tab === 'feed' && !itinerary.feed_hidden && (
+                            <div className="flex flex-col gap-3">
+                                {canPost && (
+                                    <>
+                                        <p className="text-sm text-muted-foreground">
+                                            Clica no mapa para marcar o local da
+                                            nota, POI ou foto.
+                                        </p>
+                                        <FeedComposer
+                                            itinerary={itinerary}
+                                            leg={selected}
+                                            poiCategories={poiCategories}
+                                            point={draftPoint}
+                                            onClearPoint={() =>
+                                                setDraftPoint(null)
+                                            }
+                                        />
+                                    </>
+                                )}
+                                {itinerary.entries.length === 0 ? (
+                                    <p className="rounded-2xl bg-card p-6 text-muted-foreground">
+                                        Ainda não há notas, POIs ou fotos nesta
+                                        rota.
+                                    </p>
+                                ) : (
+                                    itinerary.entries.map((entry) => (
                                         <FeedEntry
                                             key={entry.id}
                                             entry={entry}
-                                            canDelete={canEdit}
                                         />
-                                    ))}
-                                </div>
-                            ))}
+                                    ))
+                                )}
+                            </div>
+                        )}
 
                         <div className="mt-6">
                             <RatingsSection
@@ -273,6 +328,42 @@ export default function ItineraryShow({
                                 O GPX tem um track por dia e por variante.
                             </p>
                         </div>
+
+                        {membership && (
+                            <div className="flex flex-col gap-2 rounded-2xl bg-card p-4 text-sm">
+                                <p className="flex items-center gap-2">
+                                    <Users className="size-4 text-forest" />
+                                    {membership.role === 'editor'
+                                        ? 'Foste convidado: vês a rota e escreves no feed.'
+                                        : 'Foste convidado: vês a rota e o feed.'}
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        if (confirm('Sair desta rota?')) {
+                                            router.delete(
+                                                ItinerarySharingController.destroyMember.url(
+                                                    [
+                                                        itinerary.slug,
+                                                        membership.id,
+                                                    ],
+                                                ),
+                                            );
+                                        }
+                                    }}
+                                    className="flex items-center gap-1 self-start text-xs text-muted-foreground underline"
+                                >
+                                    <LogOut className="size-3" /> Sair da rota
+                                </button>
+                            </div>
+                        )}
+
+                        {sharing && (
+                            <ItinerarySharingPanel
+                                itinerary={itinerary}
+                                sharing={sharing}
+                            />
+                        )}
 
                         {selected && (
                             <SelectedLegCard

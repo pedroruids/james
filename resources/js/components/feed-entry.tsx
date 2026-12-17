@@ -1,21 +1,31 @@
-import { router } from '@inertiajs/react';
-import { MapPin, Trash2 } from 'lucide-react';
+import { Form, Link, router } from '@inertiajs/react';
+import { Heart, MapPin, MessageCircle, Send, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import FeedInteractionController from '@/actions/App/Http/Controllers/FeedInteractionController';
+import InputError from '@/components/input-error';
+import { Input } from '@/components/ui/input';
 import ItineraryEntryController from '@/actions/App/Http/Controllers/ItineraryEntryController';
 import { entryStyles, formatDate } from '@/lib/itinerary';
+import { cn } from '@/lib/utils';
+import { show } from '@/routes/itineraries';
 import type { ItineraryEntry } from '@/types';
 
 type Props = {
     entry: ItineraryEntry;
+    /** Por omissão, quem pode apagar vem do servidor (`can_delete`). */
     canDelete?: boolean;
     onLocate?: (entry: ItineraryEntry) => void;
     compact?: boolean;
+    /** Mostra a rota da entrada (feed do dashboard). */
+    itinerary?: { slug: string; name: string };
 };
 
 export function FeedEntry({
     entry,
-    canDelete = false,
+    canDelete = entry.can_delete,
     onLocate,
     compact = false,
+    itinerary,
 }: Props) {
     const style = entryStyles[entry.type];
 
@@ -35,6 +45,14 @@ export function FeedEntry({
                     : 'flex flex-col gap-2 rounded-2xl border bg-card p-4'
             }
         >
+            {itinerary && (
+                <Link
+                    href={show(itinerary.slug)}
+                    className="truncate text-xs font-bold tracking-wide text-forest uppercase hover:underline"
+                >
+                    {itinerary.name}
+                </Link>
+            )}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                 <span
                     className="rounded-md px-1.5 py-0.5 font-bold"
@@ -91,9 +109,152 @@ export function FeedEntry({
                     src={entry.photo_url}
                     alt={entry.title ?? 'Foto da rota'}
                     loading="lazy"
-                    className="max-h-80 w-full rounded-xl object-cover"
+                    className={cn(
+                        'w-full rounded-xl object-cover',
+                        compact ? 'max-h-60' : 'max-h-[28rem]',
+                    )}
                 />
             )}
+
+            <Interactions entry={entry} compact={compact} />
         </article>
+    );
+}
+
+/** Gostos e comentários de uma entrada. */
+function Interactions({
+    entry,
+    compact,
+}: {
+    entry: ItineraryEntry;
+    compact: boolean;
+}) {
+    const [open, setOpen] = useState(!compact && entry.comments.length > 0);
+    const options = { preserveScroll: true, preserveState: true };
+
+    const like = () =>
+        router.post(FeedInteractionController.like.url(entry.id), {}, options);
+
+    return (
+        <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                <button
+                    type="button"
+                    onClick={like}
+                    disabled={!entry.can_interact}
+                    aria-pressed={entry.liked}
+                    aria-label={entry.liked ? 'Deixar de gostar' : 'Gostar'}
+                    className={cn(
+                        'flex min-h-8 items-center gap-1.5 font-semibold disabled:opacity-60',
+                        entry.liked ? 'text-variant' : 'hover:text-variant',
+                    )}
+                >
+                    <Heart
+                        className={cn('size-4', entry.liked && 'fill-current')}
+                    />
+                    {entry.likes_count > 0 && entry.likes_count}
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setOpen((v) => !v)}
+                    aria-expanded={open}
+                    className="flex min-h-8 items-center gap-1.5 font-semibold hover:text-forest"
+                >
+                    <MessageCircle className="size-4" />
+                    {entry.comments.length > 0
+                        ? entry.comments.length
+                        : 'Comentar'}
+                </button>
+            </div>
+
+            {open && (
+                <div className="flex flex-col gap-2 border-t pt-2">
+                    {entry.comments.map((comment) => (
+                        <div key={comment.id} className="flex gap-2 text-sm">
+                            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-caminho/20 text-xs font-bold text-forest">
+                                {comment.user.name.charAt(0).toUpperCase()}
+                            </span>
+                            <div className="min-w-0 flex-1 rounded-xl bg-muted/60 px-3 py-1.5">
+                                <div className="flex items-baseline gap-2 text-xs">
+                                    <span className="font-semibold">
+                                        {comment.user.name}
+                                    </span>
+                                    <span className="text-muted-foreground">
+                                        {formatDate(comment.created_at)}
+                                    </span>
+                                    {comment.can_delete && (
+                                        <button
+                                            type="button"
+                                            aria-label="Apagar comentário"
+                                            onClick={() => {
+                                                if (
+                                                    confirm(
+                                                        'Apagar este comentário?',
+                                                    )
+                                                ) {
+                                                    router.delete(
+                                                        FeedInteractionController.destroyComment.url(
+                                                            comment.id,
+                                                        ),
+                                                        options,
+                                                    );
+                                                }
+                                            }}
+                                            className="ml-auto text-muted-foreground hover:text-destructive"
+                                        >
+                                            <Trash2 className="size-3.5" />
+                                        </button>
+                                    )}
+                                </div>
+                                <p className="whitespace-pre-line">
+                                    {comment.body}
+                                </p>
+                            </div>
+                        </div>
+                    ))}
+
+                    {entry.can_interact ? (
+                        <Form
+                            {...FeedInteractionController.comment.form(
+                                entry.id,
+                            )}
+                            options={options}
+                            resetOnSuccess
+                            className="flex flex-col gap-1"
+                        >
+                            {({ processing, errors }) => (
+                                <>
+                                    <div className="flex gap-1.5">
+                                        <Input
+                                            name="body"
+                                            required
+                                            maxLength={2000}
+                                            placeholder="Escreve um comentário…"
+                                            aria-label="Comentário"
+                                            className="h-9"
+                                        />
+                                        <button
+                                            type="submit"
+                                            disabled={processing}
+                                            aria-label="Enviar comentário"
+                                            className="flex size-9 shrink-0 items-center justify-center rounded-md bg-forest text-white disabled:opacity-60"
+                                        >
+                                            <Send className="size-4" />
+                                        </button>
+                                    </div>
+                                    <InputError message={errors.body} />
+                                </>
+                            )}
+                        </Form>
+                    ) : (
+                        entry.comments.length === 0 && (
+                            <p className="text-xs text-muted-foreground">
+                                Entra para comentar.
+                            </p>
+                        )
+                    )}
+                </div>
+            )}
+        </div>
     );
 }
