@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Admin\PoiModerationController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FeedController;
+use App\Http\Controllers\FeedInteractionController;
 use App\Http\Controllers\ItineraryController;
 use App\Http\Controllers\ItineraryEntryController;
 use App\Http\Controllers\ItineraryLegController;
@@ -17,6 +19,7 @@ Route::get('/', fn () => redirect()->route(auth()->check() ? 'dashboard' : 'logi
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::get('feed', FeedController::class)->name('feed');
 
     Route::get('tracks/create', [TrackController::class, 'create'])->name('tracks.create');
     Route::post('tracks', [TrackController::class, 'store'])->name('tracks.store');
@@ -49,6 +52,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('rotas/{itinerary}/feed', [ItineraryEntryController::class, 'store'])->name('itineraries.entries.store');
     Route::delete('feed/{entry}', [ItineraryEntryController::class, 'destroy'])->name('itinerary-entries.destroy');
+    Route::post('feed/{entry}/comentarios', [FeedInteractionController::class, 'comment'])
+        ->middleware('throttle:30,1')
+        ->name('itinerary-entries.comments.store');
+    Route::delete('comentarios/{comment}', [FeedInteractionController::class, 'destroyComment'])->name('itinerary-entries.comments.destroy');
+    Route::post('feed/{entry}/gosto', [FeedInteractionController::class, 'like'])->name('itinerary-entries.like');
 
     // Partilha: convidados, links de convite e chave do link.
     Route::scopeBindings()->group(function () {

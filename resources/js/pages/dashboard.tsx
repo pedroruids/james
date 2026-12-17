@@ -6,12 +6,11 @@ import {
     ShieldCheck,
     Upload,
 } from 'lucide-react';
-import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { FeedEntry } from '@/components/feed-entry';
 import { Badge } from '@/components/ui/badge';
 import { formatDistance, formatElevation } from '@/lib/format';
-import { dashboard } from '@/routes';
+import { dashboard, feed } from '@/routes';
 import { index as moderationIndex } from '@/routes/admin/pois';
 import {
     create as createItinerary,
@@ -25,7 +24,6 @@ import {
     editor as drawTrack,
     show as showTrack,
 } from '@/routes/tracks';
-import { cn } from '@/lib/utils';
 import type { DashboardFeedEntry, ItineraryListItem } from '@/types';
 
 type DashboardTrack = {
@@ -270,57 +268,24 @@ export default function Dashboard({
     );
 }
 
-type FeedFilter = 'all' | DashboardFeedEntry['source'];
-
-const feedFilters: { key: FeedFilter; label: string }[] = [
-    { key: 'all', label: 'Tudo' },
-    { key: 'mine', label: 'As minhas' },
-    { key: 'shared', label: 'Partilhadas' },
-    { key: 'public', label: 'Públicas' },
-];
-
-/** Últimas notas, POIs e fotos das rotas: minhas, partilhadas comigo e públicas. */
-function RoutesFeed({ feed }: { feed: DashboardFeedEntry[] }) {
-    const [filter, setFilter] = useState<FeedFilter>('all');
-    const visible = (
-        filter === 'all' ? feed : feed.filter((e) => e.source === filter)
-    ).slice(0, 15);
-
+/** Últimas novidades do feed das rotas, com link para a página do feed. */
+function RoutesFeed({ feed: entries }: { feed: DashboardFeedEntry[] }) {
     return (
         <section className="flex flex-col gap-3">
-            <SectionHeader title="Feed das rotas" />
-            <div
-                role="tablist"
-                aria-label="Origem do feed"
-                className="flex flex-wrap gap-1.5"
-            >
-                {feedFilters.map((f) => (
-                    <button
-                        key={f.key}
-                        type="button"
-                        role="tab"
-                        aria-selected={filter === f.key}
-                        onClick={() => setFilter(f.key)}
-                        className={cn(
-                            'min-h-8 rounded-full border px-3 text-sm font-semibold',
-                            filter === f.key
-                                ? 'border-forest bg-forest text-white'
-                                : 'bg-card text-muted-foreground hover:border-forest',
-                        )}
-                    >
-                        {f.label}
-                    </button>
-                ))}
-            </div>
-            {visible.length === 0 ? (
+            <SectionHeader
+                title="Feed das rotas"
+                href={feed().url}
+                link="Ver o feed todo"
+            />
+            {entries.length === 0 ? (
                 <Empty>
-                    Ainda não há novidades aqui. As notas, POIs e fotos das tuas
+                    Ainda não há novidades. As notas, fotos e POIs das tuas
                     rotas, das que partilham contigo e das públicas aparecem
-                    neste feed.
+                    aqui.
                 </Empty>
             ) : (
                 <div className="flex flex-col gap-3">
-                    {visible.map((entry) => (
+                    {entries.map((entry) => (
                         <FeedEntry
                             key={entry.id}
                             entry={entry}

@@ -26,3 +26,5 @@
 - Partilha de rotas: `itineraries.visibility` public|unlisted|private (`ItineraryVisibility`; unlisted abre com `?chave=share_token`,
   lembrado na sessão por `ShareLinkAccess`), `feed_visibility` route|members. Convidados em `itinerary_members` (viewer|editor)
   e links `itinerary_invites` (`/convite/{token}`). Permissões em `ItineraryPolicy` (`view`, `viewFeed`, `post`, `update`).
+- Feed: página `/feed` (`FeedController`, consultas em `App\Itineraries\RoutesFeed`: mine|shared|public). Comentários e gostos
+  em `itinerary_entry_comments`/`itinerary_entry_likes` (`FeedInteractionController`, gate `interact` = vê o feed).

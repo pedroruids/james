@@ -2,18 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\FeedVisibility;
-use App\Enums\ItineraryVisibility;
 use App\Itineraries\ItineraryPresenter;
+use App\Itineraries\RoutesFeed;
 use App\Models\Itinerary;
 use App\Models\ItineraryEntry;
-use App\Models\ItineraryMember;
-use App\Models\ItineraryTrack;
 use App\Models\Poi;
 use App\Models\PoiClaim;
 use App\Models\Track;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -26,7 +22,10 @@ use Inertia\Response;
  */
 class DashboardController extends Controller
 {
-    public function __construct(private readonly ItineraryPresenter $presenter) {}
+    public function __construct(
+        private readonly ItineraryPresenter $presenter,
+        private readonly RoutesFeed $feed,
+    ) {}
 
     public function __invoke(Request $request): Response
     {
@@ -88,61 +87,19 @@ class DashboardController extends Controller
         ]);
     }
 
-    /** Entradas por origem no feed do dashboard. */
-    private const FEED_LIMIT = 15;
-
     /**
-     * Últimas entradas dos feeds: das rotas do utilizador, das partilhadas com
-     * ele e das públicas (com feed aberto), cada uma marcada com a origem.
+     * Últimas entradas do feed das rotas (pré-visualização; a página toda é /feed).
      *
      * @return list<array<string, mixed>>
      */
     private function feed(User $user): array
     {
-        $memberOf = ItineraryMember::query()->select('itinerary_id')->where('user_id', $user->id);
+        $memberIds = $this->feed->memberIds($user);
 
-        $sources = [
-            'mine' => fn (Builder $q) => $q->where('user_id', $user->id),
-            'shared' => fn (Builder $q) => $q->whereIn('id', $memberOf),
-            'public' => fn (Builder $q) => $q
-                ->where('visibility', ItineraryVisibility::Public->value)
-                ->where('feed_visibility', FeedVisibility::Route->value)
-                ->where('user_id', '!=', $user->id)
-                ->whereNotIn('id', $memberOf),
-        ];
-
-        $items = [];
-        foreach ($sources as $source => $filter) {
-            $entries = ItineraryEntry::query()
-                ->whereHas('itinerary', $filter)
-                ->withCoordinates()
-                ->with(['user:id,name', 'poi.category', 'leg', 'itinerary:id,slug,name,user_id,visibility,feed_visibility'])
-                ->latest()
-                ->latest('id')
-                ->limit(self::FEED_LIMIT)
-                ->get();
-
-            foreach ($entries as $entry) {
-                $items[] = [
-                    ...$this->presenter->entry($entry, $this->legLabel($entry->leg), $user),
-                    'source' => $source,
-                    'itinerary' => ['slug' => $entry->itinerary->slug, 'name' => $entry->itinerary->name],
-                ];
-            }
-        }
-
-        // Mais recentes primeiro (datas ISO na mesma zona comparam como texto).
-        usort($items, fn (array $a, array $b) => [$b['created_at'], $b['id']] <=> [$a['created_at'], $a['id']]);
-
-        return $items;
-    }
-
-    private function legLabel(?ItineraryTrack $leg): ?string
-    {
-        if ($leg === null) {
-            return null;
-        }
-
-        return $leg->kind === ItineraryTrack::KIND_STAGE ? 'Dia '.$leg->day : 'Variante';
+        return array_values($this->feed->entries($user)
+            ->limit(6)
+            ->get()
+            ->map(fn (ItineraryEntry $entry) => $this->feed->present($entry, $user, $memberIds))
+            ->all());
     }
 }

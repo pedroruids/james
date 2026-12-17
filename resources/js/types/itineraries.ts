@@ -38,6 +38,18 @@ export type ItineraryEntry = {
     photo_url: string | null;
     user: { id: number; name: string };
     can_delete: boolean;
+    can_interact: boolean;
+    likes_count: number;
+    liked: boolean;
+    comments: EntryComment[];
+    created_at: string | null;
+};
+
+export type EntryComment = {
+    id: number;
+    body: string;
+    user: { id: number; name: string };
+    can_delete: boolean;
     created_at: string | null;
 };
 

@@ -13,6 +13,12 @@ class ItineraryEntryPolicy
         return Gate::forUser($user)->allows('viewFeed', $entry->itinerary);
     }
 
+    /** Comentar e gostar: quem tem conta e vê o feed da rota. */
+    public function interact(User $user, ItineraryEntry $entry): bool
+    {
+        return Gate::forUser($user)->allows('viewFeed', $entry->itinerary);
+    }
+
     /** Apaga quem escreveu (enquanto puder escrever) e o dono da rota. */
     public function delete(User $user, ItineraryEntry $entry): bool
     {

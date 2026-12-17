@@ -4,6 +4,7 @@ namespace App\Itineraries;
 
 use App\Models\Itinerary;
 use App\Models\ItineraryEntry;
+use App\Models\ItineraryEntryComment;
 use App\Models\ItineraryInvite;
 use App\Models\ItineraryMember;
 use App\Models\ItineraryTrack;
@@ -189,6 +190,20 @@ class ItineraryPresenter
                 : null,
             'user' => ['id' => $entry->user->id, 'name' => $entry->user->name],
             'can_delete' => $viewer !== null && $viewer->can('delete', $entry),
+            'can_interact' => $viewer !== null && $viewer->can('interact', $entry),
+            'likes_count' => (int) $entry->getAttribute('likes_count'),
+            'liked' => (bool) $entry->getAttribute('liked'),
+            'comments' => $entry->relationLoaded('comments')
+                ? $entry->comments->map(fn (ItineraryEntryComment $c) => [
+                    'id' => $c->id,
+                    'body' => $c->body,
+                    'user' => ['id' => $c->user->id, 'name' => $c->user->name],
+                    'can_delete' => $viewer !== null && (
+                        $viewer->id === $c->user_id || $viewer->is_admin || $entry->itinerary->isOwnedBy($viewer)
+                    ),
+                    'created_at' => $c->created_at?->toIso8601String(),
+                ])->values()->all()
+                : [],
             'created_at' => $entry->created_at?->toIso8601String(),
         ];
     }
@@ -202,6 +217,7 @@ class ItineraryPresenter
         return array_values(ItineraryEntry::query()
             ->where('itinerary_id', $itinerary->id)
             ->withCoordinates()
+            ->withInteractions($viewer)
             ->with(['user:id,name', 'poi.category'])
             ->latest()
             ->latest('id')

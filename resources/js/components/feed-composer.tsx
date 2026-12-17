@@ -27,8 +27,11 @@ export function FeedComposer({
     poiCategories,
     point,
     onClearPoint,
+    allowPoi = true,
 }: {
-    itinerary: Itinerary;
+    /** Sem mapa (página do feed) não se marca POIs. */
+    allowPoi?: boolean;
+    itinerary: Pick<Itinerary, 'slug'>;
     leg: ItineraryLeg | null;
     poiCategories: PoiCategoryOption[];
     point: Point | null;
@@ -66,8 +69,9 @@ export function FeedComposer({
                         role="radiogroup"
                         aria-label="Tipo de entrada"
                     >
-                        {(Object.keys(entryStyles) as EntryType[]).map(
-                            (key) => (
+                        {(Object.keys(entryStyles) as EntryType[])
+                            .filter((key) => allowPoi || key !== 'poi')
+                            .map((key) => (
                                 <button
                                     key={key}
                                     type="button"
@@ -87,8 +91,7 @@ export function FeedComposer({
                                 >
                                     {entryStyles[key].label}
                                 </button>
-                            ),
-                        )}
+                            ))}
                     </div>
 
                     <Input
@@ -148,30 +151,32 @@ export function FeedComposer({
                         </>
                     )}
 
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <MapPin className="size-3.5" />
-                        {point ? (
-                            <>
+                    {allowPoi && (
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <MapPin className="size-3.5" />
+                            {point ? (
+                                <>
+                                    <span>
+                                        {point.lat.toFixed(5)},{' '}
+                                        {point.lon.toFixed(5)}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={onClearPoint}
+                                        className="underline"
+                                    >
+                                        limpar
+                                    </button>
+                                </>
+                            ) : (
                                 <span>
-                                    {point.lat.toFixed(5)},{' '}
-                                    {point.lon.toFixed(5)}
+                                    {type === 'poi'
+                                        ? 'Clica no mapa para marcar o POI.'
+                                        : 'Sem local (clica no mapa para marcar).'}
                                 </span>
-                                <button
-                                    type="button"
-                                    onClick={onClearPoint}
-                                    className="underline"
-                                >
-                                    limpar
-                                </button>
-                            </>
-                        ) : (
-                            <span>
-                                {type === 'poi'
-                                    ? 'Clica no mapa para marcar o POI.'
-                                    : 'Sem local (clica no mapa para marcar).'}
-                            </span>
-                        )}
-                    </div>
+                            )}
+                        </div>
+                    )}
                     <InputError message={errors.lat} />
 
                     <Button
