@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { Download, Pencil } from 'lucide-react';
 import { useState } from 'react';
+import { ResizableMapFrame } from '@/components/resizable-map-frame';
 import { ElevationProfile } from '@/components/elevation-profile';
 import { FeedEntry } from '@/components/feed-entry';
 import RatingController from '@/actions/App/Http/Controllers/RatingController';
@@ -11,6 +12,7 @@ import { formatDistance, formatElevation } from '@/lib/format';
 import { estimateTimes, legColors, poiGroups } from '@/lib/itinerary';
 import { cn } from '@/lib/utils';
 import { download, edit, index, show } from '@/routes/itineraries';
+import { index as poisIndex } from '@/routes/pois';
 import type { Itinerary, ItineraryLeg, RatingSummary } from '@/types';
 
 type Props = {
@@ -59,13 +61,19 @@ export default function ItineraryShow({
             <Head title={itinerary.name} />
 
             <div className="flex flex-col">
-                <LegsMap
-                    legs={itinerary.legs}
-                    selectedId={selectedId}
-                    entries={itinerary.entries}
-                    onSelectLeg={setSelectedId}
-                    className="h-64 w-full border-b md:h-72"
-                />
+                <ResizableMapFrame
+                    storageKey="itinerary"
+                    defaultHeight="18rem"
+                    className="border-b"
+                >
+                    <LegsMap
+                        legs={itinerary.legs}
+                        selectedId={selectedId}
+                        entries={itinerary.entries}
+                        onSelectLeg={setSelectedId}
+                        className="h-full w-full"
+                    />
+                </ResizableMapFrame>
 
                 <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 md:p-6 lg:flex-row">
                     <main className="flex min-w-0 flex-1 flex-col gap-5">
@@ -102,7 +110,17 @@ export default function ItineraryShow({
                                     'Subida total',
                                     formatElevation(totals.elevation_gain_m),
                                 ],
-                                ['Variantes', String(totals.optional)],
+                                totals.optional > 0
+                                    ? ['Variantes', String(totals.optional)]
+                                    : [
+                                          'Média por dia',
+                                          formatDistance(
+                                              totals.stages > 0
+                                                  ? totals.distance_m /
+                                                        totals.stages
+                                                  : 0,
+                                          ),
+                                      ],
                             ].map(([label, value]) => (
                                 <div
                                     key={label}
@@ -334,6 +352,13 @@ function SelectedLegCard({
     leg: ItineraryLeg;
 }) {
     const counts = itinerary.poi_groups[leg.id] ?? {};
+    const bbox = leg.track.bbox;
+    const center = bbox
+        ? {
+              lat: ((bbox[1] + bbox[3]) / 2).toFixed(5),
+              lon: ((bbox[0] + bbox[2]) / 2).toFixed(5),
+          }
+        : null;
     const times = estimateTimes(
         leg.track.distance_m,
         leg.track.elevation_gain_m,
@@ -364,16 +389,16 @@ function SelectedLegCard({
                 {poiGroups.map((group) => (
                     <div
                         key={group.key}
-                        className="flex items-center gap-2 rounded-lg bg-background px-2.5 py-2"
+                        className="flex flex-col rounded-lg bg-background px-3 py-2"
                     >
-                        <span
-                            className="size-2.5 rounded-full"
-                            style={{ background: group.color }}
-                        />
-                        <span className="text-sm font-semibold">
+                        <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                            <span
+                                className="size-2.5 shrink-0 rounded-full"
+                                style={{ background: group.color }}
+                            />
                             {group.label}
                         </span>
-                        <span className="ml-auto text-sm text-muted-foreground">
+                        <span className="font-display text-xl font-bold">
                             {counts[group.key] ?? 0}
                         </span>
                     </div>
@@ -381,6 +406,17 @@ function SelectedLegCard({
             </div>
             <p className="text-xs text-muted-foreground">
                 POIs aprovados a menos de 500 m do track.
+                {center && (
+                    <>
+                        {' '}
+                        <Link
+                            href={poisIndex({ query: center })}
+                            className="font-semibold text-forest hover:underline"
+                        >
+                            Ver no mapa
+                        </Link>
+                    </>
+                )}
             </p>
         </div>
     );

@@ -2,6 +2,7 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import { MapPin } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import PoiController from '@/actions/App/Http/Controllers/PoiController';
+import { ResizableMapFrame } from '@/components/resizable-map-frame';
 import InputError from '@/components/input-error';
 import { PoiMap } from '@/components/poi-map';
 import { Button } from '@/components/ui/button';
@@ -90,9 +91,12 @@ export default function PoiCreate({ categories, myProposals, isAdmin }: Props) {
                         </p>
                     </div>
 
-                    <div className="relative">
+                    <ResizableMapFrame
+                        storageKey="poi-form"
+                        defaultHeight="60vh"
+                    >
                         <PoiMap
-                            className="h-[60vh] overflow-hidden rounded-xl border"
+                            className="h-full overflow-hidden rounded-xl border"
                             pois={nearby}
                             marker={marker}
                             onViewChange={onViewChange}
@@ -106,7 +110,7 @@ export default function PoiCreate({ categories, myProposals, isAdmin }: Props) {
                                 ? `${marker.lat.toFixed(5)}, ${marker.lon.toFixed(5)}`
                                 : 'Clica no mapa onde fica o ponto.'}
                         </p>
-                    </div>
+                    </ResizableMapFrame>
                     <InputError message={form.errors.lat} />
                     <p className="text-xs text-muted-foreground">
                         Os pontos coloridos já existem: confirma que o teu não

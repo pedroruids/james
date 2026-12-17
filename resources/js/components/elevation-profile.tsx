@@ -56,9 +56,16 @@ export function ElevationProfile({
                 />
             </svg>
             <figcaption className="flex justify-between text-xs text-muted-foreground">
-                <span>{Math.round(minEle)} m</span>
-                <span>{(maxDistance / 1000).toFixed(1)} km</span>
-                <span>{Math.round(maxEle)} m</span>
+                <span>0 km</span>
+                <span>
+                    mín. {Math.round(minEle)} m · máx. {Math.round(maxEle)} m
+                </span>
+                <span>
+                    {(maxDistance / 1000).toLocaleString('pt-PT', {
+                        maximumFractionDigits: 1,
+                    })}{' '}
+                    km
+                </span>
             </figcaption>
         </figure>
     );

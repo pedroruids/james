@@ -1,6 +1,7 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { Download, Trash2 } from 'lucide-react';
 import TrackController from '@/actions/App/Http/Controllers/TrackController';
+import { ResizableMapFrame } from '@/components/resizable-map-frame';
 import { ElevationProfile } from '@/components/elevation-profile';
 import { TrackMap } from '@/components/track-map';
 import { TrackStats } from '@/components/track-stats';
@@ -77,10 +78,12 @@ export default function TrackShow({ track, canDelete, segments }: Props) {
 
                 <TrackStats track={track} />
 
-                <TrackMap
-                    tracks={[track]}
-                    className="h-[55vh] overflow-hidden rounded-xl border"
-                />
+                <ResizableMapFrame storageKey="track" defaultHeight="55vh">
+                    <TrackMap
+                        tracks={[track]}
+                        className="h-full overflow-hidden rounded-xl border"
+                    />
+                </ResizableMapFrame>
 
                 {track.geometry && (
                     <section className="rounded-xl border p-4">

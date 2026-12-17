@@ -1,12 +1,14 @@
-import { Form, Head, Link, router } from '@inertiajs/react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowDown,
     ArrowUp,
     Download,
     Eye,
     MapPin,
+    Merge,
     PenLine,
     Plus,
+    Scissors,
     Settings,
     Trash2,
     X,
@@ -16,6 +18,7 @@ import ItineraryController from '@/actions/App/Http/Controllers/ItineraryControl
 import ItineraryEntryController from '@/actions/App/Http/Controllers/ItineraryEntryController';
 import ItineraryLegController from '@/actions/App/Http/Controllers/ItineraryLegController';
 import TrackEditorController from '@/actions/App/Http/Controllers/TrackEditorController';
+import { ResizableMapFrame } from '@/components/resizable-map-frame';
 import { FeedEntry } from '@/components/feed-entry';
 import InputError from '@/components/input-error';
 import {
@@ -163,7 +166,12 @@ export default function ItineraryPlanner({
                         </ol>
 
                         {selected && (
-                            <LegActions itinerary={itinerary} leg={selected} />
+                            <LegActions
+                                itinerary={itinerary}
+                                leg={selected}
+                                point={draftPoint}
+                                onReshaped={() => setDraftPoint(null)}
+                            />
                         )}
 
                         {adding ? (
@@ -192,7 +200,11 @@ export default function ItineraryPlanner({
 
                     {/* Mapa e números do track selecionado */}
                     <section className="flex min-w-0 flex-1 flex-col">
-                        <div className="relative min-h-[420px] flex-1">
+                        <ResizableMapFrame
+                            storageKey="planner"
+                            defaultHeight="max(420px, calc(100svh - 14rem))"
+                            minHeight={280}
+                        >
                             <LegsMap
                                 legs={itinerary.legs}
                                 selectedId={selected?.id ?? null}
@@ -203,9 +215,9 @@ export default function ItineraryPlanner({
                             />
                             <p className="absolute top-3 left-3 max-w-xs rounded-lg bg-card/95 px-3 py-2 text-sm shadow">
                                 Clica no mapa para marcar o local de uma nota,
-                                POI ou foto do feed.
+                                POI ou foto do feed, ou onde dividir o track.
                             </p>
-                        </div>
+                        </ResizableMapFrame>
                         {selected && (
                             <div className="border-t bg-card px-5 py-3">
                                 <LegStats leg={selected} />
@@ -328,10 +340,51 @@ function LegButton({
 function LegActions({
     itinerary,
     leg,
+    point,
+    onReshaped,
 }: {
     itinerary: Itinerary;
     leg: ItineraryLeg;
+    point: Point | null;
+    onReshaped: () => void;
 }) {
+    const { errors } = usePage<{ errors: Record<string, string> }>().props;
+    const [busy, setBusy] = useState(false);
+    const index = itinerary.legs.findIndex((l) => l.id === leg.id);
+    const nextStage =
+        leg.kind === 'stage'
+            ? itinerary.legs.slice(index + 1).find((l) => l.kind === 'stage')
+            : undefined;
+    const params = { itinerary: itinerary.slug, leg: leg.id };
+    const options = {
+        preserveScroll: true,
+        preserveState: true,
+        onStart: () => setBusy(true),
+        onFinish: () => setBusy(false),
+        onSuccess: onReshaped,
+    };
+
+    const merge = () => {
+        if (
+            nextStage &&
+            confirm(
+                `Juntar "${leg.name}" e "${nextStage.name}" numa só etapa? Os dois tracks continuam guardados.`,
+            )
+        ) {
+            router.post(ItineraryLegController.merge.url(params), {}, options);
+        }
+    };
+
+    const split = () => {
+        if (point) {
+            router.post(
+                ItineraryLegController.split.url(params),
+                point,
+                options,
+            );
+        }
+    };
+
     const url = ItineraryLegController.update.url({
         itinerary: itinerary.slug,
         leg: leg.id,
@@ -443,6 +496,38 @@ function LegActions({
                     </select>
                 </label>
             )}
+
+            <div className="grid gap-2 border-t border-border/60 pt-2">
+                {leg.kind === 'stage' && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!nextStage || busy}
+                        onClick={merge}
+                        title={
+                            nextStage
+                                ? `Juntar com ${nextStage.label.toLowerCase()}`
+                                : 'Não há etapa a seguir'
+                        }
+                    >
+                        <Merge /> Unir com a etapa seguinte
+                    </Button>
+                )}
+                <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!point || busy}
+                    onClick={split}
+                >
+                    <Scissors /> Dividir no ponto marcado
+                </Button>
+                {!point && (
+                    <p className="text-xs text-muted-foreground">
+                        Para dividir, clica no mapa em cima deste track.
+                    </p>
+                )}
+                <InputError message={errors.leg} />
+            </div>
         </div>
     );
 }

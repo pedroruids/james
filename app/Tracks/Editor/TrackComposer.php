@@ -71,6 +71,50 @@ class TrackComposer
             ];
         }
 
+        return $this->finish($user, $points, $records, $attributes);
+    }
+
+    /**
+     * Trilho novo feito de partes de trilhos existentes (ex.: unir ou dividir
+     * etapas de uma rota), com o crédito de cada parte ao trilho de origem.
+     *
+     * @param  list<TrackSlice>  $slices
+     * @param  array{name: string, description?: ?string, activity_type: string, visibility: string}  $attributes
+     *
+     * @throws TrackParseException
+     */
+    public function composeSlices(User $user, array $slices, array $attributes): Track
+    {
+        /** @var list<TrackPoint> $points */
+        $points = [];
+        $records = [];
+
+        foreach ($slices as $position => $slice) {
+            $added = $this->append($points, $slice->points);
+
+            $records[] = [
+                'position' => $position + 1,
+                'kind' => TrackSegment::KIND_REUSED,
+                'source_track_id' => $slice->trackId,
+                'from_fraction' => $slice->fromFraction,
+                'to_fraction' => $slice->toFraction,
+                'points_count' => count($slice->points),
+                'distance_m' => $added,
+            ];
+        }
+
+        return $this->finish($user, $points, $records, $attributes);
+    }
+
+    /**
+     * @param  list<TrackPoint>  $points
+     * @param  list<array<string, mixed>>  $records
+     * @param  array{name: string, description?: ?string, activity_type: string, visibility: string}  $attributes
+     *
+     * @throws TrackParseException
+     */
+    private function finish(User $user, array $points, array $records, array $attributes): Track
+    {
         if (count($points) < 2) {
             throw new TrackParseException('O trilho precisa de pelo menos dois pontos.');
         }

@@ -125,6 +125,27 @@ class Itinerary extends Model
     }
 
     /**
+     * Junta à consulta o número de etapas e variantes e a distância das etapas
+     * (`stages_count`, `optional_count`, `distance_m`).
+     *
+     * @param  Builder<Itinerary>  $query
+     */
+    public function scopeWithTotals(Builder $query): void
+    {
+        $query->withCount([
+            'legs as stages_count' => fn ($q) => $q->where('kind', ItineraryTrack::KIND_STAGE),
+            'legs as optional_count' => fn ($q) => $q->where('kind', ItineraryTrack::KIND_OPTIONAL),
+        ])->selectSub(
+            ItineraryTrack::query()
+                ->join('tracks', 'tracks.id', '=', 'itinerary_tracks.track_id')
+                ->whereColumn('itinerary_tracks.itinerary_id', 'itineraries.id')
+                ->where('itinerary_tracks.kind', ItineraryTrack::KIND_STAGE)
+                ->selectRaw('COALESCE(SUM(tracks.distance_m), 0)'),
+            'distance_m',
+        );
+    }
+
+    /**
      * Junta um track à rota, no fim. Um opcional pode ser alternativa a uma etapa.
      */
     public function addLeg(Track $track, string $kind = ItineraryTrack::KIND_STAGE, ?ItineraryTrack $alternativeTo = null, ?string $name = null): ItineraryTrack

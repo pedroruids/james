@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\PoiModerationController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ItineraryController;
 use App\Http\Controllers\ItineraryEntryController;
 use App\Http\Controllers\ItineraryLegController;
@@ -10,10 +11,11 @@ use App\Http\Controllers\TrackController;
 use App\Http\Controllers\TrackEditorController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'welcome')->name('home');
+// Página inicial: quem não tem sessão entra pelo login; quem tem vai para o dashboard.
+Route::get('/', fn () => redirect()->route(auth()->check() ? 'dashboard' : 'login'))->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     Route::get('tracks/create', [TrackController::class, 'create'])->name('tracks.create');
     Route::post('tracks', [TrackController::class, 'store'])->name('tracks.store');
@@ -41,6 +43,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('rotas/{itinerary}/tracks', [ItineraryLegController::class, 'store'])->name('itineraries.legs.store');
     Route::patch('rotas/{itinerary}/tracks/{leg}', [ItineraryLegController::class, 'update'])->name('itineraries.legs.update');
     Route::delete('rotas/{itinerary}/tracks/{leg}', [ItineraryLegController::class, 'destroy'])->name('itineraries.legs.destroy');
+    Route::post('rotas/{itinerary}/tracks/{leg}/unir', [ItineraryLegController::class, 'merge'])->name('itineraries.legs.merge');
+    Route::post('rotas/{itinerary}/tracks/{leg}/dividir', [ItineraryLegController::class, 'split'])->name('itineraries.legs.split');
 
     Route::post('rotas/{itinerary}/feed', [ItineraryEntryController::class, 'store'])->name('itineraries.entries.store');
     Route::delete('feed/{entry}', [ItineraryEntryController::class, 'destroy'])->name('itinerary-entries.destroy');

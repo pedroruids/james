@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import PoiController from '@/actions/App/Http/Controllers/PoiController';
 import RatingController from '@/actions/App/Http/Controllers/RatingController';
+import { ResizableMapFrame } from '@/components/resizable-map-frame';
 import { PoiClaimBox } from '@/components/poi-claim-box';
 import { PoiMap } from '@/components/poi-map';
 import { ReviewBox } from '@/components/poi-review-box';
@@ -113,11 +114,13 @@ export default function PoiShow({ poi, ratings, can, myClaim }: Props) {
                         </p>
                     </header>
 
-                    <PoiMap
-                        className="h-80 overflow-hidden rounded-xl border"
-                        pois={[feature]}
-                        center={{ lat: poi.lat, lon: poi.lon, zoom: 15 }}
-                    />
+                    <ResizableMapFrame storageKey="poi" defaultHeight="20rem">
+                        <PoiMap
+                            className="h-full overflow-hidden rounded-xl border"
+                            pois={[feature]}
+                            center={{ lat: poi.lat, lon: poi.lon, zoom: 15 }}
+                        />
+                    </ResizableMapFrame>
 
                     {poi.description && (
                         <p className="whitespace-pre-line">{poi.description}</p>

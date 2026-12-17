@@ -39,6 +39,21 @@ class ItineraryPresenter
     }
 
     /**
+     * Resumo com os totais de `Itinerary::withTotals()`, para listas.
+     *
+     * @return array<string, mixed>
+     */
+    public function listItem(Itinerary $itinerary): array
+    {
+        return [
+            ...$this->summary($itinerary),
+            'stages_count' => (int) $itinerary->getAttribute('stages_count'),
+            'optional_count' => (int) $itinerary->getAttribute('optional_count'),
+            'distance_m' => (float) $itinerary->getAttribute('distance_m'),
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function full(Itinerary $itinerary): array
