@@ -1,6 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
-    FolderGit2,
     LayoutGrid,
     Map,
     MapPin,
@@ -13,7 +12,6 @@ import PoiModerationController from '@/actions/App/Http/Controllers/Admin/PoiMod
 import PoiController from '@/actions/App/Http/Controllers/PoiController';
 import TrackEditorController from '@/actions/App/Http/Controllers/TrackEditorController';
 import AppLogo from '@/components/app-logo';
-import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
@@ -63,14 +61,6 @@ const mainNavItems: NavItem[] = [
     },
 ];
 
-const footerNavItems: NavItem[] = [
-    {
-        title: 'Repositório',
-        href: 'https://github.com/pedroruids/james',
-        icon: FolderGit2,
-    },
-];
-
 export function AppSidebar() {
     const { moderation } = usePage().props;
     const items: NavItem[] = moderation
@@ -106,7 +96,6 @@ export function AppSidebar() {
             </SidebarContent>
 
             <SidebarFooter>
-                <NavFooter items={footerNavItems} className="mt-auto" />
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

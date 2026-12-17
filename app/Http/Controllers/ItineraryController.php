@@ -7,7 +7,6 @@ use App\Enums\Visibility;
 use App\Itineraries\GpxWriter;
 use App\Itineraries\ItineraryPresenter;
 use App\Models\Itinerary;
-use App\Models\ItineraryTrack;
 use App\Models\PoiCategory;
 use App\Models\Track;
 use Illuminate\Http\RedirectResponse;
@@ -27,28 +26,12 @@ class ItineraryController extends Controller
         $itineraries = Itinerary::query()
             ->visibleTo($request->user())
             ->with('user:id,name')
-            ->withCount([
-                'legs as stages_count' => fn ($q) => $q->where('kind', ItineraryTrack::KIND_STAGE),
-                'legs as optional_count' => fn ($q) => $q->where('kind', ItineraryTrack::KIND_OPTIONAL),
-            ])
-            ->selectSub(
-                ItineraryTrack::query()
-                    ->join('tracks', 'tracks.id', '=', 'itinerary_tracks.track_id')
-                    ->whereColumn('itinerary_tracks.itinerary_id', 'itineraries.id')
-                    ->where('itinerary_tracks.kind', ItineraryTrack::KIND_STAGE)
-                    ->selectRaw('COALESCE(SUM(tracks.distance_m), 0)'),
-                'distance_m',
-            )
+            ->withTotals()
             ->latest()
             ->paginate(24);
 
         return Inertia::render('itineraries/index', [
-            'itineraries' => $itineraries->through(fn (Itinerary $i) => [
-                ...$this->presenter->summary($i),
-                'stages_count' => (int) $i->getAttribute('stages_count'),
-                'optional_count' => (int) $i->getAttribute('optional_count'),
-                'distance_m' => (float) $i->getAttribute('distance_m'),
-            ]),
+            'itineraries' => $itineraries->through(fn (Itinerary $i) => $this->presenter->listItem($i)),
         ]);
     }
 

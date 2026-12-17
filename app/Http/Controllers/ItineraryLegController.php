@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Itineraries\LegReshaper;
 use App\Models\Itinerary;
 use App\Models\ItineraryTrack;
 use App\Models\Track;
@@ -106,6 +107,45 @@ class ItineraryLegController extends Controller
 
         $leg->delete();
         $itinerary->renumber();
+
+        return back();
+    }
+
+    /**
+     * Junta a etapa com a etapa seguinte num track só.
+     */
+    public function merge(Request $request, Itinerary $itinerary, ItineraryTrack $leg, LegReshaper $reshaper): RedirectResponse
+    {
+        Gate::authorize('update', $itinerary);
+        abort_unless($leg->itinerary_id === $itinerary->id, 404);
+
+        try {
+            $reshaper->merge($request->user(), $itinerary, $leg);
+        } catch (TrackParseException $e) {
+            throw ValidationException::withMessages(['leg' => $e->getMessage()]);
+        }
+
+        return back();
+    }
+
+    /**
+     * Divide o track no ponto marcado no mapa.
+     */
+    public function split(Request $request, Itinerary $itinerary, ItineraryTrack $leg, LegReshaper $reshaper): RedirectResponse
+    {
+        Gate::authorize('update', $itinerary);
+        abort_unless($leg->itinerary_id === $itinerary->id, 404);
+
+        $data = $request->validate([
+            'lat' => ['required', 'numeric', 'between:-90,90'],
+            'lon' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+
+        try {
+            $reshaper->split($request->user(), $itinerary, $leg, [(float) $data['lon'], (float) $data['lat']]);
+        } catch (TrackParseException $e) {
+            throw ValidationException::withMessages(['leg' => $e->getMessage()]);
+        }
 
         return back();
     }
