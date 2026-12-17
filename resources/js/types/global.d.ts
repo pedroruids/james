@@ -13,6 +13,7 @@ declare module '@inertiajs/core' {
             auth: Auth;
             sidebarOpen: boolean;
             moderation: { pendingPois: number; pendingClaims: number } | null;
+            unreadNotifications: number;
             [key: string]: unknown;
         };
     }

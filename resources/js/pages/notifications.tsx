@@ -1,0 +1,165 @@
+import { Head, Link, router } from '@inertiajs/react';
+import { Bell, MessageCircle, Rss, UserPlus, Users } from 'lucide-react';
+import type { ReactNode } from 'react';
+import NotificationController from '@/actions/App/Http/Controllers/NotificationController';
+import { Button } from '@/components/ui/button';
+import { formatDate } from '@/lib/itinerary';
+import { cn } from '@/lib/utils';
+import { index } from '@/routes/notifications';
+
+type Kind = 'entry' | 'comment' | 'invite' | 'joined';
+
+type Notice = {
+    id: string;
+    kind: Kind;
+    actor: { id: number; name: string };
+    itinerary: { slug: string; name: string };
+    title: string | null;
+    excerpt: string | null;
+    url: string;
+    read: boolean;
+    created_at: string | null;
+};
+
+type Props = {
+    notifications: {
+        data: Notice[];
+        next_page_url: string | null;
+        prev_page_url: string | null;
+    };
+};
+
+const icons: Record<Kind, ReactNode> = {
+    entry: <Rss />,
+    comment: <MessageCircle />,
+    invite: <UserPlus />,
+    joined: <Users />,
+};
+
+function sentence(n: Notice): ReactNode {
+    const who = <strong>{n.actor.name}</strong>;
+    const route = <strong>{n.itinerary.name}</strong>;
+
+    switch (n.kind) {
+        case 'entry':
+            return (
+                <>
+                    {who} publicou em {route}
+                    {n.title && <>: «{n.title}»</>}
+                </>
+            );
+        case 'comment':
+            return (
+                <>
+                    {who} comentou {n.title ? <>«{n.title}»</> : 'uma entrada'}{' '}
+                    em {route}
+                </>
+            );
+        case 'invite':
+            return (
+                <>
+                    {who} convidou-te para a rota {route}
+                </>
+            );
+        case 'joined':
+            return (
+                <>
+                    {who} entrou na tua rota {route} pelo link de convite
+                </>
+            );
+    }
+}
+
+/** Avisos: publicações e comentários nas rotas, convites. */
+export default function Notifications({ notifications }: Props) {
+    const clear = () => {
+        if (confirm('Apagar todos os avisos?')) {
+            router.delete(NotificationController.destroyAll.url());
+        }
+    };
+
+    return (
+        <>
+            <Head title="Avisos" />
+
+            <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 md:p-6">
+                <div className="flex items-center justify-between gap-2">
+                    <h1 className="font-display text-3xl font-bold">Avisos</h1>
+                    {notifications.data.length > 0 && (
+                        <Button variant="outline" size="sm" onClick={clear}>
+                            Apagar todos
+                        </Button>
+                    )}
+                </div>
+
+                {notifications.data.length === 0 ? (
+                    <p className="flex flex-col items-center gap-2 rounded-2xl border border-dashed bg-card p-8 text-center text-muted-foreground">
+                        <Bell className="size-6" />
+                        Sem avisos. Quando alguém publicar ou comentar nas tuas
+                        rotas, ou te convidar para uma, aparece aqui.
+                    </p>
+                ) : (
+                    <ul className="flex flex-col gap-2">
+                        {notifications.data.map((n) => (
+                            <li key={n.id}>
+                                <Link
+                                    href={n.url}
+                                    className={cn(
+                                        'flex gap-3 rounded-xl border bg-card p-4 transition hover:border-forest',
+                                        !n.read &&
+                                            'border-caminho bg-caminho/10',
+                                    )}
+                                >
+                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-caminho/20 text-forest [&_svg]:size-4">
+                                        {icons[n.kind]}
+                                    </span>
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block text-sm">
+                                            {sentence(n)}
+                                        </span>
+                                        {n.excerpt && (
+                                            <span className="mt-1 block truncate text-sm text-muted-foreground">
+                                                {n.excerpt}
+                                            </span>
+                                        )}
+                                        <span className="mt-1 block text-xs text-muted-foreground">
+                                            {formatDate(n.created_at)}
+                                        </span>
+                                    </span>
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+
+                {(notifications.prev_page_url ||
+                    notifications.next_page_url) && (
+                    <div className="flex justify-between text-sm font-semibold">
+                        {notifications.prev_page_url ? (
+                            <Link
+                                href={notifications.prev_page_url}
+                                className="text-forest hover:underline"
+                            >
+                                ← Mais recentes
+                            </Link>
+                        ) : (
+                            <span />
+                        )}
+                        {notifications.next_page_url && (
+                            <Link
+                                href={notifications.next_page_url}
+                                className="text-forest hover:underline"
+                            >
+                                Mais antigos →
+                            </Link>
+                        )}
+                    </div>
+                )}
+            </div>
+        </>
+    );
+}
+
+Notifications.layout = {
+    breadcrumbs: [{ title: 'Avisos', href: index() }],
+};

@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Itineraries;
+
+use App\Models\ItineraryEntry;
+use App\Models\ItineraryEntryComment;
+use App\Models\ItineraryMember;
+use App\Models\User;
+use App\Notifications\FeedActivity;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
+
+/**
+ * Decide quem é avisado da atividade no feed. Quem fez a ação nunca é avisado.
+ */
+class FeedNotifier
+{
+    /** Nova entrada: o dono da rota e os convidados. */
+    public function entryPosted(ItineraryEntry $entry): void
+    {
+        $itinerary = $entry->itinerary;
+        $ids = $itinerary->members()->pluck('user_id')->push($itinerary->user_id);
+
+        $this->send($ids, $entry->user_id, new FeedActivity(
+            FeedActivity::ENTRY,
+            $entry->user,
+            $itinerary,
+            $entry->title,
+            $this->excerpt($entry->body),
+        ));
+    }
+
+    /** Novo comentário: quem publicou a entrada, o dono da rota e quem já comentou. */
+    public function commentPosted(ItineraryEntryComment $comment): void
+    {
+        $entry = $comment->entry;
+        $ids = $entry->comments()->pluck('user_id')
+            ->push($entry->user_id, $entry->itinerary->user_id);
+
+        // Só quem ainda vê o feed (um convidado pode ter saído).
+        $recipients = User::query()->whereIn('id', $ids->unique())->get()
+            ->filter(fn (User $u) => $u->can('viewFeed', $entry->itinerary));
+
+        $this->send($recipients->pluck('id'), $comment->user_id, new FeedActivity(
+            FeedActivity::COMMENT,
+            $comment->user,
+            $entry->itinerary,
+            $entry->title,
+            $this->excerpt($comment->body),
+        ));
+    }
+
+    /** Convite aceite ou feito pelo dono: avisa o convidado (se não foi ele próprio). */
+    public function memberAdded(ItineraryMember $member, ?User $by): void
+    {
+        if ($by === null || $by->id === $member->user_id) {
+            return;
+        }
+
+        $member->user->notify(new FeedActivity(FeedActivity::INVITE, $by, $member->itinerary));
+    }
+
+    /** Alguém entrou por um link de convite: avisa o dono. */
+    public function memberJoined(ItineraryMember $member): void
+    {
+        $itinerary = $member->itinerary;
+        $itinerary->user->notify(new FeedActivity(FeedActivity::JOINED, $member->user, $itinerary));
+    }
+
+    /**
+     * @param  Collection<int, mixed>  $ids
+     */
+    private function send(Collection $ids, int $actorId, FeedActivity $notification): void
+    {
+        $users = User::query()
+            ->whereIn('id', $ids->map(fn ($id) => (int) $id)->unique()->reject(fn (int $id) => $id === $actorId)->values())
+            ->get();
+
+        Notification::send($users, $notification);
+    }
+
+    private function excerpt(?string $text): ?string
+    {
+        return $text === null || $text === '' ? null : Str::limit(trim($text), 140);
+    }
+}

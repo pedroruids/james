@@ -28,3 +28,5 @@
   e links `itinerary_invites` (`/convite/{token}`). Permissões em `ItineraryPolicy` (`view`, `viewFeed`, `post`, `update`).
 - Feed: página `/feed` (`FeedController`, consultas em `App\Itineraries\RoutesFeed`: mine|shared|public). Comentários e gostos
   em `itinerary_entry_comments`/`itinerary_entry_likes` (`FeedInteractionController`, gate `interact` = vê o feed).
+- Avisos: notificações Laravel na base (`App\Notifications\FeedActivity`: entry|comment|invite|joined), decididas em
+  `App\Itineraries\FeedNotifier` (quem fez a ação nunca é avisado). Página `/avisos`; prop partilhada `unreadNotifications`.
