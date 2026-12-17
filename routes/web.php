@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ItineraryController;
 use App\Http\Controllers\ItineraryEntryController;
 use App\Http\Controllers\ItineraryLegController;
+use App\Http\Controllers\ItinerarySharingController;
 use App\Http\Controllers\PoiController;
 use App\Http\Controllers\RatingController;
 use App\Http\Controllers\TrackController;
@@ -48,6 +49,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('rotas/{itinerary}/feed', [ItineraryEntryController::class, 'store'])->name('itineraries.entries.store');
     Route::delete('feed/{entry}', [ItineraryEntryController::class, 'destroy'])->name('itinerary-entries.destroy');
+
+    // Partilha: convidados, links de convite e chave do link.
+    Route::scopeBindings()->group(function () {
+        Route::post('rotas/{itinerary}/convidados', [ItinerarySharingController::class, 'storeMember'])->name('itineraries.members.store');
+        Route::patch('rotas/{itinerary}/convidados/{member}', [ItinerarySharingController::class, 'updateMember'])->name('itineraries.members.update');
+        Route::delete('rotas/{itinerary}/convidados/{member}', [ItinerarySharingController::class, 'destroyMember'])->name('itineraries.members.destroy');
+        Route::post('rotas/{itinerary}/convites', [ItinerarySharingController::class, 'storeInvite'])->name('itineraries.invites.store');
+        Route::delete('rotas/{itinerary}/convites/{invite:id}', [ItinerarySharingController::class, 'destroyInvite'])->name('itineraries.invites.destroy');
+        Route::post('rotas/{itinerary}/link', [ItinerarySharingController::class, 'regenerateLink'])->name('itineraries.link.regenerate');
+    });
+    Route::get('convite/{invite}', [ItinerarySharingController::class, 'accept'])->name('itineraries.invites.accept');
 
     // POIs: propostas da comunidade, avaliações e moderação.
     Route::get('pois/propor', [PoiController::class, 'create'])->name('pois.create');

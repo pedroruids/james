@@ -4,10 +4,14 @@ namespace App\Itineraries;
 
 use App\Models\Itinerary;
 use App\Models\ItineraryEntry;
+use App\Models\ItineraryInvite;
+use App\Models\ItineraryMember;
 use App\Models\ItineraryTrack;
 use App\Models\Track;
+use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 
 /**
@@ -31,6 +35,7 @@ class ItineraryPresenter
             'activity_type' => $itinerary->activity_type->value,
             'activity_label' => $itinerary->activity_type->label(),
             'visibility' => $itinerary->visibility->value,
+            'feed_visibility' => $itinerary->feed_visibility->value,
             'user' => $itinerary->relationLoaded('user')
                 ? ['id' => $itinerary->user->id, 'name' => $itinerary->user->name]
                 : null,
@@ -56,8 +61,10 @@ class ItineraryPresenter
     /**
      * @return array<string, mixed>
      */
-    public function full(Itinerary $itinerary): array
+    public function full(Itinerary $itinerary, ?User $viewer = null): array
     {
+        $canViewFeed = Gate::forUser($viewer)->allows('viewFeed', $itinerary);
+
         $itinerary->loadMissing('user:id,name');
         $legs = $itinerary->legs()->get();
         $tracks = Track::query()
@@ -102,7 +109,8 @@ class ItineraryPresenter
                     ],
                 ];
             })->values()->all(),
-            'entries' => $this->entries($itinerary, $labels),
+            'feed_hidden' => ! $canViewFeed,
+            'entries' => $canViewFeed ? $this->entries($itinerary, $labels, $viewer) : [],
             'poi_groups' => $this->poiGroups($itinerary),
         ];
     }
@@ -128,10 +136,68 @@ class ItineraryPresenter
     }
 
     /**
+     * Partilha da rota, para o dono: link (rotas por link), convidados e links de convite.
+     *
+     * @return array<string, mixed>
+     */
+    public function sharing(Itinerary $itinerary): array
+    {
+        return [
+            'share_url' => $itinerary->share_token
+                ? URL::route('itineraries.show', ['itinerary' => $itinerary, 'chave' => $itinerary->share_token])
+                : null,
+            'members' => $itinerary->members()->with('user:id,name,email')->oldest()->get()
+                ->map(fn (ItineraryMember $m) => [
+                    'id' => $m->id,
+                    'role' => $m->role->value,
+                    'user' => ['id' => $m->user->id, 'name' => $m->user->name, 'email' => $m->user->email],
+                ])->values()->all(),
+            'invites' => $itinerary->invites()->oldest()->get()
+                ->map(fn (ItineraryInvite $i) => [
+                    'id' => $i->id,
+                    'role' => $i->role->value,
+                    'uses' => $i->uses,
+                    'url' => URL::route('itineraries.invites.accept', $i),
+                ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Uma entrada do feed. `$label` é o dia ou variante, quando se sabe.
+     *
+     * @return array<string, mixed>
+     */
+    public function entry(ItineraryEntry $entry, ?string $label, ?User $viewer): array
+    {
+        return [
+            'id' => $entry->id,
+            'type' => $entry->type,
+            'title' => $entry->title,
+            'body' => $entry->body,
+            'leg_id' => $entry->itinerary_track_id,
+            'leg_label' => $label,
+            'lat' => $entry->getAttribute('lat') !== null ? (float) $entry->getAttribute('lat') : null,
+            'lon' => $entry->getAttribute('lon') !== null ? (float) $entry->getAttribute('lon') : null,
+            'poi' => $entry->poi ? [
+                'id' => $entry->poi->id,
+                'name' => $entry->poi->name,
+                'category' => $entry->poi->category->name,
+                'status' => $entry->poi->status,
+            ] : null,
+            'photo_url' => $entry->photo_path
+                ? URL::route('itinerary-entries.photo', $entry)
+                : null,
+            'user' => ['id' => $entry->user->id, 'name' => $entry->user->name],
+            'can_delete' => $viewer !== null && $viewer->can('delete', $entry),
+            'created_at' => $entry->created_at?->toIso8601String(),
+        ];
+    }
+
+    /**
      * @param  array<int, string>  $labels
      * @return list<array<string, mixed>>
      */
-    private function entries(Itinerary $itinerary, array $labels): array
+    private function entries(Itinerary $itinerary, array $labels, ?User $viewer): array
     {
         return array_values(ItineraryEntry::query()
             ->where('itinerary_id', $itinerary->id)
@@ -140,27 +206,12 @@ class ItineraryPresenter
             ->latest()
             ->latest('id')
             ->get()
-            ->map(fn (ItineraryEntry $entry) => [
-                'id' => $entry->id,
-                'type' => $entry->type,
-                'title' => $entry->title,
-                'body' => $entry->body,
-                'leg_id' => $entry->itinerary_track_id,
-                'leg_label' => $entry->itinerary_track_id ? ($labels[$entry->itinerary_track_id] ?? null) : null,
-                'lat' => $entry->getAttribute('lat') !== null ? (float) $entry->getAttribute('lat') : null,
-                'lon' => $entry->getAttribute('lon') !== null ? (float) $entry->getAttribute('lon') : null,
-                'poi' => $entry->poi ? [
-                    'id' => $entry->poi->id,
-                    'name' => $entry->poi->name,
-                    'category' => $entry->poi->category->name,
-                    'status' => $entry->poi->status,
-                ] : null,
-                'photo_url' => $entry->photo_path
-                    ? URL::route('itinerary-entries.photo', $entry)
-                    : null,
-                'user' => ['id' => $entry->user->id, 'name' => $entry->user->name],
-                'created_at' => $entry->created_at?->toIso8601String(),
-            ])
+            ->each(fn (ItineraryEntry $entry) => $entry->setRelation('itinerary', $itinerary))
+            ->map(fn (ItineraryEntry $entry) => $this->entry(
+                $entry,
+                $entry->itinerary_track_id ? ($labels[$entry->itinerary_track_id] ?? null) : null,
+                $viewer,
+            ))
             ->all());
     }
 

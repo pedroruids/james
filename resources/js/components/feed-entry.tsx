@@ -1,21 +1,26 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { MapPin, Trash2 } from 'lucide-react';
 import ItineraryEntryController from '@/actions/App/Http/Controllers/ItineraryEntryController';
 import { entryStyles, formatDate } from '@/lib/itinerary';
+import { show } from '@/routes/itineraries';
 import type { ItineraryEntry } from '@/types';
 
 type Props = {
     entry: ItineraryEntry;
+    /** Por omissão, quem pode apagar vem do servidor (`can_delete`). */
     canDelete?: boolean;
     onLocate?: (entry: ItineraryEntry) => void;
     compact?: boolean;
+    /** Mostra a rota da entrada (feed do dashboard). */
+    itinerary?: { slug: string; name: string };
 };
 
 export function FeedEntry({
     entry,
-    canDelete = false,
+    canDelete = entry.can_delete,
     onLocate,
     compact = false,
+    itinerary,
 }: Props) {
     const style = entryStyles[entry.type];
 
@@ -35,6 +40,14 @@ export function FeedEntry({
                     : 'flex flex-col gap-2 rounded-2xl border bg-card p-4'
             }
         >
+            {itinerary && (
+                <Link
+                    href={show(itinerary.slug)}
+                    className="truncate text-xs font-bold tracking-wide text-forest uppercase hover:underline"
+                >
+                    {itinerary.name}
+                </Link>
+            )}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                 <span
                     className="rounded-md px-1.5 py-0.5 font-bold"

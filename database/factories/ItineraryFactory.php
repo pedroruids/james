@@ -3,7 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\ActivityType;
-use App\Enums\Visibility;
+use App\Enums\ItineraryVisibility;
 use App\Models\Itinerary;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -22,12 +22,17 @@ class ItineraryFactory extends Factory
             'user_id' => User::factory(),
             'name' => fake()->unique()->sentence(3),
             'activity_type' => ActivityType::Pilgrimage,
-            'visibility' => Visibility::Public,
+            'visibility' => ItineraryVisibility::Public,
         ];
     }
 
     public function private(): static
     {
-        return $this->state(['visibility' => Visibility::Private]);
+        return $this->state(['visibility' => ItineraryVisibility::Private]);
+    }
+
+    public function unlisted(): static
+    {
+        return $this->state(['visibility' => ItineraryVisibility::Unlisted]);
     }
 }

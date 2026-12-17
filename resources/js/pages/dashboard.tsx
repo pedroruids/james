@@ -6,7 +6,9 @@ import {
     ShieldCheck,
     Upload,
 } from 'lucide-react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { FeedEntry } from '@/components/feed-entry';
 import { Badge } from '@/components/ui/badge';
 import { formatDistance, formatElevation } from '@/lib/format';
 import { dashboard } from '@/routes';
@@ -23,7 +25,8 @@ import {
     editor as drawTrack,
     show as showTrack,
 } from '@/routes/tracks';
-import type { ItineraryListItem } from '@/types';
+import { cn } from '@/lib/utils';
+import type { DashboardFeedEntry, ItineraryListItem } from '@/types';
 
 type DashboardTrack = {
     id: number;
@@ -43,6 +46,8 @@ type Props = {
         pois: number;
     };
     myItineraries: ItineraryListItem[];
+    shared: ItineraryListItem[];
+    feed: DashboardFeedEntry[];
     discover: ItineraryListItem[];
     tracks: DashboardTrack[];
     moderation: { pois: number; claims: number } | null;
@@ -51,6 +56,8 @@ type Props = {
 export default function Dashboard({
     stats,
     myItineraries,
+    shared,
+    feed,
     discover,
     tracks,
     moderation,
@@ -177,6 +184,21 @@ export default function Dashboard({
                             </ul>
                         )}
 
+                        {shared.length > 0 && (
+                            <>
+                                <SectionHeader title="Partilhadas contigo" />
+                                <ul className="grid gap-3 sm:grid-cols-2">
+                                    {shared.map((itinerary) => (
+                                        <li key={itinerary.id}>
+                                            <ItineraryCard
+                                                itinerary={itinerary}
+                                            />
+                                        </li>
+                                    ))}
+                                </ul>
+                            </>
+                        )}
+
                         {discover.length > 0 && (
                             <>
                                 <SectionHeader title="Para descobrir" />
@@ -193,53 +215,121 @@ export default function Dashboard({
                         )}
                     </section>
 
-                    <section className="flex flex-col gap-3">
-                        <SectionHeader title="Os teus últimos trilhos" />
-                        {tracks.length === 0 ? (
-                            <Empty>
-                                Ainda não tens trilhos. Carrega um GPX ou
-                                desenha um a partir de trilhos de outros.
-                            </Empty>
-                        ) : (
-                            <ul className="divide-y rounded-xl border bg-card">
-                                {tracks.map((track) => (
-                                    <li key={track.id}>
-                                        <Link
-                                            href={showTrack(track.id)}
-                                            className="flex items-center gap-3 p-3 hover:bg-muted"
-                                        >
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block truncate font-medium">
-                                                    {track.name}
+                    <div className="flex flex-col gap-8">
+                        <RoutesFeed feed={feed} />
+
+                        <section className="flex flex-col gap-3">
+                            <SectionHeader title="Os teus últimos trilhos" />
+                            {tracks.length === 0 ? (
+                                <Empty>
+                                    Ainda não tens trilhos. Carrega um GPX ou
+                                    desenha um a partir de trilhos de outros.
+                                </Empty>
+                            ) : (
+                                <ul className="divide-y rounded-xl border bg-card">
+                                    {tracks.map((track) => (
+                                        <li key={track.id}>
+                                            <Link
+                                                href={showTrack(track.id)}
+                                                className="flex items-center gap-3 p-3 hover:bg-muted"
+                                            >
+                                                <span className="min-w-0 flex-1">
+                                                    <span className="block truncate font-medium">
+                                                        {track.name}
+                                                    </span>
+                                                    <span className="text-sm text-muted-foreground">
+                                                        {track.activity_label} ·
+                                                        ↑{' '}
+                                                        {formatElevation(
+                                                            track.elevation_gain_m,
+                                                        )}
+                                                    </span>
                                                 </span>
-                                                <span className="text-sm text-muted-foreground">
-                                                    {track.activity_label} · ↑{' '}
-                                                    {formatElevation(
-                                                        track.elevation_gain_m,
+                                                <span className="font-display font-bold">
+                                                    {formatDistance(
+                                                        track.distance_m,
                                                     )}
                                                 </span>
-                                            </span>
-                                            <span className="font-display font-bold">
-                                                {formatDistance(
-                                                    track.distance_m,
-                                                )}
-                                            </span>
-                                        </Link>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                        {stats.pois > 0 && (
-                            <p className="text-sm text-muted-foreground">
-                                Já propuseste{' '}
-                                {plural(stats.pois, 'ponto', 'pontos')} de
-                                interesse.
-                            </p>
-                        )}
-                    </section>
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                            {stats.pois > 0 && (
+                                <p className="text-sm text-muted-foreground">
+                                    Já propuseste{' '}
+                                    {plural(stats.pois, 'ponto', 'pontos')} de
+                                    interesse.
+                                </p>
+                            )}
+                        </section>
+                    </div>
                 </div>
             </div>
         </>
+    );
+}
+
+type FeedFilter = 'all' | DashboardFeedEntry['source'];
+
+const feedFilters: { key: FeedFilter; label: string }[] = [
+    { key: 'all', label: 'Tudo' },
+    { key: 'mine', label: 'As minhas' },
+    { key: 'shared', label: 'Partilhadas' },
+    { key: 'public', label: 'Públicas' },
+];
+
+/** Últimas notas, POIs e fotos das rotas: minhas, partilhadas comigo e públicas. */
+function RoutesFeed({ feed }: { feed: DashboardFeedEntry[] }) {
+    const [filter, setFilter] = useState<FeedFilter>('all');
+    const visible = (
+        filter === 'all' ? feed : feed.filter((e) => e.source === filter)
+    ).slice(0, 15);
+
+    return (
+        <section className="flex flex-col gap-3">
+            <SectionHeader title="Feed das rotas" />
+            <div
+                role="tablist"
+                aria-label="Origem do feed"
+                className="flex flex-wrap gap-1.5"
+            >
+                {feedFilters.map((f) => (
+                    <button
+                        key={f.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={filter === f.key}
+                        onClick={() => setFilter(f.key)}
+                        className={cn(
+                            'min-h-8 rounded-full border px-3 text-sm font-semibold',
+                            filter === f.key
+                                ? 'border-forest bg-forest text-white'
+                                : 'bg-card text-muted-foreground hover:border-forest',
+                        )}
+                    >
+                        {f.label}
+                    </button>
+                ))}
+            </div>
+            {visible.length === 0 ? (
+                <Empty>
+                    Ainda não há novidades aqui. As notas, POIs e fotos das tuas
+                    rotas, das que partilham contigo e das públicas aparecem
+                    neste feed.
+                </Empty>
+            ) : (
+                <div className="flex flex-col gap-3">
+                    {visible.map((entry) => (
+                        <FeedEntry
+                            key={entry.id}
+                            entry={entry}
+                            itinerary={entry.itinerary}
+                        />
+                    ))}
+                </div>
+            )}
+        </section>
     );
 }
 

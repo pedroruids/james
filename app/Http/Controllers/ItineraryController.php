@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ActivityType;
-use App\Enums\Visibility;
+use App\Enums\FeedVisibility;
+use App\Enums\ItineraryVisibility;
 use App\Itineraries\GpxWriter;
 use App\Itineraries\ItineraryPresenter;
+use App\Itineraries\ShareLinkAccess;
 use App\Models\Itinerary;
 use App\Models\PoiCategory;
 use App\Models\Track;
@@ -49,13 +51,23 @@ class ItineraryController extends Controller
         return to_route('itineraries.edit', $itinerary);
     }
 
-    public function show(Request $request, Itinerary $itinerary): Response
+    public function show(Request $request, Itinerary $itinerary, ShareLinkAccess $links): Response
     {
+        $links->grantFromRequest($itinerary);
         Gate::authorize('view', $itinerary);
 
+        $user = $request->user();
+        $canEdit = $user?->can('update', $itinerary) ?? false;
+        $canPost = $user?->can('post', $itinerary) ?? false;
+
         return Inertia::render('itineraries/show', [
-            'itinerary' => $this->presenter->full($itinerary),
-            'canEdit' => $request->user()?->can('update', $itinerary) ?? false,
+            'itinerary' => $this->presenter->full($itinerary, $user),
+            'canEdit' => $canEdit,
+            'canPost' => $canPost,
+            'membership' => $user ? $itinerary->members()->where('user_id', $user->id)->first(['id', 'role']) : null,
+            'sharing' => $canEdit ? $this->presenter->sharing($itinerary) : null,
+            'poiCategories' => $canPost ? PoiCategory::query()->orderBy('group')->orderBy('name')
+                ->get(['id', 'name', 'group']) : [],
             'ratings' => $itinerary->ratingSummary($request->user()),
             'canRate' => $request->user()?->can('rate', $itinerary) ?? false,
         ]);
@@ -69,7 +81,7 @@ class ItineraryController extends Controller
         Gate::authorize('update', $itinerary);
 
         return Inertia::render('itineraries/edit', [
-            'itinerary' => $this->presenter->full($itinerary),
+            'itinerary' => $this->presenter->full($itinerary, $request->user()),
             'activityTypes' => ActivityType::options(),
             'poiCategories' => PoiCategory::query()->orderBy('group')->orderBy('name')
                 ->get(['id', 'name', 'group']),
@@ -113,8 +125,9 @@ class ItineraryController extends Controller
     /**
      * GPX da rota completa: um <trk> por dia e por variante.
      */
-    public function download(Itinerary $itinerary, GpxWriter $writer): HttpResponse
+    public function download(Itinerary $itinerary, GpxWriter $writer, ShareLinkAccess $links): HttpResponse
     {
+        $links->grantFromRequest($itinerary);
         Gate::authorize('view', $itinerary);
 
         $labels = $this->presenter->labels($itinerary->legs()->get());
@@ -170,7 +183,13 @@ class ItineraryController extends Controller
             'name' => ['required', 'string', 'max:200'],
             'description' => ['nullable', 'string', 'max:5000'],
             'activity_type' => ['required', Rule::enum(ActivityType::class)],
-            'visibility' => ['required', Rule::enum(Visibility::class)],
-        ], attributes: ['name' => 'nome', 'activity_type' => 'atividade', 'visibility' => 'visibilidade']);
+            'visibility' => ['required', Rule::enum(ItineraryVisibility::class)],
+            'feed_visibility' => ['sometimes', Rule::enum(FeedVisibility::class)],
+        ], attributes: [
+            'name' => 'nome',
+            'activity_type' => 'atividade',
+            'visibility' => 'visibilidade',
+            'feed_visibility' => 'quem vê o feed',
+        ]);
     }
 }
