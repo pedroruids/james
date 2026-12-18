@@ -3,11 +3,13 @@
 namespace App\Notifications;
 
 use App\Models\Itinerary;
+use App\Models\Track;
 use App\Models\User;
 use Illuminate\Notifications\Notification;
 
 /**
  * Aviso no james: alguém publicou no feed de uma rota, comentou uma entrada
+ * (de uma rota ou de um trilho carregado, e aí vem `track` em vez de `itinerary`),
  * convidou-nos para uma rota ou entrou numa rota nossa por um link de convite. Fica só na base de dados (página /avisos).
  */
 class FeedActivity extends Notification
@@ -23,9 +25,10 @@ class FeedActivity extends Notification
     public function __construct(
         public readonly string $kind,
         public readonly User $actor,
-        public readonly Itinerary $itinerary,
+        public readonly ?Itinerary $itinerary,
         public readonly ?string $title = null,
         public readonly ?string $excerpt = null,
+        public readonly ?Track $track = null,
     ) {}
 
     /**
@@ -44,7 +47,8 @@ class FeedActivity extends Notification
         return [
             'kind' => $this->kind,
             'actor' => ['id' => $this->actor->id, 'name' => $this->actor->name],
-            'itinerary' => ['slug' => $this->itinerary->slug, 'name' => $this->itinerary->name],
+            'itinerary' => $this->itinerary ? ['slug' => $this->itinerary->slug, 'name' => $this->itinerary->name] : null,
+            'track' => $this->track ? ['id' => $this->track->id, 'name' => $this->track->name] : null,
             'title' => $this->title,
             'excerpt' => $this->excerpt,
         ];

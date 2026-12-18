@@ -43,7 +43,14 @@ const icons: Record<Kind, ReactNode> = {
 
 function sentence(n: Notice): ReactNode {
     const who = <strong>{n.actor.name}</strong>;
-    const route = <strong>{n.itinerary?.name}</strong>;
+    // Comentários num trilho carregado não têm rota: «o trilho X».
+    const route = n.itinerary ? (
+        <strong>{n.itinerary.name}</strong>
+    ) : (
+        <>
+            o trilho <strong>{n.track?.name}</strong>
+        </>
+    );
 
     switch (n.kind) {
         case 'entry':
@@ -54,10 +61,14 @@ function sentence(n: Notice): ReactNode {
                 </>
             );
         case 'comment':
-            return (
+            return n.itinerary ? (
                 <>
                     {who} comentou {n.title ? <>«{n.title}»</> : 'uma entrada'}{' '}
                     em {route}
+                </>
+            ) : (
+                <>
+                    {who} comentou {route}
                 </>
             );
         case 'invite':

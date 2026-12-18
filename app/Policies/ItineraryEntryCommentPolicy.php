@@ -13,11 +13,11 @@ class ItineraryEntryCommentPolicy
         return $comment->user_id !== $user->id && $user->can('interact', $comment->entry);
     }
 
-    /** Apaga quem escreveu o comentário, o dono da rota e o admin. */
+    /** Apaga quem escreveu o comentário, o dono da rota (ou do trilho) e o admin. */
     public function delete(User $user, ItineraryEntryComment $comment): bool
     {
         return $user->id === $comment->user_id
             || $user->is_admin
-            || $comment->entry->itinerary->isOwnedBy($user);
+            || $comment->entry->isOwnedBy($user);
     }
 }

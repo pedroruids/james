@@ -51,6 +51,11 @@ class NotificationController extends Controller
     {
         $slug = $data['itinerary']['slug'] ?? null;
 
+        // Comentários (e carimbos neles) num trilho carregado: o trilho está no feed geral.
+        if ($slug === null && isset($data['track']) && ($data['target'] ?? null) !== 'track') {
+            return URL::route('feed');
+        }
+
         if (($data['kind'] ?? null) === SealReceived::KIND) {
             return match ($data['target'] ?? null) {
                 'track' => URL::route('tracks.show', $data['track']['id'] ?? 0),

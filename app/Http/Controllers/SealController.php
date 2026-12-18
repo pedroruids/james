@@ -22,7 +22,8 @@ class SealController extends Controller
 
     public function entry(Request $request, ItineraryEntry $entry): RedirectResponse
     {
-        return $this->toggle($request, $entry);
+        // Um trilho carregado carimba-se no próprio trilho.
+        return $this->toggle($request, $entry->track_id ? $entry->track : $entry);
     }
 
     public function comment(Request $request, ItineraryEntryComment $comment): RedirectResponse
