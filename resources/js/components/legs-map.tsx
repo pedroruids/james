@@ -3,7 +3,7 @@ import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { entryStyles, legColors } from '@/lib/itinerary';
-import { createMap, mapStyle } from '@/lib/map-style';
+import { createMap, hideBasemapRoutes, mapStyle } from '@/lib/map-style';
 import type { Bbox, ItineraryEntry, ItineraryLeg } from '@/types';
 
 const PORTUGAL: Bbox = [-9.6, 36.9, -6.1, 42.2];
@@ -61,6 +61,7 @@ export function LegsMap({
         }
 
         mapRef.current = map;
+        hideBasemapRoutes(map);
 
         if (!isStatic) {
             map.addControl(new maplibregl.NavigationControl(), 'top-right');
