@@ -3,6 +3,7 @@ import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { entryStyles, legColors } from '@/lib/itinerary';
+import { attachHoverMarker } from '@/lib/map-hover';
 import { createMap, mapStyle } from '@/lib/map-style';
 import type { Bbox, ItineraryEntry, ItineraryLeg } from '@/types';
 
@@ -170,11 +171,13 @@ export function LegsMap({
         });
 
         // O contentor pode mudar de tamanho depois de o mapa nascer (layout, sidebar).
+        const detachHover = attachHoverMarker(map);
         const observer = new ResizeObserver(() => map.resize());
         observer.observe(container.current);
 
         return () => {
             observer.disconnect();
+            detachHover();
             map.remove();
             mapRef.current = null;
             setLoaded(false);
