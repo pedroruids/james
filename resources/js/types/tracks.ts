@@ -23,6 +23,8 @@ export type Track = {
     started_at: string | null;
     created_at: string | null;
     user?: { id: number; name: string };
+    /** Só na lista de trilhos. */
+    seals_count?: number;
     bbox: Bbox | null;
     geometry?: LineStringGeometry;
 };

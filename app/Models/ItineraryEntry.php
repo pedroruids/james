@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSeals;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,6 +29,16 @@ use Illuminate\Support\Facades\DB;
 #[Hidden(['location', 'photo_disk', 'photo_path'])]
 class ItineraryEntry extends Model
 {
+    use HasSeals;
+
+    protected static function booted(): void
+    {
+        // Os comentários vão em cascata na base: os carimbos deles também.
+        static::deleting(function (ItineraryEntry $entry) {
+            Seal::query()->forEntries([$entry->id])->delete();
+        });
+    }
+
     public const TYPE_NOTE = 'note';
 
     public const TYPE_POI = 'poi';
@@ -75,25 +86,18 @@ class ItineraryEntry extends Model
     }
 
     /**
-     * @return HasMany<ItineraryEntryLike, $this>
-     */
-    public function likes(): HasMany
-    {
-        return $this->hasMany(ItineraryEntryLike::class);
-    }
-
-    /**
-     * Junta os comentários (com autor), o número de gostos e se `$user` gostou.
+     * Junta os comentários (com autor e carimbos), os carimbos da entrada e se `$user` carimbou.
      *
      * @param  Builder<ItineraryEntry>  $query
      */
     public function scopeWithInteractions(Builder $query, ?User $user): void
     {
-        $query->with(['comments.user:id,name'])->withCount('likes');
-
-        if ($user) {
-            $query->withExists(['likes as liked' => fn ($q) => $q->where('user_id', $user->id)]);
-        }
+        $query
+            ->with([
+                'comments' => fn ($q) => $q->withSeals($user),
+                'comments.user:id,name',
+            ])
+            ->withSeals($user);
     }
 
     /**

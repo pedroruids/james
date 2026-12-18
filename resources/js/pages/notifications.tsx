@@ -2,18 +2,22 @@ import { Head, Link, router } from '@inertiajs/react';
 import { Bell, MessageCircle, Rss, UserPlus, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import NotificationController from '@/actions/App/Http/Controllers/NotificationController';
+import { SealMark } from '@/components/seal-button';
 import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/itinerary';
 import { cn } from '@/lib/utils';
 import { index } from '@/routes/notifications';
 
-type Kind = 'entry' | 'comment' | 'invite' | 'joined';
+type Kind = 'entry' | 'comment' | 'invite' | 'joined' | 'seal';
 
 type Notice = {
     id: string;
     kind: Kind;
     actor: { id: number; name: string };
-    itinerary: { slug: string; name: string };
+    itinerary: { slug: string; name: string } | null;
+    /** Só nos carimbos: o que foi carimbado. */
+    target?: 'entry' | 'comment' | 'itinerary' | 'track';
+    track?: { id: number; name: string } | null;
     title: string | null;
     excerpt: string | null;
     url: string;
@@ -34,11 +38,12 @@ const icons: Record<Kind, ReactNode> = {
     comment: <MessageCircle />,
     invite: <UserPlus />,
     joined: <Users />,
+    seal: <SealMark />,
 };
 
 function sentence(n: Notice): ReactNode {
     const who = <strong>{n.actor.name}</strong>;
-    const route = <strong>{n.itinerary.name}</strong>;
+    const route = <strong>{n.itinerary?.name}</strong>;
 
     switch (n.kind) {
         case 'entry':
@@ -61,6 +66,37 @@ function sentence(n: Notice): ReactNode {
                     {who} convidou-te para a rota {route}
                 </>
             );
+        case 'seal':
+            switch (n.target) {
+                case 'track':
+                    return (
+                        <>
+                            {who} carimbou o teu trilho{' '}
+                            <strong>{n.track?.name}</strong>
+                        </>
+                    );
+                case 'itinerary':
+                    return (
+                        <>
+                            {who} carimbou a tua rota {route}
+                        </>
+                    );
+                case 'comment':
+                    return (
+                        <>
+                            {who} carimbou o teu comentário em{' '}
+                            {n.title ? <>«{n.title}»</> : route}
+                        </>
+                    );
+                default:
+                    return (
+                        <>
+                            {who} carimbou{' '}
+                            {n.title ? <>«{n.title}»</> : 'a tua publicação'} em{' '}
+                            {route}
+                        </>
+                    );
+            }
         case 'joined':
             return (
                 <>
@@ -95,8 +131,8 @@ export default function Notifications({ notifications }: Props) {
                 {notifications.data.length === 0 ? (
                     <p className="flex flex-col items-center gap-2 rounded-2xl border border-dashed bg-card p-8 text-center text-muted-foreground">
                         <Bell className="size-6" />
-                        Sem avisos. Quando alguém publicar ou comentar nas tuas
-                        rotas, ou te convidar para uma, aparece aqui.
+                        Sem avisos. Quando alguém publicar, comentar ou carimbar
+                        nas tuas rotas, ou te convidar para uma, aparece aqui.
                     </p>
                 ) : (
                     <ul className="flex flex-col gap-2">

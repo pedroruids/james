@@ -2,11 +2,15 @@
 
 namespace App\Itineraries;
 
+use App\Models\Itinerary;
 use App\Models\ItineraryEntry;
 use App\Models\ItineraryEntryComment;
 use App\Models\ItineraryMember;
+use App\Models\Seal;
+use App\Models\Track;
 use App\Models\User;
 use App\Notifications\FeedActivity;
+use App\Notifications\SealReceived;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -68,10 +72,37 @@ class FeedNotifier
         $itinerary->user->notify(new FeedActivity(FeedActivity::JOINED, $member->user, $itinerary));
     }
 
+    /** Carimbo novo: avisa o autor da coisa carimbada (nunca é quem carimbou, ver as policies). */
+    public function sealed(Seal $seal): void
+    {
+        $sealable = $seal->sealable;
+        $actor = $seal->user;
+
+        $notification = match (true) {
+            $sealable instanceof ItineraryEntry => new SealReceived(
+                $actor, 'entry', $sealable->itinerary, title: $sealable->title, excerpt: $this->excerpt($sealable->body),
+            ),
+            $sealable instanceof ItineraryEntryComment => new SealReceived(
+                $actor, 'comment', $sealable->entry->itinerary, title: $sealable->entry->title, excerpt: $this->excerpt($sealable->body),
+            ),
+            $sealable instanceof Itinerary => new SealReceived($actor, 'itinerary', $sealable),
+            $sealable instanceof Track => new SealReceived($actor, 'track', track: $sealable),
+            default => null,
+        };
+
+        $ownerId = $sealable?->getAttribute('user_id');
+
+        if ($notification === null || $ownerId === null || (int) $ownerId === $actor->id) {
+            return;
+        }
+
+        $this->send(collect([$ownerId]), $actor->id, $notification);
+    }
+
     /**
      * @param  Collection<int, mixed>  $ids
      */
-    private function send(Collection $ids, int $actorId, FeedActivity $notification): void
+    private function send(Collection $ids, int $actorId, FeedActivity|SealReceived $notification): void
     {
         $users = User::query()
             ->whereIn('id', $ids->map(fn ($id) => (int) $id)->unique()->reject(fn (int $id) => $id === $actorId)->values())

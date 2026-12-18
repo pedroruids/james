@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Notifications\FeedActivity;
+use App\Notifications\SealReceived;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
@@ -11,7 +12,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Avisos: atividade no feed das rotas e convites.
+ * Avisos: atividade no feed das rotas, convites e carimbos.
  */
 class NotificationController extends Controller
 {
@@ -49,6 +50,14 @@ class NotificationController extends Controller
     private function url(array $data): string
     {
         $slug = $data['itinerary']['slug'] ?? null;
+
+        if (($data['kind'] ?? null) === SealReceived::KIND) {
+            return match ($data['target'] ?? null) {
+                'track' => URL::route('tracks.show', $data['track']['id'] ?? 0),
+                'itinerary' => URL::route('itineraries.show', $slug),
+                default => URL::route('feed', ['rota' => $slug]),
+            };
+        }
 
         return match ($data['kind'] ?? null) {
             FeedActivity::ENTRY, FeedActivity::COMMENT => URL::route('feed', ['rota' => $slug]),

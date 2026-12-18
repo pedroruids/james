@@ -1,7 +1,9 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { Download, Trash2 } from 'lucide-react';
+import SealController from '@/actions/App/Http/Controllers/SealController';
 import TrackController from '@/actions/App/Http/Controllers/TrackController';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
+import { SealButton } from '@/components/seal-button';
 import { ElevationProfile } from '@/components/elevation-profile';
 import { TrackMap } from '@/components/track-map';
 import { TrackStats } from '@/components/track-stats';
@@ -10,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { formatDistance } from '@/lib/format';
 import { legColors } from '@/lib/itinerary';
 import { download, index, show } from '@/routes/tracks';
-import type { Track } from '@/types';
+import type { SealSummary, Track } from '@/types';
 
 type Segment = {
     position: number;
@@ -23,9 +25,19 @@ type Props = {
     track: Track;
     canDelete: boolean;
     segments: Segment[];
+    seals: SealSummary;
+    canSeal: boolean;
 };
 
-export default function TrackShow({ track, canDelete, segments }: Props) {
+export default function TrackShow({
+    track,
+    canDelete,
+    segments,
+    seals,
+    canSeal,
+}: Props) {
+    const { auth } = usePage().props;
+
     return (
         <>
             <Head title={track.name} />
@@ -75,6 +87,19 @@ export default function TrackShow({ track, canDelete, segments }: Props) {
                         )}
                     </div>
                 </header>
+
+                <SealButton
+                    size="lg"
+                    seals={seals}
+                    canSeal={canSeal}
+                    url={SealController.track.url(track.id)}
+                    seed={track.id}
+                    reason={
+                        auth.user
+                            ? undefined
+                            : 'Entra para carimbar este trilho.'
+                    }
+                />
 
                 <TrackStats track={track} />
 

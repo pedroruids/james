@@ -13,6 +13,12 @@ class TrackPolicy
         return $track->visibility === Visibility::Public || $user?->id === $track->user_id;
     }
 
+    /** Carimba-se um trilho visível, mas não o próprio. */
+    public function seal(User $user, Track $track): bool
+    {
+        return $this->view($user, $track) && $user->id !== $track->user_id;
+    }
+
     public function delete(User $user, Track $track): bool
     {
         return $user->id === $track->user_id;

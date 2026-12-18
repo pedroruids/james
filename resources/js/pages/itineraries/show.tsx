@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Download, LogOut, Pencil, Users } from 'lucide-react';
 import { useState } from 'react';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
@@ -10,6 +10,8 @@ import RatingController from '@/actions/App/Http/Controllers/RatingController';
 import { ItinerarySharingPanel } from '@/components/itinerary-sharing';
 import { LegsMap } from '@/components/legs-map';
 import { RatingsSection } from '@/components/ratings-section';
+import { SealButton } from '@/components/seal-button';
+import SealController from '@/actions/App/Http/Controllers/SealController';
 import { Button } from '@/components/ui/button';
 import { formatDistance, formatElevation } from '@/lib/format';
 import { estimateTimes, legColors, poiGroups } from '@/lib/itinerary';
@@ -23,6 +25,7 @@ import type {
     MemberRole,
     PoiCategoryOption,
     RatingSummary,
+    SealSummary,
 } from '@/types';
 
 type Props = {
@@ -34,6 +37,8 @@ type Props = {
     poiCategories: PoiCategoryOption[];
     ratings: RatingSummary;
     canRate: boolean;
+    seals: SealSummary;
+    canSeal: boolean;
 };
 
 type Point = { lat: number; lon: number };
@@ -49,7 +54,10 @@ export default function ItineraryShow({
     poiCategories,
     ratings,
     canRate,
+    seals,
+    canSeal,
 }: Props) {
+    const { auth } = usePage().props;
     const [tab, setTab] = useState<Tab>('etapas');
     const [draftPoint, setDraftPoint] = useState<Point | null>(null);
     const [selectedId, setSelectedId] = useState<number | null>(
@@ -129,6 +137,22 @@ export default function ItineraryShow({
                                     {itinerary.description}
                                 </p>
                             )}
+                            <div className="mt-4">
+                                <SealButton
+                                    size="lg"
+                                    seals={seals}
+                                    canSeal={canSeal}
+                                    url={SealController.itinerary.url(
+                                        itinerary.slug,
+                                    )}
+                                    seed={itinerary.id}
+                                    reason={
+                                        auth.user
+                                            ? undefined
+                                            : 'Entra para carimbar esta rota.'
+                                    }
+                                />
+                            </div>
                         </div>
 
                         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -11,6 +11,7 @@ use App\Http\Controllers\ItinerarySharingController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PoiController;
 use App\Http\Controllers\RatingController;
+use App\Http\Controllers\SealController;
 use App\Http\Controllers\TrackController;
 use App\Http\Controllers\TrackEditorController;
 use Illuminate\Support\Facades\Route;
@@ -59,7 +60,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:30,1')
         ->name('itinerary-entries.comments.store');
     Route::delete('comentarios/{comment}', [FeedInteractionController::class, 'destroyComment'])->name('itinerary-entries.comments.destroy');
-    Route::post('feed/{entry}/gosto', [FeedInteractionController::class, 'like'])->name('itinerary-entries.like');
+
+    // Carimbos (o "gosto" do james): carimbar outra vez tira o carimbo.
+    Route::middleware('throttle:60,1')->group(function () {
+        Route::post('feed/{entry}/carimbo', [SealController::class, 'entry'])->name('itinerary-entries.seal');
+        Route::post('comentarios/{comment}/carimbo', [SealController::class, 'comment'])->name('itinerary-entries.comments.seal');
+        Route::post('rotas/{itinerary}/carimbo', [SealController::class, 'itinerary'])->name('itineraries.seal');
+        Route::post('tracks/{track}/carimbo', [SealController::class, 'track'])->whereNumber('track')->name('tracks.seal');
+    });
 
     // Partilha: convidados, links de convite e chave do link.
     Route::scopeBindings()->group(function () {

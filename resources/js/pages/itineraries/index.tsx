@@ -1,5 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { Plus, Route as RouteIcon } from 'lucide-react';
+import { SealMark } from '@/components/seal-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatDistance } from '@/lib/format';
@@ -108,6 +109,17 @@ export default function ItinerariesIndex({
                                                 {itinerary.optional_count}
                                             </dd>
                                         </div>
+                                        {!!itinerary.seals_count && (
+                                            <div>
+                                                <dt className="text-muted-foreground">
+                                                    Carimbos
+                                                </dt>
+                                                <dd className="flex items-center gap-1 font-display text-lg font-bold text-variant">
+                                                    <SealMark className="size-4" />
+                                                    {itinerary.seals_count}
+                                                </dd>
+                                            </div>
+                                        )}
                                     </dl>
                                 </Link>
                             </li>

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ActivityType;
 use App\Enums\Visibility;
+use App\Models\Concerns\HasSeals;
 use Database\Factories\TrackFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -43,7 +44,7 @@ use Illuminate\Support\Carbon;
 class Track extends Model
 {
     /** @use HasFactory<TrackFactory> */
-    use HasFactory;
+    use HasFactory, HasSeals;
 
     protected function casts(): array
     {

@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Interação no feed: comentar e gostar das entradas.
+ * Interação no feed: comentar as entradas (os carimbos estão no SealController).
  */
 class FeedInteractionController extends Controller
 {
@@ -35,22 +35,6 @@ class FeedInteractionController extends Controller
         Gate::authorize('delete', $comment);
 
         $comment->delete();
-
-        return back();
-    }
-
-    /** Gostar ou deixar de gostar. */
-    public function like(Request $request, ItineraryEntry $entry): RedirectResponse
-    {
-        Gate::authorize('interact', $entry);
-
-        $existing = $entry->likes()->where('user_id', $request->user()->id)->first();
-
-        if ($existing) {
-            $existing->delete();
-        } else {
-            $entry->likes()->forceCreate(['user_id' => $request->user()->id]);
-        }
 
         return back();
     }

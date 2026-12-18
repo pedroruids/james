@@ -3,7 +3,10 @@
 namespace App\Providers;
 
 use App\Models\Itinerary;
+use App\Models\ItineraryEntry;
+use App\Models\ItineraryEntryComment;
 use App\Models\Poi;
+use App\Models\Track;
 use App\Models\User;
 use App\Osm\OsmPoiSource;
 use App\Routing\BRouter;
@@ -49,10 +52,13 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
 
-        // Nomes curtos e estáveis na coluna rateable_type das avaliações.
+        // Nomes curtos e estáveis nas colunas *_type (avaliações e carimbos).
         Relation::morphMap([
             'poi' => Poi::class,
             'itinerary' => Itinerary::class,
+            'entry' => ItineraryEntry::class,
+            'comment' => ItineraryEntryComment::class,
+            'track' => Track::class,
         ]);
 
         // Moderação dos POIs da comunidade.
