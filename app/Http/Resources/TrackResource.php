@@ -37,6 +37,10 @@ class TrackResource extends JsonResource
                 'id' => $this->user->id,
                 'name' => $this->user->name,
             ]),
+            'seals_count' => $this->when(
+                $this->resource->getAttribute('seals_count') !== null,
+                fn () => (int) $this->resource->getAttribute('seals_count'),
+            ),
             'bbox' => $this->bbox(),
             'geometry' => $this->when(
                 $this->resource->getAttribute('geojson') !== null,

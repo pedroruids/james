@@ -30,3 +30,6 @@
   em `itinerary_entry_comments`/`itinerary_entry_likes` (`FeedInteractionController`, gate `interact` = vê o feed).
 - Avisos: notificações Laravel na base (`App\Notifications\FeedActivity`: entry|comment|invite|joined), decididas em
   `App\Itineraries\FeedNotifier` (quem fez a ação nunca é avisado). Página `/avisos`; prop partilhada `unreadNotifications`.
+- Carimbos (o "gosto" do james): tabela `seals` polimórfica (morph map `entry`, `comment`, `itinerary`, `track`), trait `HasSeals`
+  (`withSeals($user)`, `toggleSeal`, `sealSummary`), `SealController` e ability `seal` nas policies (não se carimba o que é seu).
+  Aviso `App\Notifications\SealReceived` (kind `seal`). Frontend: `components/seal-button.tsx`. Não confundir com `pois.stamps`.

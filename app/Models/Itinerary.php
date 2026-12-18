@@ -7,6 +7,7 @@ use App\Enums\FeedVisibility;
 use App\Enums\ItineraryVisibility;
 use App\Enums\MemberRole;
 use App\Models\Concerns\HasRatings;
+use App\Models\Concerns\HasSeals;
 use Database\Factories\ItineraryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -37,7 +38,7 @@ use Illuminate\Support\Str;
 class Itinerary extends Model
 {
     /** @use HasFactory<ItineraryFactory> */
-    use HasFactory, HasRatings;
+    use HasFactory, HasRatings, HasSeals;
 
     /** @var array<int, MemberRole|null> */
     private array $roles = [];
@@ -59,6 +60,12 @@ class Itinerary extends Model
             if ($itinerary->visibility === ItineraryVisibility::Unlisted && $itinerary->share_token === null) {
                 $itinerary->share_token = Str::random(32);
             }
+        });
+
+        // As entradas e os comentários vão em cascata na base: os carimbos deles também.
+        static::deleting(function (Itinerary $itinerary) {
+            $entryIds = ItineraryEntry::query()->where('itinerary_id', $itinerary->id)->select('id');
+            Seal::query()->forEntries($entryIds)->delete();
         });
     }
 

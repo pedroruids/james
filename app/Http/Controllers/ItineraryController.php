@@ -29,6 +29,7 @@ class ItineraryController extends Controller
             ->visibleTo($request->user())
             ->with('user:id,name')
             ->withTotals()
+            ->withCount('seals')
             ->latest()
             ->paginate(24);
 
@@ -70,6 +71,8 @@ class ItineraryController extends Controller
                 ->get(['id', 'name', 'group']) : [],
             'ratings' => $itinerary->ratingSummary($request->user()),
             'canRate' => $request->user()?->can('rate', $itinerary) ?? false,
+            'seals' => $itinerary->sealSummary($user, withNames: true),
+            'canSeal' => $user?->can('seal', $itinerary) ?? false,
         ]);
     }
 

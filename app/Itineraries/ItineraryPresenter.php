@@ -56,6 +56,10 @@ class ItineraryPresenter
             'stages_count' => (int) $itinerary->getAttribute('stages_count'),
             'optional_count' => (int) $itinerary->getAttribute('optional_count'),
             'distance_m' => (float) $itinerary->getAttribute('distance_m'),
+            // Só nas listas que pedem `withCount('seals')`.
+            ...($itinerary->getAttribute('seals_count') !== null
+                ? ['seals_count' => (int) $itinerary->getAttribute('seals_count')]
+                : []),
         ];
     }
 
@@ -170,6 +174,8 @@ class ItineraryPresenter
      */
     public function entry(ItineraryEntry $entry, ?string $label, ?User $viewer): array
     {
+        $canInteract = $viewer !== null && $viewer->can('interact', $entry);
+
         return [
             'id' => $entry->id,
             'type' => $entry->type,
@@ -190,14 +196,17 @@ class ItineraryPresenter
                 : null,
             'user' => ['id' => $entry->user->id, 'name' => $entry->user->name],
             'can_delete' => $viewer !== null && $viewer->can('delete', $entry),
-            'can_interact' => $viewer !== null && $viewer->can('interact', $entry),
-            'likes_count' => (int) $entry->getAttribute('likes_count'),
-            'liked' => (bool) $entry->getAttribute('liked'),
+            'can_interact' => $canInteract,
+            'seals' => $entry->sealSummary($viewer),
+            'can_seal' => $canInteract && $viewer->id !== $entry->user_id,
             'comments' => $entry->relationLoaded('comments')
                 ? $entry->comments->map(fn (ItineraryEntryComment $c) => [
                     'id' => $c->id,
                     'body' => $c->body,
                     'user' => ['id' => $c->user->id, 'name' => $c->user->name],
+                    'seals' => $c->sealSummary($viewer),
+                    // Mesma regra da policy, sem voltar a carregar a entrada.
+                    'can_seal' => $canInteract && $viewer->id !== $c->user_id,
                     'can_delete' => $viewer !== null && (
                         $viewer->id === $c->user_id || $viewer->is_admin || $entry->itinerary->isOwnedBy($viewer)
                     ),

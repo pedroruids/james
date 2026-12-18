@@ -1,3 +1,4 @@
+import type { SealSummary } from './seals';
 import type { Bbox, LineStringGeometry } from './tracks';
 
 export type LegKind = 'stage' | 'optional';
@@ -39,8 +40,8 @@ export type ItineraryEntry = {
     user: { id: number; name: string };
     can_delete: boolean;
     can_interact: boolean;
-    likes_count: number;
-    liked: boolean;
+    can_seal: boolean;
+    seals: SealSummary;
     comments: EntryComment[];
     created_at: string | null;
 };
@@ -50,6 +51,8 @@ export type EntryComment = {
     body: string;
     user: { id: number; name: string };
     can_delete: boolean;
+    can_seal: boolean;
+    seals: SealSummary;
     created_at: string | null;
 };
 
@@ -90,6 +93,8 @@ export type ItineraryListItem = ItinerarySummary & {
     stages_count: number;
     optional_count: number;
     distance_m: number;
+    /** Só na lista de rotas. */
+    seals_count?: number;
 };
 
 export type Itinerary = ItinerarySummary & {

@@ -80,7 +80,7 @@ class DashboardTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->has('shared', 1, fn (Assert $i) => $i->where('name', 'Do grupo')->etc())
                 ->has('feed', 3)
-                ->where('feed.0.likes_count', 0)
+                ->where('feed.0.seals.count', 0)
                 ->where('feed.0.title', 'Nota pública')
                 ->where('feed.0.source', 'public')
                 ->where('feed.0.itinerary.name', 'Pública')

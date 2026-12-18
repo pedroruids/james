@@ -1,10 +1,12 @@
 import { Form, Link, router } from '@inertiajs/react';
-import { Heart, MapPin, MessageCircle, Send, Trash2 } from 'lucide-react';
+import { MapPin, MessageCircle, Send, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import FeedInteractionController from '@/actions/App/Http/Controllers/FeedInteractionController';
 import InputError from '@/components/input-error';
+import { SealButton } from '@/components/seal-button';
 import { Input } from '@/components/ui/input';
 import ItineraryEntryController from '@/actions/App/Http/Controllers/ItineraryEntryController';
+import SealController from '@/actions/App/Http/Controllers/SealController';
 import { entryStyles, formatDate } from '@/lib/itinerary';
 import { cn } from '@/lib/utils';
 import { show } from '@/routes/itineraries';
@@ -121,7 +123,7 @@ export function FeedEntry({
     );
 }
 
-/** Gostos e comentários de uma entrada. */
+/** Carimbos e comentários de uma entrada. */
 function Interactions({
     entry,
     compact,
@@ -132,28 +134,15 @@ function Interactions({
     const [open, setOpen] = useState(!compact && entry.comments.length > 0);
     const options = { preserveScroll: true, preserveState: true };
 
-    const like = () =>
-        router.post(FeedInteractionController.like.url(entry.id), {}, options);
-
     return (
         <div className="flex flex-col gap-2">
             <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                <button
-                    type="button"
-                    onClick={like}
-                    disabled={!entry.can_interact}
-                    aria-pressed={entry.liked}
-                    aria-label={entry.liked ? 'Deixar de gostar' : 'Gostar'}
-                    className={cn(
-                        'flex min-h-8 items-center gap-1.5 font-semibold disabled:opacity-60',
-                        entry.liked ? 'text-variant' : 'hover:text-variant',
-                    )}
-                >
-                    <Heart
-                        className={cn('size-4', entry.liked && 'fill-current')}
-                    />
-                    {entry.likes_count > 0 && entry.likes_count}
-                </button>
+                <SealButton
+                    seals={entry.seals}
+                    canSeal={entry.can_seal}
+                    url={SealController.entry.url(entry.id)}
+                    seed={entry.id}
+                />
                 <button
                     type="button"
                     onClick={() => setOpen((v) => !v)}
@@ -209,6 +198,17 @@ function Interactions({
                                 <p className="whitespace-pre-line">
                                     {comment.body}
                                 </p>
+                                <div className="text-xs text-muted-foreground">
+                                    <SealButton
+                                        seals={comment.seals}
+                                        canSeal={comment.can_seal}
+                                        url={SealController.comment.url(
+                                            comment.id,
+                                        )}
+                                        seed={comment.id}
+                                        className="min-h-6"
+                                    />
+                                </div>
                             </div>
                         </div>
                     ))}

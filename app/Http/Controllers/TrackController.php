@@ -29,6 +29,7 @@ class TrackController extends Controller
             ->when($request->query('activity'), fn ($q, $type) => $q->where('activity_type', $type))
             ->withGeoJson(self::LIST_TOLERANCE)
             ->with('user:id,name')
+            ->withCount('seals')
             ->latest()
             ->paginate(50)
             ->withQueryString();
@@ -73,6 +74,8 @@ class TrackController extends Controller
             'track' => (new TrackResource($model))->resolve($request),
             'canDelete' => $request->user()?->can('delete', $model) ?? false,
             'segments' => $this->segments($request, $model),
+            'seals' => $model->sealSummary($request->user(), withNames: true),
+            'canSeal' => $request->user()?->can('seal', $model) ?? false,
         ]);
     }
 

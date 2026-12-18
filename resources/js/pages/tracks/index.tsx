@@ -1,5 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Mountain, Upload } from 'lucide-react';
+import { SealMark } from '@/components/seal-button';
 import { TrackMap } from '@/components/track-map';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -88,6 +89,15 @@ export default function TracksIndex({ tracks, activityTypes, filters }: Props) {
                                                 track.elevation_gain_m,
                                             )}
                                         </span>
+                                        {!!track.seals_count && (
+                                            <span
+                                                className="flex items-center gap-1 text-variant"
+                                                title="Carimbos"
+                                            >
+                                                <SealMark className="size-3.5" />
+                                                {track.seals_count}
+                                            </span>
+                                        )}
                                         {track.user && (
                                             <span>por {track.user.name}</span>
                                         )}

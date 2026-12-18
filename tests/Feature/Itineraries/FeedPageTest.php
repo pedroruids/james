@@ -57,27 +57,27 @@ class FeedPageTest extends TestCase
         $this->actingAs($user)->get(route('feed', ['rota' => $private->slug]))->assertForbidden();
     }
 
-    public function test_users_who_see_the_feed_like_and_comment(): void
+    public function test_users_who_see_the_feed_seal_and_comment(): void
     {
         $itinerary = Itinerary::factory()->create();
         $entry = $this->note($itinerary, $itinerary->user, 'Ponte de Lima', 'now');
         $fan = User::factory()->create();
 
-        $this->actingAs($fan)->post(route('itinerary-entries.like', $entry))->assertRedirect();
+        $this->actingAs($fan)->post(route('itinerary-entries.seal', $entry))->assertRedirect();
         $this->actingAs($fan)->post(route('itinerary-entries.comments.store', $entry), ['body' => 'Que bonito!'])
             ->assertSessionHasNoErrors();
 
         $this->actingAs($fan)->get(route('itineraries.show', $itinerary))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('itinerary.entries.0.likes_count', 1)
-                ->where('itinerary.entries.0.liked', true)
+                ->where('itinerary.entries.0.seals.count', 1)
+                ->where('itinerary.entries.0.seals.mine', true)
                 ->where('itinerary.entries.0.can_interact', true)
                 ->where('itinerary.entries.0.comments.0.body', 'Que bonito!')
                 ->where('itinerary.entries.0.comments.0.can_delete', true));
 
-        // Gostar outra vez tira o gosto.
-        $this->actingAs($fan)->post(route('itinerary-entries.like', $entry));
-        $this->assertSame(0, $entry->likes()->count());
+        // Carimbar outra vez tira o carimbo.
+        $this->actingAs($fan)->post(route('itinerary-entries.seal', $entry));
+        $this->assertSame(0, $entry->seals()->count());
 
         // O dono da rota pode apagar comentários; outros não.
         $comment = ItineraryEntryComment::sole();
@@ -92,7 +92,7 @@ class FeedPageTest extends TestCase
         $entry = $this->note($itinerary, $itinerary->user, 'Só grupo', 'now');
         $stranger = User::factory()->create();
 
-        $this->actingAs($stranger)->post(route('itinerary-entries.like', $entry))->assertForbidden();
+        $this->actingAs($stranger)->post(route('itinerary-entries.seal', $entry))->assertForbidden();
         $this->actingAs($stranger)->post(route('itinerary-entries.comments.store', $entry), ['body' => 'Olá'])->assertForbidden();
 
         $friend = User::factory()->create();
