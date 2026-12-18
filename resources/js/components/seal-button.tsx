@@ -88,7 +88,7 @@ export function SealButton({
     url,
     seed,
     size = 'sm',
-    reason,
+    reason = 'Os carimbos são dados pelos outros: não se carimba o que é teu.',
     className,
 }: Props) {
     const [pressing, setPressing] = useState(false);
@@ -161,7 +161,11 @@ export function SealButton({
                     )}
                 >
                     {mark}
-                    {seals.mine ? 'Carimbado' : 'Carimbar'}
+                    {seals.mine
+                        ? 'Carimbado'
+                        : canSeal
+                          ? 'Carimbar'
+                          : 'Carimbos'}
                     {seals.count > 0 && (
                         <span className="tabular-nums">· {seals.count}</span>
                     )}
@@ -169,18 +173,12 @@ export function SealButton({
                 <span className="text-sm text-muted-foreground">
                     {who
                         ? `Carimbado por ${who}`
-                        : seals.count === 0 && canSeal
+                        : canSeal
                           ? 'Sê o primeiro a carimbar.'
-                          : !canSeal && reason
-                            ? reason
-                            : null}
+                          : reason}
                 </span>
             </div>
         );
-    }
-
-    if (!canSeal && seals.count === 0) {
-        return null;
     }
 
     return (
@@ -199,7 +197,7 @@ export function SealButton({
             )}
         >
             {mark}
-            {seals.count > 0 ? (
+            {seals.count > 0 || !canSeal ? (
                 <span className="tabular-nums">{seals.count}</span>
             ) : (
                 <span>Carimbar</span>
