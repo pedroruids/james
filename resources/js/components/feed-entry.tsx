@@ -1,16 +1,19 @@
 import { Form, Link, router } from '@inertiajs/react';
-import { MapPin, MessageCircle, Send, Trash2 } from 'lucide-react';
+import { Lock, MapPin, MessageCircle, Send, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import FeedInteractionController from '@/actions/App/Http/Controllers/FeedInteractionController';
 import InputError from '@/components/input-error';
 import { SealButton } from '@/components/seal-button';
+import { TrackShape } from '@/components/track-shape';
 import { Input } from '@/components/ui/input';
 import ItineraryEntryController from '@/actions/App/Http/Controllers/ItineraryEntryController';
 import SealController from '@/actions/App/Http/Controllers/SealController';
+import { formatDistance, formatDuration, formatElevation } from '@/lib/format';
 import { entryStyles, formatDate } from '@/lib/itinerary';
 import { cn } from '@/lib/utils';
 import { show } from '@/routes/itineraries';
-import type { ItineraryEntry } from '@/types';
+import { show as showTrack } from '@/routes/tracks';
+import type { FeedTrack, ItineraryEntry } from '@/types';
 
 type Props = {
     entry: ItineraryEntry;
@@ -76,29 +79,35 @@ export function FeedEntry({
                 </span>
             </div>
 
-            <div className="flex items-start gap-2">
-                <h3 className="flex-1 text-sm font-semibold">{entry.title}</h3>
-                {entry.lat !== null && onLocate && (
-                    <button
-                        type="button"
-                        onClick={() => onLocate(entry)}
-                        aria-label="Ver no mapa"
-                        className="text-muted-foreground hover:text-forest"
-                    >
-                        <MapPin className="size-4" />
-                    </button>
-                )}
-                {canDelete && (
-                    <button
-                        type="button"
-                        onClick={remove}
-                        aria-label="Apagar entrada"
-                        className="text-muted-foreground hover:text-destructive"
-                    >
-                        <Trash2 className="size-4" />
-                    </button>
-                )}
-            </div>
+            {entry.track && <TrackCard track={entry.track} />}
+
+            {!entry.track && (
+                <div className="flex items-start gap-2">
+                    <h3 className="flex-1 text-sm font-semibold">
+                        {entry.title}
+                    </h3>
+                    {entry.lat !== null && onLocate && (
+                        <button
+                            type="button"
+                            onClick={() => onLocate(entry)}
+                            aria-label="Ver no mapa"
+                            className="text-muted-foreground hover:text-forest"
+                        >
+                            <MapPin className="size-4" />
+                        </button>
+                    )}
+                    {canDelete && (
+                        <button
+                            type="button"
+                            onClick={remove}
+                            aria-label="Apagar entrada"
+                            className="text-muted-foreground hover:text-destructive"
+                        >
+                            <Trash2 className="size-4" />
+                        </button>
+                    )}
+                </div>
+            )}
 
             {entry.body && (
                 <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">
@@ -120,6 +129,57 @@ export function FeedEntry({
 
             <Interactions entry={entry} compact={compact} />
         </article>
+    );
+}
+
+/** Trilho carregado: desenho, nome e números, com ligação à página do trilho. */
+function TrackCard({ track }: { track: FeedTrack }) {
+    return (
+        <Link
+            href={showTrack(track.id)}
+            className="group flex items-center gap-3 rounded-xl border bg-muted/40 p-2 transition hover:border-forest"
+        >
+            <div className="flex size-20 shrink-0 items-center justify-center rounded-lg bg-white">
+                {track.geometry && (
+                    <TrackShape
+                        geometry={track.geometry}
+                        className="size-full"
+                    />
+                )}
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <h3 className="flex items-center gap-1.5 truncate text-sm font-semibold group-hover:underline">
+                    {track.visibility === 'private' && (
+                        <Lock
+                            className="size-3.5 shrink-0 text-muted-foreground"
+                            aria-label="Privado: só tu vês"
+                        />
+                    )}
+                    <span className="truncate">{track.name}</span>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                    {track.activity_label}
+                </p>
+                <dl className="flex flex-wrap gap-x-3 text-xs">
+                    <div>
+                        <dt className="sr-only">Distância</dt>
+                        <dd className="font-semibold">
+                            {formatDistance(track.distance_m)}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt className="sr-only">Subida</dt>
+                        <dd>↑ {formatElevation(track.elevation_gain_m)}</dd>
+                    </div>
+                    {track.duration_s !== null && (
+                        <div>
+                            <dt className="sr-only">Duração</dt>
+                            <dd>{formatDuration(track.duration_s)}</dd>
+                        </div>
+                    )}
+                </dl>
+            </div>
+        </Link>
     );
 }
 

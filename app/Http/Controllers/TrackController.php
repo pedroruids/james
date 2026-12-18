@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\ActivityType;
 use App\Http\Requests\Tracks\StoreTrackRequest;
 use App\Http\Resources\TrackResource;
+use App\Models\ItineraryEntry;
 use App\Models\Track;
 use App\Models\TrackSegment;
 use App\Tracks\TrackImporter;
@@ -60,6 +61,9 @@ class TrackController extends Controller
         } catch (TrackParseException $e) {
             return back()->withErrors(['file' => $e->getMessage()]);
         }
+
+        // Aparece no feed (de todos, se for público; só no do autor, se for privado).
+        ItineraryEntry::forTrack($track);
 
         return to_route('tracks.show', $track);
     }

@@ -196,7 +196,7 @@ export default function Feed({
                         <p className="rounded-2xl border border-dashed bg-card p-8 text-center text-muted-foreground">
                             {selected
                                 ? 'Ainda não há nada no feed desta rota.'
-                                : 'Ainda não há novidades. As notas, fotos e POIs das tuas rotas, das partilhadas contigo e das públicas aparecem aqui.'}
+                                : 'Ainda não há novidades. Os trilhos carregados e as notas, fotos e POIs das tuas rotas, das partilhadas contigo e das públicas aparecem aqui.'}
                         </p>
                     ) : (
                         entries.data.map((entry) => (
@@ -204,7 +204,9 @@ export default function Feed({
                                 key={entry.id}
                                 entry={entry}
                                 itinerary={
-                                    selected ? undefined : entry.itinerary
+                                    selected
+                                        ? undefined
+                                        : (entry.itinerary ?? undefined)
                                 }
                             />
                         ))

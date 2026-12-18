@@ -4,22 +4,27 @@ namespace App\Itineraries;
 
 use App\Enums\FeedVisibility;
 use App\Enums\ItineraryVisibility;
+use App\Enums\Visibility;
 use App\Models\Itinerary;
 use App\Models\ItineraryEntry;
 use App\Models\ItineraryMember;
 use App\Models\ItineraryTrack;
+use App\Models\Track;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * Feed das rotas de um utilizador: as suas (`mine`), as partilhadas com ele
- * (`shared`) e as públicas com feed aberto (`public`). Usado pela página do
- * feed e pelo dashboard.
+ * (`shared`) e as públicas com feed aberto (`public`), mais os trilhos
+ * carregados (os seus e os públicos). Usado pela página do feed e pelo dashboard.
  */
 class RoutesFeed
 {
     public const SOURCES = ['mine', 'shared', 'public'];
+
+    /** Simplificação (graus, ~50 m) do desenho do trilho nas entradas `track`. */
+    private const TRACK_TOLERANCE = 0.0005;
 
     public function __construct(private readonly ItineraryPresenter $presenter) {}
 
@@ -59,25 +64,52 @@ class RoutesFeed
         $query = ItineraryEntry::query()
             ->withCoordinates()
             ->withInteractions($user)
-            ->with(['user:id,name', 'poi.category', 'leg', 'itinerary:id,slug,name,user_id,visibility,feed_visibility'])
+            ->with([
+                'user:id,name', 'poi.category', 'leg', 'itinerary:id,slug,name,user_id,visibility,feed_visibility',
+                'track' => fn ($q) => $q->withGeoJson(self::TRACK_TOLERANCE)->withSeals($user),
+            ])
             ->latest()
             ->latest('id');
 
-        return $itinerary
-            ? $query->where('itinerary_id', $itinerary->id)
-            : $query->whereIn('itinerary_id', $this->itineraries($user, $source)->select('itineraries.id'));
+        if ($itinerary) {
+            return $query->where('itinerary_id', $itinerary->id);
+        }
+
+        $tracks = $this->tracks($user, $source);
+
+        return $query->where(fn (Builder $q) => $q
+            ->whereIn('itinerary_id', $this->itineraries($user, $source)->select('itineraries.id'))
+            ->when($tracks, fn (Builder $q) => $q->orWhereIn('track_id', $tracks)));
     }
 
     /**
-     * Origem de uma rota para o utilizador.
+     * Trilhos carregados que entram no feed: os meus (`mine`) e os públicos dos outros (`public`).
+     *
+     * @return Builder<Track>|null
+     */
+    private function tracks(User $user, ?string $source): ?Builder
+    {
+        $query = Track::query()->select('tracks.id');
+
+        return match ($source) {
+            'mine' => $query->where('user_id', $user->id),
+            'public' => $query->where('visibility', Visibility::Public->value)->where('user_id', '!=', $user->id),
+            'shared' => null,
+            default => $query->visibleTo($user),
+        };
+    }
+
+    /**
+     * Origem de uma rota (ou de um trilho carregado) para o utilizador.
      *
      * @param  list<int>  $memberIds  ids das rotas em que é convidado
      */
-    public function sourceOf(Itinerary $itinerary, User $user, array $memberIds): string
+    public function sourceOf(Itinerary|Track $subject, User $user, array $memberIds): string
     {
         return match (true) {
-            $itinerary->user_id === $user->id => 'mine',
-            in_array($itinerary->id, $memberIds, true) => 'shared',
+            $subject->user_id === $user->id => 'mine',
+            $subject instanceof Track => 'public',
+            in_array($subject->id, $memberIds, true) => 'shared',
             default => 'public',
         };
     }
@@ -100,8 +132,10 @@ class RoutesFeed
     {
         return [
             ...$this->presenter->entry($entry, $this->legLabel($entry->leg), $user),
-            'source' => $this->sourceOf($entry->itinerary, $user, $memberIds),
-            'itinerary' => ['slug' => $entry->itinerary->slug, 'name' => $entry->itinerary->name],
+            'source' => $this->sourceOf($entry->itinerary ?? $entry->track, $user, $memberIds),
+            'itinerary' => $entry->itinerary
+                ? ['slug' => $entry->itinerary->slug, 'name' => $entry->itinerary->name]
+                : null,
         ];
     }
 

@@ -15,6 +15,7 @@ export const entryStyles: Record<
     note: { label: 'Nota', fg: '#2f5da8', bg: '#e6edf8' },
     poi: { label: 'POI', fg: '#b4501c', bg: '#f8e6da' },
     photo: { label: 'Foto', fg: '#7a4fa3', bg: '#efe7f6' },
+    track: { label: 'Trilho', fg: '#1e4634', bg: '#e3ece6' },
 };
 
 export const poiGroups: { key: PoiGroup; label: string; color: string }[] = [

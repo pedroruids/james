@@ -289,7 +289,7 @@ function RoutesFeed({ feed: entries }: { feed: DashboardFeedEntry[] }) {
                         <FeedEntry
                             key={entry.id}
                             entry={entry}
-                            itinerary={entry.itinerary}
+                            itinerary={entry.itinerary ?? undefined}
                         />
                     ))}
                 </div>

@@ -12,10 +12,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Entrada do feed de uma rota: nota, POI ou foto, opcionalmente com local.
+ * Entrada do feed: nota, POI ou foto de uma rota (opcionalmente com local), ou
+ * um trilho carregado (`track`, sem rota, ligado ao trilho).
  *
  * @property int $id
- * @property int $itinerary_id
+ * @property int|null $itinerary_id
+ * @property int|null $track_id
  * @property int $user_id
  * @property string $type
  * @property int|null $itinerary_track_id
@@ -45,12 +47,35 @@ class ItineraryEntry extends Model
 
     public const TYPE_PHOTO = 'photo';
 
+    public const TYPE_TRACK = 'track';
+
+    /** Publica no feed um trilho acabado de carregar. */
+    public static function forTrack(Track $track): self
+    {
+        $entry = new self(['type' => self::TYPE_TRACK, 'title' => $track->name]);
+        $entry->user_id = $track->user_id;
+        $entry->track_id = $track->id;
+        $entry->save();
+
+        return $entry;
+    }
+
     /**
      * @return BelongsTo<Itinerary, $this>
      */
     public function itinerary(): BelongsTo
     {
         return $this->belongsTo(Itinerary::class);
+    }
+
+    /**
+     * Trilho carregado (entradas `track`).
+     *
+     * @return BelongsTo<Track, $this>
+     */
+    public function track(): BelongsTo
+    {
+        return $this->belongsTo(Track::class);
     }
 
     /**
@@ -75,6 +100,16 @@ class ItineraryEntry extends Model
     public function leg(): BelongsTo
     {
         return $this->belongsTo(ItineraryTrack::class, 'itinerary_track_id');
+    }
+
+    /**
+     * Dono do sítio onde a entrada está: o da rota, ou o autor do trilho carregado.
+     */
+    public function isOwnedBy(User $user): bool
+    {
+        return $this->itinerary_id !== null
+            ? $this->itinerary->isOwnedBy($user)
+            : $this->user_id === $user->id;
     }
 
     /**

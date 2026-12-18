@@ -8,15 +8,18 @@ use Illuminate\Support\Facades\Gate;
 
 class ItineraryEntryPolicy
 {
+    /** Vê quem vê o feed da rota, ou o trilho carregado (entradas `track`). */
     public function view(?User $user, ItineraryEntry $entry): bool
     {
-        return Gate::forUser($user)->allows('viewFeed', $entry->itinerary);
+        return $entry->itinerary_id !== null
+            ? Gate::forUser($user)->allows('viewFeed', $entry->itinerary)
+            : Gate::forUser($user)->allows('view', $entry->track);
     }
 
-    /** Comentar: quem tem conta e vê o feed da rota. */
+    /** Comentar: quem tem conta e vê a entrada. */
     public function interact(User $user, ItineraryEntry $entry): bool
     {
-        return Gate::forUser($user)->allows('viewFeed', $entry->itinerary);
+        return $this->view($user, $entry);
     }
 
     /** Carimbar: quem pode comentar, mas não a própria entrada. */
@@ -25,10 +28,17 @@ class ItineraryEntryPolicy
         return $entry->user_id !== $user->id && $this->interact($user, $entry);
     }
 
-    /** Apaga quem escreveu (enquanto puder escrever) e o dono da rota. */
+    /**
+     * Apaga quem escreveu (enquanto puder escrever) e o dono da rota. A entrada
+     * de um trilho carregado sai só com o trilho.
+     */
     public function delete(User $user, ItineraryEntry $entry): bool
     {
         $itinerary = $entry->itinerary;
+
+        if ($itinerary === null) {
+            return false;
+        }
 
         return $itinerary->isOwnedBy($user)
             || ($entry->user_id === $user->id && $user->can('post', $itinerary));

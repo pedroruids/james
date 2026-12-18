@@ -175,6 +175,7 @@ class ItineraryPresenter
     public function entry(ItineraryEntry $entry, ?string $label, ?User $viewer): array
     {
         $canInteract = $viewer !== null && $viewer->can('interact', $entry);
+        $track = $entry->track_id ? $entry->track : null;
 
         return [
             'id' => $entry->id,
@@ -194,10 +195,12 @@ class ItineraryPresenter
             'photo_url' => $entry->photo_path
                 ? URL::route('itinerary-entries.photo', $entry)
                 : null,
+            // Trilho carregado: os carimbos são os do próprio trilho.
+            'track' => $track ? $this->entryTrack($track) : null,
             'user' => ['id' => $entry->user->id, 'name' => $entry->user->name],
             'can_delete' => $viewer !== null && $viewer->can('delete', $entry),
             'can_interact' => $canInteract,
-            'seals' => $entry->sealSummary($viewer),
+            'seals' => ($track ?? $entry)->sealSummary($viewer),
             'can_seal' => $canInteract && $viewer->id !== $entry->user_id,
             'comments' => $entry->relationLoaded('comments')
                 ? $entry->comments->map(fn (ItineraryEntryComment $c) => [
@@ -208,12 +211,32 @@ class ItineraryPresenter
                     // Mesma regra da policy, sem voltar a carregar a entrada.
                     'can_seal' => $canInteract && $viewer->id !== $c->user_id,
                     'can_delete' => $viewer !== null && (
-                        $viewer->id === $c->user_id || $viewer->is_admin || $entry->itinerary->isOwnedBy($viewer)
+                        $viewer->id === $c->user_id || $viewer->is_admin || $entry->isOwnedBy($viewer)
                     ),
                     'created_at' => $c->created_at?->toIso8601String(),
                 ])->values()->all()
                 : [],
             'created_at' => $entry->created_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * O trilho de uma entrada `track`: números e o desenho simplificado.
+     *
+     * @return array<string, mixed>
+     */
+    private function entryTrack(Track $track): array
+    {
+        return [
+            'id' => $track->id,
+            'name' => $track->name,
+            'activity_type' => $track->activity_type->value,
+            'activity_label' => $track->activity_type->label(),
+            'visibility' => $track->visibility->value,
+            'distance_m' => $track->distance_m,
+            'elevation_gain_m' => $track->elevation_gain_m,
+            'duration_s' => $track->duration_s,
+            'geometry' => $track->geoJsonGeometry(),
         ];
     }
 

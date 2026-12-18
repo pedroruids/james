@@ -46,6 +46,14 @@ class Track extends Model
     /** @use HasFactory<TrackFactory> */
     use HasFactory, HasSeals;
 
+    protected static function booted(): void
+    {
+        // A entrada do feed vai em cascata na base: os carimbos dos comentários também.
+        static::deleting(function (Track $track) {
+            Seal::query()->forEntries(ItineraryEntry::query()->where('track_id', $track->id)->select('id'))->delete();
+        });
+    }
+
     protected function casts(): array
     {
         return [

@@ -24,7 +24,20 @@ export type ItineraryLeg = {
     };
 };
 
-export type EntryType = 'note' | 'poi' | 'photo';
+export type EntryType = 'note' | 'poi' | 'photo' | 'track';
+
+/** Trilho carregado que aparece no feed (entradas `track`). */
+export type FeedTrack = {
+    id: number;
+    name: string;
+    activity_type: string;
+    activity_label: string;
+    visibility: 'public' | 'private';
+    distance_m: number;
+    elevation_gain_m: number | null;
+    duration_s: number | null;
+    geometry: LineStringGeometry | null;
+};
 
 export type ItineraryEntry = {
     id: number;
@@ -37,6 +50,7 @@ export type ItineraryEntry = {
     lon: number | null;
     poi: { id: number; name: string; category: string; status: string } | null;
     photo_url: string | null;
+    track: FeedTrack | null;
     user: { id: number; name: string };
     can_delete: boolean;
     can_interact: boolean;
@@ -56,10 +70,10 @@ export type EntryComment = {
     created_at: string | null;
 };
 
-/** Entrada no feed do dashboard, com a rota e a origem. */
+/** Entrada no feed do dashboard, com a rota (nula nos trilhos carregados) e a origem. */
 export type DashboardFeedEntry = ItineraryEntry & {
     source: 'mine' | 'shared' | 'public';
-    itinerary: { slug: string; name: string };
+    itinerary: { slug: string; name: string } | null;
 };
 
 export type ItineraryVisibility = 'public' | 'unlisted' | 'private';

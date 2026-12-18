@@ -35,16 +35,16 @@ class FeedNotifier
         ));
     }
 
-    /** Novo comentário: quem publicou a entrada, o dono da rota e quem já comentou. */
+    /** Novo comentário: quem publicou a entrada, o dono da rota (ou do trilho) e quem já comentou. */
     public function commentPosted(ItineraryEntryComment $comment): void
     {
         $entry = $comment->entry;
         $ids = $entry->comments()->pluck('user_id')
-            ->push($entry->user_id, $entry->itinerary->user_id);
+            ->push($entry->user_id, $entry->itinerary->user_id ?? $entry->user_id);
 
-        // Só quem ainda vê o feed (um convidado pode ter saído).
+        // Só quem ainda vê a entrada (um convidado pode ter saído, um trilho pode ter ficado privado).
         $recipients = User::query()->whereIn('id', $ids->unique())->get()
-            ->filter(fn (User $u) => $u->can('viewFeed', $entry->itinerary));
+            ->filter(fn (User $u) => $u->can('view', $entry));
 
         $this->send($recipients->pluck('id'), $comment->user_id, new FeedActivity(
             FeedActivity::COMMENT,
@@ -52,6 +52,7 @@ class FeedNotifier
             $entry->itinerary,
             $entry->title,
             $this->excerpt($comment->body),
+            $entry->track,
         ));
     }
 
@@ -83,7 +84,8 @@ class FeedNotifier
                 $actor, 'entry', $sealable->itinerary, title: $sealable->title, excerpt: $this->excerpt($sealable->body),
             ),
             $sealable instanceof ItineraryEntryComment => new SealReceived(
-                $actor, 'comment', $sealable->entry->itinerary, title: $sealable->entry->title, excerpt: $this->excerpt($sealable->body),
+                $actor, 'comment', $sealable->entry->itinerary, $sealable->entry->track,
+                title: $sealable->entry->title, excerpt: $this->excerpt($sealable->body),
             ),
             $sealable instanceof Itinerary => new SealReceived($actor, 'itinerary', $sealable),
             $sealable instanceof Track => new SealReceived($actor, 'track', track: $sealable),
