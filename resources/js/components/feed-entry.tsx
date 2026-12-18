@@ -142,6 +142,9 @@ function Interactions({
                     canSeal={entry.can_seal}
                     url={SealController.entry.url(entry.id)}
                     seed={entry.id}
+                    reason={
+                        entry.can_interact ? undefined : 'Entra para carimbar.'
+                    }
                 />
                 <button
                     type="button"
@@ -206,6 +209,11 @@ function Interactions({
                                             comment.id,
                                         )}
                                         seed={comment.id}
+                                        reason={
+                                            entry.can_interact
+                                                ? undefined
+                                                : 'Entra para carimbar.'
+                                        }
                                         className="min-h-6"
                                     />
                                 </div>
