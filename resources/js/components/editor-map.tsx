@@ -3,6 +3,7 @@ import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { legColors } from '@/lib/itinerary';
+import { attachHoverMarker } from '@/lib/map-hover';
 import { createMap, mapStyle } from '@/lib/map-style';
 import type { CandidateTrack, EditorSegment } from '@/lib/track-editor';
 import { joinedSegments, segmentCoordinates } from '@/lib/track-editor';
@@ -220,11 +221,13 @@ export function EditorMap({
             emitView();
         });
 
+        const detachHover = attachHoverMarker(map);
         const observer = new ResizeObserver(() => map.resize());
         observer.observe(container.current);
 
         return () => {
             observer.disconnect();
+            detachHover();
             map.remove();
             mapRef.current = null;
             setLoaded(false);
