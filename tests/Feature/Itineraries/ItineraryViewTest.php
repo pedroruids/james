@@ -54,6 +54,29 @@ class ItineraryViewTest extends TestCase
             );
     }
 
+    public function test_pois_around_are_counted_once_and_only_inside_the_corridor(): void
+    {
+        $this->seed(PoiCategorySeeder::class);
+        config(['james.poi_corridor_m' => 500]);
+        $itinerary = Itinerary::factory()->create();
+
+        // Linha para norte com ~100 pontos (é partida em vários pedaços na consulta).
+        $line = array_map(fn (int $i) => [-8.6, 41.0 + $i * 0.002, 100.0], range(0, 100));
+        $leg = $itinerary->addLeg(Track::factory()->along($line)->create());
+
+        // A 41 N, 0,001 graus de longitude são ~84 m: 0,0058 fica a ~487 m e 0,0061 a ~512 m.
+        $this->poi('albergue', 41.1, -8.6);
+        $this->poi('albergue', 41.1, -8.6 + 0.0058);
+        $this->poi('albergue', 41.05, -8.6 - 0.0058);
+        $this->poi('albergue', 41.1, -8.6 + 0.0061);
+        // Para lá do fim da linha: 0,0044 graus são ~489 m e 0,0046 ~511 m.
+        $this->poi('albergue', 41.2 + 0.0044, -8.6);
+        $this->poi('albergue', 41.2 + 0.0046, -8.6);
+
+        $this->get(route('itineraries.show', $itinerary))
+            ->assertInertia(fn (Assert $page) => $page->where("itinerary.poi_groups.{$leg->id}.dormir", 4));
+    }
+
     public function test_private_itineraries_are_hidden(): void
     {
         $itinerary = Itinerary::factory()->private()->create();
