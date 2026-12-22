@@ -15,6 +15,8 @@ type Props = {
     defaultHeight: string;
     minHeight?: number;
     className?: string;
+    /** Em ecrã largo (lg) ocupa a altura do contentor (flex), sem pega. */
+    fillOnLarge?: boolean;
     children: ReactNode;
 };
 
@@ -30,6 +32,7 @@ export function ResizableMapFrame({
     defaultHeight,
     minHeight = 200,
     className,
+    fillOnLarge = false,
     children,
 }: Props) {
     const key = `james:map-height:${storageKey}`;
@@ -97,7 +100,15 @@ export function ResizableMapFrame({
 
     return (
         <div className={cn('flex flex-col', className)}>
-            <div ref={frame} className="relative min-h-0" style={style}>
+            <div
+                ref={frame}
+                className={cn(
+                    'relative min-h-0',
+                    // O `!` ganha à altura escolhida, que vai no style.
+                    fillOnLarge && 'lg:h-auto! lg:min-h-0! lg:flex-1',
+                )}
+                style={style}
+            >
                 {children}
             </div>
             <button
@@ -110,7 +121,10 @@ export function ResizableMapFrame({
                 onPointerCancel={onPointerUp}
                 onKeyDown={onKeyDown}
                 onDoubleClick={() => apply(null)}
-                className="flex h-4 w-full shrink-0 cursor-row-resize touch-none items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:outline-none"
+                className={cn(
+                    'flex h-4 w-full shrink-0 cursor-row-resize touch-none items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:outline-none',
+                    fillOnLarge && 'lg:hidden',
+                )}
             >
                 <GripHorizontal className="size-4" />
             </button>

@@ -271,18 +271,35 @@ class ItineraryPresenter
      */
     private function poiGroups(Itinerary $itinerary): array
     {
+        $meters = (int) config('james.poi_corridor_m');
+
+        // Comparar cada POI com a linha inteira (milhares de pontos) demorava dezenas de
+        // segundos. Em pedaços curtos, o índice de `pois.location` escolhe os candidatos
+        // (caixa em graus, com folga) e a distância exata só se calcula para esses.
         $rows = DB::select(
             <<<'SQL'
-                SELECT it.id AS leg_id, pc."group" AS grp, COUNT(DISTINCT p.id) AS total
-                FROM itinerary_tracks it
-                JOIN tracks t ON t.id = it.track_id
+                WITH pieces AS MATERIALIZED (
+                    SELECT it.id AS leg_id, ST_Subdivide(ST_Force2D(t.geom), 64) AS geom
+                    FROM itinerary_tracks it
+                    JOIN tracks t ON t.id = it.track_id
+                    WHERE it.itinerary_id = ?
+                ), areas AS MATERIALIZED (
+                    SELECT leg_id, geom::geography AS geog, ST_Expand(
+                        geom,
+                        ? / (110000 * cos(radians(LEAST(89, GREATEST(abs(ST_YMin(geom)), abs(ST_YMax(geom))) + 0.1)))),
+                        ? / 110000.0
+                    ) AS box
+                    FROM pieces
+                )
+                SELECT a.leg_id, pc."group" AS grp, COUNT(DISTINCT p.id) AS total
+                FROM areas a
                 JOIN pois p ON p.status = 'approved'
-                    AND ST_DWithin(p.location::geography, ST_Force2D(t.geom)::geography, ?)
+                    AND p.location && a.box
+                    AND ST_DWithin(p.location::geography, a.geog, ?)
                 JOIN poi_categories pc ON pc.id = p.poi_category_id
-                WHERE it.itinerary_id = ?
-                GROUP BY it.id, pc."group"
+                GROUP BY a.leg_id, pc."group"
                 SQL,
-            [config('james.poi_corridor_m'), $itinerary->id],
+            [$itinerary->id, $meters, $meters, $meters],
         );
 
         $groups = [];
