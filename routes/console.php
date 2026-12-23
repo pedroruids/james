@@ -8,8 +8,8 @@ use App\Osm\OsmRoute;
 use App\Pois\OsmPoiImporter;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -31,9 +31,8 @@ Artisan::command('james:admin {email} {--remove : Tirar o acesso de admin}', fun
 })->purpose('Dá (ou tira) a um utilizador o acesso de admin: moderar POIs da comunidade');
 
 Artisan::command('james:caminho {caminho=portugues-central : Ficheiro em database/data/caminhos}
-    {--owner= : Email do dono da rota}
     {--file= : XML de /api/0.6/relation/{id}/full já descarregado}
-    {--replace : Apaga a rota com o mesmo nome deste dono antes de importar}', function (CaminhoImporter $importer, string $caminho) {
+    {--conteudo : Atualiza só os textos e os pontos, sem refazer as etapas}', function (CaminhoImporter $importer, string $caminho) {
     $path = base_path("database/data/caminhos/{$caminho}.php");
     if (! preg_match('/^[a-z0-9-]+$/', $caminho) || ! is_file($path)) {
         $this->error("Não conheço o caminho {$caminho}.");
@@ -43,19 +42,11 @@ Artisan::command('james:caminho {caminho=portugues-central : Ficheiro em databas
 
     $config = require $path;
 
-    $email = $this->option('owner');
-    $owner = is_string($email) ? User::query()->where('email', $email)->first() : null;
-    if (! $owner) {
-        $this->error('Indica o dono da rota com --owner=email (tem de existir).');
+    if ($this->option('conteudo')) {
+        $importer->content($caminho, $config);
+        $this->info("Textos e pontos atualizados: {$config['name']}.");
 
-        return 1;
-    }
-
-    $existing = $owner->itineraries()->where('name', $config['name'])->first();
-    if ($existing && ! $this->option('replace')) {
-        $this->error("{$owner->name} já tem a rota \"{$config['name']}\". Usa --replace para a refazer.");
-
-        return 1;
+        return 0;
     }
 
     $file = $this->option('file');
@@ -76,26 +67,22 @@ Artisan::command('james:caminho {caminho=portugues-central : Ficheiro em databas
         $this->warn("O traçado tem {$chain['gaps']} falha(s) entre vias seguidas: confirma o resultado no mapa.");
     }
 
-    if ($existing) {
-        $trackIds = $existing->legs()->pluck('track_id');
-        $existing->delete();
-        $owner->tracks()->whereIn('id', $trackIds)->get()->each(function ($track) {
-            Storage::disk($track->source_disk)->delete($track->source_path);
-            $track->delete();
-        });
-    }
-
     $this->line('A criar as etapas (a altitude vem do modelo de terreno)…');
-    $itinerary = $importer->import($owner, $config, $route);
+    // Tudo ou nada: sem planos, o Caminho não chega a aparecer no site.
+    $plans = DB::transaction(fn () => $importer->plans($importer->content($caminho, $config), $config, $route));
 
-    $this->table(['Etapa', 'Distância'], $itinerary->legs()->with('track')->get()->map(fn ($leg) => [
-        $leg->name,
-        number_format($leg->track->distance_m / 1000, 1, ',', ' ').' km',
-    ])->all());
-    $this->info("Rota criada: /rotas/{$itinerary->slug}");
+    foreach ($plans as $plan) {
+        $this->info($plan->name);
+        $this->table(['Etapa', 'Distância', 'Subida'], $plan->legs()->with('track')->get()->map(fn ($leg) => [
+            $leg->name,
+            number_format($leg->track->distance_m / 1000, 1, ',', ' ').' km',
+            round((float) $leg->track->elevation_gain_m).' m',
+        ])->all());
+    }
+    $this->info("Caminho publicado: /caminhos/{$caminho}");
 
     return 0;
-})->purpose('Importa um Caminho de Santiago do OpenStreetMap como rota com etapas');
+})->purpose('Publica um Caminho de Santiago: textos, pontos e etapas a pé e de bicicleta');
 
 Artisan::command('james:pois-osm {rota : Slug da rota}
     {--distancia=300 : Distância máxima ao traçado, em metros}

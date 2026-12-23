@@ -4,14 +4,25 @@ import type { GeoJSONSource } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { entryStyles, legColors } from '@/lib/itinerary';
 import { createMap, mapStyle } from '@/lib/map-style';
-import type { Bbox, ItineraryEntry, ItineraryLeg } from '@/types';
+import type { Bbox, EntryType, ItineraryLeg } from '@/types';
 
 const PORTUGAL: Bbox = [-9.6, 36.9, -6.1, 42.2];
+
+/** Um ponto no mapa: entrada do feed ou ponto de um Caminho. */
+type MapDot = {
+    id: number;
+    type: EntryType;
+    lat: number | null;
+    lon: number | null;
+    color?: string;
+};
 
 type Props = {
     legs: ItineraryLeg[];
     selectedId?: number | null;
-    entries?: ItineraryEntry[];
+    /** Destaca um track sem mudar a vista (ex.: rato por cima da etapa na lista). */
+    highlightedId?: number | null;
+    entries?: MapDot[];
     /** Ponto escolhido no mapa (ex.: para uma entrada do feed). */
     draftPoint?: { lat: number; lon: number } | null;
     onSelectLeg?: (id: number) => void;
@@ -28,6 +39,7 @@ type Props = {
 export function LegsMap({
     legs,
     selectedId = null,
+    highlightedId = null,
     entries = [],
     draftPoint = null,
     onSelectLeg,
@@ -184,6 +196,7 @@ export function LegsMap({
     }, []);
 
     // Linhas dos tracks.
+    const activeId = highlightedId ?? selectedId;
     useEffect(() => {
         const source = loaded
             ? (mapRef.current?.getSource('legs') as GeoJSONSource | undefined)
@@ -197,13 +210,13 @@ export function LegsMap({
                     properties: {
                         id: leg.id,
                         kind: leg.kind,
-                        selected: leg.id === selectedId,
-                        dimmed: selectedId !== null && leg.id !== selectedId,
+                        selected: leg.id === activeId,
+                        dimmed: activeId !== null && leg.id !== activeId,
                     },
                     geometry: leg.track.geometry!,
                 })),
         });
-    }, [legs, selectedId, loaded]);
+    }, [legs, activeId, loaded]);
 
     // Ajusta a vista quando a lista de tracks muda (ex.: um track novo).
     const legIds = legs.map((l) => l.id).join(',');
@@ -233,7 +246,10 @@ export function LegsMap({
                 .filter((e) => e.lat !== null && e.lon !== null)
                 .map((e) => ({
                     type: 'Feature',
-                    properties: { id: e.id, color: entryStyles[e.type].fg },
+                    properties: {
+                        id: e.id,
+                        color: e.color ?? entryStyles[e.type].fg,
+                    },
                     geometry: { type: 'Point', coordinates: [e.lon!, e.lat!] },
                 })),
         });

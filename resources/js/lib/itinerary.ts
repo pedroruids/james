@@ -50,3 +50,13 @@ export function formatDate(iso: string | null): string {
           })
         : '';
 }
+
+/** Dia de uma etapa: a data de início mais os dias que passaram ("3 de maio"). */
+export function stageDate(startsOn: string, day: number): string {
+    const [year, month, date] = startsOn.split('-').map(Number);
+
+    return new Date(year, month - 1, date + day - 1).toLocaleDateString(
+        'pt-PT',
+        { day: 'numeric', month: 'long' },
+    );
+}

@@ -40,6 +40,7 @@ class DashboardController extends Controller
 
         $discover = Itinerary::query()
             ->visibleTo(null)
+            ->withoutOfficial()
             ->where('user_id', '!=', $user->id)
             ->withTotals()
             ->with('user:id,name')

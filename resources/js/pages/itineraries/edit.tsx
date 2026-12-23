@@ -773,6 +773,7 @@ function SettingsPanel({
                                 activity_type: itinerary.activity_type,
                                 visibility: itinerary.visibility,
                                 feed_visibility: itinerary.feed_visibility,
+                                starts_on: itinerary.starts_on,
                             }}
                         />
                         <div className="flex gap-2">

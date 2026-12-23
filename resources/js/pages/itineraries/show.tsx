@@ -14,7 +14,12 @@ import { SealButton } from '@/components/seal-button';
 import SealController from '@/actions/App/Http/Controllers/SealController';
 import { Button } from '@/components/ui/button';
 import { formatDistance, formatElevation } from '@/lib/format';
-import { estimateTimes, legColors, poiGroups } from '@/lib/itinerary';
+import {
+    estimateTimes,
+    legColors,
+    poiGroups,
+    stageDate,
+} from '@/lib/itinerary';
 import { cn } from '@/lib/utils';
 import { download, edit, index, show } from '@/routes/itineraries';
 import { index as poisIndex } from '@/routes/pois';
@@ -225,6 +230,7 @@ export default function ItineraryShow({
                                         >
                                             <StageButton
                                                 leg={stage}
+                                                startsOn={itinerary.starts_on}
                                                 selected={
                                                     stage.id === selectedId
                                                 }
@@ -409,10 +415,12 @@ ItineraryShow.layout = (props: Props) => ({
 
 function StageButton({
     leg,
+    startsOn = null,
     selected,
     onClick,
 }: {
     leg: ItineraryLeg;
+    startsOn?: string | null;
     selected: boolean;
     onClick: () => void;
 }) {
@@ -445,6 +453,9 @@ function StageButton({
                 <span className="block font-semibold">{leg.name}</span>
                 <span className="block text-sm text-muted-foreground">
                     {leg.label}
+                    {startsOn &&
+                        leg.day !== null &&
+                        `, ${stageDate(startsOn, leg.day)}`}
                     {leg.alternative_to_label &&
                         ` · alternativa ao ${leg.alternative_to_label}`}{' '}
                     · ↑ {formatElevation(leg.track.elevation_gain_m)}

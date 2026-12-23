@@ -21,7 +21,11 @@
   e gate `moderate` (`users.is_admin`, comando `james:admin`). Avaliações via trait `HasRatings` (morph map `poi`, `itinerary`).
 - Altitude: `App\Terrain\ElevationProvider` (Copernicus DEM; `NullElevationProvider` nos testes, `DEM_ENABLED=false`).
   Encaixe: `App\Routing\BRouter` (`BROUTER_URL`; sem ele o editor desenha em reta). Testes com `Http::fake` e `tests/Support/GeoTiffBuilder.php`.
-- Caminhos: `php artisan james:caminho {ficheiro}` (`App\Osm\OsmRoute` + `App\Itineraries\CaminhoImporter`, configs em `database/data/caminhos`).
+- Caminhos de Santiago (secção `/caminhos`, `CaminhoController`, `App\Itineraries\CaminhoPresenter`): `Caminho` tem textos (`story`, `guide` por modo) e
+  `caminho_points` (highlight|alert, com modo opcional); cada plano oficial é uma `Itinerary` com `caminho_id` + `mode` (`TravelMode` foot|bike), da conta do james.
+  Os planos oficiais não entram nas listas de rotas (`withoutOfficial()`). "Fazer este Caminho" = `PlanCopier` (cópia privada com `source_itinerary_id`, mesmos trilhos).
+  Tudo vem de `database/data/caminhos/{slug}.php` via `php artisan james:caminho {slug}` (`CaminhoImporter`; `--conteudo` só textos e pontos). Não editar na base.
+  Desvios de bicicleta em `database/data/caminhos/desvios`. Os por publicar estão em `em-preparacao.php`.
 - POIs do OSM: `php artisan james:pois-osm {rota}` (`App\Osm\OsmPoiSource`, `App\Pois\OsmPoiMapper`/`OsmPoiImporter`; origem `osm`, `source_ref`).
   Albergue = hostel/guest_house com sinal de peregrinos (`OsmPoiMapper::forPilgrims`); `pois.stamps` = carimba a credencial.
 - Donos de POIs: `pois.owner_id` + `poi_claims` (pedido → `PoiClaim::review()` pelo admin); `PoiPolicy::update/claim`.
