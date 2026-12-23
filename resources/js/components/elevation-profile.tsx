@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { publishHoverPoint } from '@/lib/map-hover';
+import { cn } from '@/lib/utils';
 import type { LineStringGeometry } from '@/types';
 
 const WIDTH = 800;
@@ -14,8 +15,11 @@ const PADDING = 4;
  */
 export function ElevationProfile({
     geometry,
+    chartClassName,
 }: {
     geometry: LineStringGeometry;
+    /** Classes do gráfico (ex.: outra altura; por omissão h-40). */
+    chartClassName?: string;
 }) {
     const profile = useMemo(() => buildProfile(geometry), [geometry]);
     const [hover, setHover] = useState<HoverSample | null>(null);
@@ -64,7 +68,10 @@ export function ElevationProfile({
     return (
         <figure className="space-y-1">
             <div
-                className="relative h-40 w-full cursor-crosshair touch-pan-y"
+                className={cn(
+                    'relative h-40 w-full cursor-crosshair touch-pan-y',
+                    chartClassName,
+                )}
                 onPointerMove={onPointerMove}
                 onPointerDown={onPointerMove}
                 onPointerLeave={onPointerLeave}

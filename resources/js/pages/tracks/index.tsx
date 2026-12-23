@@ -43,7 +43,7 @@ export default function TracksIndex({ tracks, activityTypes, filters }: Props) {
 
                     <select
                         aria-label="Filtrar por atividade"
-                        className="h-9 rounded-md border bg-transparent px-3 text-sm"
+                        className="h-9 shrink-0 rounded-md border bg-transparent px-3 text-sm"
                         value={filters.activity ?? ''}
                         onChange={(e) => filterBy(e.target.value)}
                     >
