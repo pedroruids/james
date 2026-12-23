@@ -1,5 +1,5 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
-import { Download, Trash2 } from 'lucide-react';
+import { Download, Eye, EyeOff, Trash2 } from 'lucide-react';
 import SealController from '@/actions/App/Http/Controllers/SealController';
 import TrackController from '@/actions/App/Http/Controllers/TrackController';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
@@ -23,6 +23,7 @@ type Segment = {
 
 type Props = {
     track: Track;
+    canUpdate: boolean;
     canDelete: boolean;
     segments: Segment[];
     seals: SealSummary;
@@ -31,6 +32,7 @@ type Props = {
 
 export default function TrackShow({
     track,
+    canUpdate,
     canDelete,
     segments,
     seals,
@@ -70,6 +72,46 @@ export default function TrackShow({
                                 <Download /> {track.source_format.toUpperCase()}
                             </a>
                         </Button>
+                        {canUpdate && (
+                            <Form
+                                {...TrackController.update.form(track.id)}
+                                options={{ preserveScroll: true }}
+                                onBefore={() =>
+                                    track.visibility === 'public' ||
+                                    confirm(
+                                        'Tornar este trilho público? Toda a gente vê o percurso completo, incluindo onde começa e acaba.',
+                                    )
+                                }
+                            >
+                                {({ processing }) => (
+                                    <>
+                                        <input
+                                            type="hidden"
+                                            name="visibility"
+                                            value={
+                                                track.visibility === 'public'
+                                                    ? 'private'
+                                                    : 'public'
+                                            }
+                                        />
+                                        <Button
+                                            variant="outline"
+                                            disabled={processing}
+                                        >
+                                            {track.visibility === 'public' ? (
+                                                <>
+                                                    <EyeOff /> Tornar privado
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Eye /> Tornar público
+                                                </>
+                                            )}
+                                        </Button>
+                                    </>
+                                )}
+                            </Form>
+                        )}
                         {canDelete && (
                             <Form
                                 {...TrackController.destroy.form(track.id)}

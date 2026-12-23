@@ -8,6 +8,7 @@ use App\Models\Track;
 use App\Models\User;
 use App\Tracks\Parsers\FitParser;
 use App\Tracks\Parsers\GpxParser;
+use App\Tracks\Parsers\TcxParser;
 use App\Tracks\Parsers\TrackParser;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,10 @@ class TrackImporter
             return 'gpx';
         }
 
+        if (preg_match('/<TrainingCenterDatabase[\s>]/', substr($contents, 0, 4096))) {
+            return 'tcx';
+        }
+
         return null;
     }
 
@@ -37,7 +42,8 @@ class TrackImporter
         return match ($format) {
             'gpx' => new GpxParser,
             'fit' => new FitParser,
-            default => throw new TrackParseException('Formato não suportado. Usa GPX ou FIT.'),
+            'tcx' => new TcxParser,
+            default => throw new TrackParseException('Formato não suportado. Usa GPX, FIT ou TCX.'),
         };
     }
 
@@ -54,8 +60,10 @@ class TrackImporter
             throw new TrackParseException('Não foi possível ler o ficheiro.');
         }
 
+        $contents = $this->decompress($contents);
+
         $format = $this->detectFormat($contents)
-            ?? throw new TrackParseException('Formato não suportado. Usa GPX ou FIT.');
+            ?? throw new TrackParseException('Formato não suportado. Usa GPX, FIT ou TCX.');
 
         $parsed = $this->parser($format)->parse($contents);
 
@@ -63,6 +71,23 @@ class TrackImporter
             ?: pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) ?: 'Trilho sem nome';
 
         return $this->store($user, $parsed, $contents, [...$attributes, 'name' => $name]);
+    }
+
+    /**
+     * Ficheiros .gz (como os do arquivo do Strava), com o tamanho máximo de um
+     * upload normal depois de abertos.
+     */
+    private function decompress(string $contents): string
+    {
+        if (! str_starts_with($contents, "\x1f\x8b")) {
+            return $contents;
+        }
+
+        $decompressed = @gzdecode($contents, config('james.max_upload_kb') * 1024);
+
+        return is_string($decompressed)
+            ? $decompressed
+            : throw new TrackParseException('Não foi possível abrir o ficheiro comprimido.');
     }
 
     /**

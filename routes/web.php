@@ -13,6 +13,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PoiController;
 use App\Http\Controllers\RatingController;
 use App\Http\Controllers\SealController;
+use App\Http\Controllers\StravaImportController;
 use App\Http\Controllers\TrackController;
 use App\Http\Controllers\TrackEditorController;
 use Illuminate\Support\Facades\Route;
@@ -28,6 +29,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('tracks/create', [TrackController::class, 'create'])->name('tracks.create');
     Route::post('tracks', [TrackController::class, 'store'])->name('tracks.store');
+    Route::get('tracks/importar/strava', [StravaImportController::class, 'create'])->name('tracks.strava');
+    Route::post('tracks/importar/strava', [StravaImportController::class, 'store'])
+        ->middleware('throttle:600,1')
+        ->name('tracks.strava.store');
+    Route::patch('tracks/{track}', [TrackController::class, 'update'])->whereNumber('track')->name('tracks.update');
     Route::delete('tracks/{track}', [TrackController::class, 'destroy'])->name('tracks.destroy');
 
     // Editor: desenhar e reutilizar troços de outros trilhos.

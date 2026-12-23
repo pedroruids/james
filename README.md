@@ -13,7 +13,8 @@ informação de terreno e pontos de interesse (onde dormir, comer, beber, ver).
 
 ## O que já existe (fase 1, base)
 
-- Importação de trilhos **GPX** e **FIT** (Garmin, Wahoo, Karoo), com leitor próprio
+- Importação do arquivo da conta do **Strava** (`/tracks/importar/strava`), com os trilhos privados.
+- Importação de trilhos **GPX**, **TCX** e **FIT** (Garmin, Wahoo, Karoo), com leitor próprio
   em `app/Tracks/Parsers`. O formato é detetado pelo conteúdo, não pela extensão.
 - Estatísticas na importação: distância, subida/descida (com filtro de ruído de 3 m),
   altitude mín./máx., duração e data.

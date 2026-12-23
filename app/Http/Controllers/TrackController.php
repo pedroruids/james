@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ActivityType;
+use App\Enums\Visibility;
 use App\Http\Requests\Tracks\StoreTrackRequest;
 use App\Http\Resources\TrackResource;
 use App\Models\ItineraryEntry;
@@ -14,6 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -76,6 +78,7 @@ class TrackController extends Controller
 
         return Inertia::render('tracks/show', [
             'track' => (new TrackResource($model))->resolve($request),
+            'canUpdate' => $request->user()?->can('update', $model) ?? false,
             'canDelete' => $request->user()?->can('delete', $model) ?? false,
             'segments' => $this->segments($request, $model),
             'seals' => $model->sealSummary($request->user(), withNames: true),
@@ -90,6 +93,25 @@ class TrackController extends Controller
         $filename = str($track->name)->slug()->append('.', $track->source_format)->toString();
 
         return Storage::disk($track->source_disk)->download($track->source_path, $filename);
+    }
+
+    /** Tornar público ou privado. */
+    public function update(Request $request, Track $track): RedirectResponse
+    {
+        Gate::authorize('update', $track);
+
+        $track->update($request->validate([
+            'visibility' => ['required', Rule::enum(Visibility::class)],
+        ]));
+
+        // Os trilhos importados em lote só entram no feed quando são publicados.
+        if ($track->visibility === Visibility::Public
+            && ! $track->segments()->exists()
+            && ! ItineraryEntry::query()->where('track_id', $track->id)->exists()) {
+            ItineraryEntry::forTrack($track);
+        }
+
+        return back();
     }
 
     public function destroy(Track $track): RedirectResponse
