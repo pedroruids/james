@@ -94,30 +94,32 @@ export default function ItineraryShow({
         <>
             <Head title={itinerary.name} />
 
-            {/* Ecrã largo: trilhos à esquerda, mapa fixo à direita. Ecrã estreito: mapa em cima. */}
-            <div className="flex flex-col gap-5 p-4 lg:flex-row lg:items-start">
-                <main className="order-2 flex min-w-0 flex-col gap-5 lg:order-1 lg:w-88 lg:shrink-0 xl:w-md">
-                    <div>
-                        <div className="text-xs font-bold tracking-wider text-[#8a6400] uppercase">
-                            {itinerary.activity_label} ·{' '}
-                            {totals.stages > 1
-                                ? `rota de ${totals.stages} dias`
-                                : 'rota'}
+            {/* Cabeçalho a toda a largura. Por baixo, em ecrã largo: trilhos à esquerda e mapa fixo à direita; em ecrã estreito: mapa e depois trilhos. */}
+            <div className="flex flex-col gap-5 p-4">
+                <header className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-3">
+                        <div className="min-w-0">
+                            <div className="text-xs font-bold tracking-wider text-[#8a6400] uppercase">
+                                {itinerary.activity_label} ·{' '}
+                                {totals.stages > 1
+                                    ? `rota de ${totals.stages} dias`
+                                    : 'rota'}
+                            </div>
+                            <h1 className="mt-1 font-display text-4xl leading-tight font-bold">
+                                {itinerary.name}
+                            </h1>
+                            {itinerary.user && (
+                                <p className="mt-1 text-muted-foreground">
+                                    por {itinerary.user.name}
+                                </p>
+                            )}
+                            {itinerary.description && (
+                                <p className="mt-2 whitespace-pre-line">
+                                    {itinerary.description}
+                                </p>
+                            )}
                         </div>
-                        <h1 className="mt-1 font-display text-3xl leading-tight font-bold xl:text-4xl">
-                            {itinerary.name}
-                        </h1>
-                        {itinerary.user && (
-                            <p className="mt-1 text-muted-foreground">
-                                por {itinerary.user.name}
-                            </p>
-                        )}
-                        {itinerary.description && (
-                            <p className="mt-3 whitespace-pre-line">
-                                {itinerary.description}
-                            </p>
-                        )}
-                        <div className="mt-4 flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                             <SealButton
                                 size="lg"
                                 seals={seals}
@@ -152,7 +154,7 @@ export default function ItineraryShow({
                         </div>
                     </div>
 
-                    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+                    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                         {[
                             ['Distância', formatDistance(totals.distance_m)],
                             ['Etapas', String(totals.stages)],
@@ -185,188 +187,213 @@ export default function ItineraryShow({
                             </div>
                         ))}
                     </dl>
+                </header>
 
-                    <div role="tablist" className="flex gap-1 border-b">
-                        {tabs.map((t) => (
-                            <button
-                                key={t.key}
-                                role="tab"
-                                type="button"
-                                aria-selected={tab === t.key}
-                                onClick={() => setTab(t.key)}
-                                className={cn(
-                                    '-mb-px min-h-11 border-b-[3px] px-3.5 font-semibold',
-                                    tab === t.key
-                                        ? 'border-forest text-forest'
-                                        : 'border-transparent text-muted-foreground',
-                                )}
-                            >
-                                {t.label}
-                            </button>
-                        ))}
-                    </div>
+                <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
+                    <main className="order-2 flex min-w-0 flex-col gap-5 lg:order-1 lg:w-88 lg:shrink-0 xl:w-md">
+                        <div role="tablist" className="flex gap-1 border-b">
+                            {tabs.map((t) => (
+                                <button
+                                    key={t.key}
+                                    role="tab"
+                                    type="button"
+                                    aria-selected={tab === t.key}
+                                    onClick={() => setTab(t.key)}
+                                    className={cn(
+                                        '-mb-px min-h-11 border-b-[3px] px-3.5 font-semibold',
+                                        tab === t.key
+                                            ? 'border-forest text-forest'
+                                            : 'border-transparent text-muted-foreground',
+                                    )}
+                                >
+                                    {t.label}
+                                </button>
+                            ))}
+                        </div>
 
-                    {tab === 'etapas' &&
-                        (itinerary.legs.length === 0 ? (
-                            <p className="rounded-2xl bg-card p-6 text-muted-foreground">
-                                Esta rota ainda não tem tracks.
-                            </p>
-                        ) : (
-                            <ol className="flex flex-col gap-2">
-                                {stages.map((stage) => (
-                                    <li
-                                        key={stage.id}
-                                        className="flex flex-col gap-2"
-                                    >
-                                        <StageButton
-                                            leg={stage}
-                                            selected={stage.id === selectedId}
-                                            onClick={() =>
-                                                setSelectedId(stage.id)
-                                            }
-                                        />
-                                        {optionalFor(stage.id).map((alt) => (
-                                            <div key={alt.id} className="ml-8">
-                                                <StageButton
-                                                    leg={alt}
-                                                    selected={
-                                                        alt.id === selectedId
-                                                    }
-                                                    onClick={() =>
-                                                        setSelectedId(alt.id)
-                                                    }
-                                                />
-                                            </div>
-                                        ))}
-                                    </li>
-                                ))}
-                                {looseOptional.map((alt) => (
-                                    <li key={alt.id}>
-                                        <StageButton
-                                            leg={alt}
-                                            selected={alt.id === selectedId}
-                                            onClick={() =>
-                                                setSelectedId(alt.id)
-                                            }
-                                        />
-                                    </li>
-                                ))}
-                            </ol>
-                        ))}
-
-                    {tab === 'feed' && itinerary.feed_hidden && (
-                        <p className="rounded-2xl bg-card p-6 text-muted-foreground">
-                            O feed desta rota é só para quem foi convidado.
-                        </p>
-                    )}
-
-                    {tab === 'feed' && !itinerary.feed_hidden && (
-                        <div className="flex flex-col gap-3">
-                            {canPost && (
-                                <>
-                                    <p className="text-sm text-muted-foreground">
-                                        Clica no mapa para marcar o local da
-                                        nota, POI ou foto.
-                                    </p>
-                                    <FeedComposer
-                                        itinerary={itinerary}
-                                        leg={selected}
-                                        poiCategories={poiCategories}
-                                        point={draftPoint}
-                                        onClearPoint={() => setDraftPoint(null)}
-                                    />
-                                </>
-                            )}
-                            {itinerary.entries.length === 0 ? (
+                        {tab === 'etapas' &&
+                            (itinerary.legs.length === 0 ? (
                                 <p className="rounded-2xl bg-card p-6 text-muted-foreground">
-                                    Ainda não há notas, POIs ou fotos nesta
-                                    rota.
+                                    Esta rota ainda não tem tracks.
                                 </p>
                             ) : (
-                                itinerary.entries.map((entry) => (
-                                    <FeedEntry key={entry.id} entry={entry} />
-                                ))
-                            )}
-                        </div>
-                    )}
+                                <ol className="flex flex-col gap-2">
+                                    {stages.map((stage) => (
+                                        <li
+                                            key={stage.id}
+                                            className="flex flex-col gap-2"
+                                        >
+                                            <StageButton
+                                                leg={stage}
+                                                selected={
+                                                    stage.id === selectedId
+                                                }
+                                                onClick={() =>
+                                                    setSelectedId(stage.id)
+                                                }
+                                            />
+                                            {optionalFor(stage.id).map(
+                                                (alt) => (
+                                                    <div
+                                                        key={alt.id}
+                                                        className="ml-8"
+                                                    >
+                                                        <StageButton
+                                                            leg={alt}
+                                                            selected={
+                                                                alt.id ===
+                                                                selectedId
+                                                            }
+                                                            onClick={() =>
+                                                                setSelectedId(
+                                                                    alt.id,
+                                                                )
+                                                            }
+                                                        />
+                                                    </div>
+                                                ),
+                                            )}
+                                        </li>
+                                    ))}
+                                    {looseOptional.map((alt) => (
+                                        <li key={alt.id}>
+                                            <StageButton
+                                                leg={alt}
+                                                selected={alt.id === selectedId}
+                                                onClick={() =>
+                                                    setSelectedId(alt.id)
+                                                }
+                                            />
+                                        </li>
+                                    ))}
+                                </ol>
+                            ))}
 
-                    {membership && (
-                        <div className="flex flex-col gap-2 rounded-2xl bg-card p-4 text-sm">
-                            <p className="flex items-center gap-2">
-                                <Users className="size-4 text-forest" />
-                                {membership.role === 'editor'
-                                    ? 'Foste convidado: vês a rota e escreves no feed.'
-                                    : 'Foste convidado: vês a rota e o feed.'}
+                        {tab === 'feed' && itinerary.feed_hidden && (
+                            <p className="rounded-2xl bg-card p-6 text-muted-foreground">
+                                O feed desta rota é só para quem foi convidado.
                             </p>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    if (confirm('Sair desta rota?')) {
-                                        router.delete(
-                                            ItinerarySharingController.destroyMember.url(
-                                                [itinerary.slug, membership.id],
-                                            ),
-                                        );
-                                    }
-                                }}
-                                className="flex items-center gap-1 self-start text-xs text-muted-foreground underline"
-                            >
-                                <LogOut className="size-3" /> Sair da rota
-                            </button>
+                        )}
+
+                        {tab === 'feed' && !itinerary.feed_hidden && (
+                            <div className="flex flex-col gap-3">
+                                {canPost && (
+                                    <>
+                                        <p className="text-sm text-muted-foreground">
+                                            Clica no mapa para marcar o local da
+                                            nota, POI ou foto.
+                                        </p>
+                                        <FeedComposer
+                                            itinerary={itinerary}
+                                            leg={selected}
+                                            poiCategories={poiCategories}
+                                            point={draftPoint}
+                                            onClearPoint={() =>
+                                                setDraftPoint(null)
+                                            }
+                                        />
+                                    </>
+                                )}
+                                {itinerary.entries.length === 0 ? (
+                                    <p className="rounded-2xl bg-card p-6 text-muted-foreground">
+                                        Ainda não há notas, POIs ou fotos nesta
+                                        rota.
+                                    </p>
+                                ) : (
+                                    itinerary.entries.map((entry) => (
+                                        <FeedEntry
+                                            key={entry.id}
+                                            entry={entry}
+                                        />
+                                    ))
+                                )}
+                            </div>
+                        )}
+
+                        {membership && (
+                            <div className="flex flex-col gap-2 rounded-2xl bg-card p-4 text-sm">
+                                <p className="flex items-center gap-2">
+                                    <Users className="size-4 text-forest" />
+                                    {membership.role === 'editor'
+                                        ? 'Foste convidado: vês a rota e escreves no feed.'
+                                        : 'Foste convidado: vês a rota e o feed.'}
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        if (confirm('Sair desta rota?')) {
+                                            router.delete(
+                                                ItinerarySharingController.destroyMember.url(
+                                                    [
+                                                        itinerary.slug,
+                                                        membership.id,
+                                                    ],
+                                                ),
+                                            );
+                                        }
+                                    }}
+                                    className="flex items-center gap-1 self-start text-xs text-muted-foreground underline"
+                                >
+                                    <LogOut className="size-3" /> Sair da rota
+                                </button>
+                            </div>
+                        )}
+
+                        {sharing && (
+                            <ItinerarySharingPanel
+                                itinerary={itinerary}
+                                sharing={sharing}
+                            />
+                        )}
+
+                        <div className="mt-6">
+                            <RatingsSection
+                                ratings={ratings}
+                                canRate={canRate}
+                                storeUrl={RatingController.rateItinerary.url(
+                                    itinerary.slug,
+                                )}
+                                destroyUrl={RatingController.unrateItinerary.url(
+                                    itinerary.slug,
+                                )}
+                                cannotRateReason={
+                                    canEdit
+                                        ? 'É a tua rota: as avaliações são de quem a faz.'
+                                        : undefined
+                                }
+                            />
                         </div>
-                    )}
+                    </main>
 
-                    {sharing && (
-                        <ItinerarySharingPanel
-                            itinerary={itinerary}
-                            sharing={sharing}
-                        />
-                    )}
+                    <div className="contents lg:sticky lg:top-4 lg:order-2 lg:flex lg:h-[calc(100svh-2rem)] lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-4">
+                        <ResizableMapFrame
+                            storageKey="itinerary"
+                            defaultHeight="18rem"
+                            fillOnLarge
+                            className="order-1 overflow-hidden rounded-xl border lg:min-h-0 lg:flex-1"
+                        >
+                            <LegsMap
+                                legs={itinerary.legs}
+                                selectedId={selectedId}
+                                entries={itinerary.entries}
+                                onSelectLeg={setSelectedId}
+                                draftPoint={canPost ? draftPoint : null}
+                                onMapClick={
+                                    canPost && tab === 'feed'
+                                        ? setDraftPoint
+                                        : undefined
+                                }
+                                className="h-full w-full"
+                            />
+                        </ResizableMapFrame>
 
-                    <div className="mt-6">
-                        <RatingsSection
-                            ratings={ratings}
-                            canRate={canRate}
-                            storeUrl={RatingController.rateItinerary.url(
-                                itinerary.slug,
-                            )}
-                            destroyUrl={RatingController.unrateItinerary.url(
-                                itinerary.slug,
-                            )}
-                            cannotRateReason={
-                                canEdit
-                                    ? 'É a tua rota: as avaliações são de quem a faz.'
-                                    : undefined
-                            }
-                        />
+                        {selected && (
+                            <SelectedLegCard
+                                itinerary={itinerary}
+                                leg={selected}
+                            />
+                        )}
                     </div>
-                </main>
-
-                <div className="contents lg:sticky lg:top-4 lg:order-2 lg:flex lg:h-[calc(100svh-6rem)] lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-4">
-                    <ResizableMapFrame
-                        storageKey="itinerary"
-                        defaultHeight="18rem"
-                        fillOnLarge
-                        className="order-1 overflow-hidden rounded-xl border lg:min-h-0 lg:flex-1"
-                    >
-                        <LegsMap
-                            legs={itinerary.legs}
-                            selectedId={selectedId}
-                            entries={itinerary.entries}
-                            onSelectLeg={setSelectedId}
-                            draftPoint={canPost ? draftPoint : null}
-                            onMapClick={
-                                canPost && tab === 'feed'
-                                    ? setDraftPoint
-                                    : undefined
-                            }
-                            className="h-full w-full"
-                        />
-                    </ResizableMapFrame>
-
-                    {selected && (
-                        <SelectedLegCard itinerary={itinerary} leg={selected} />
-                    )}
                 </div>
             </div>
         </>
