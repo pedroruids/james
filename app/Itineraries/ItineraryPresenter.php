@@ -40,6 +40,7 @@ class ItineraryPresenter
             'user' => $itinerary->relationLoaded('user')
                 ? ['id' => $itinerary->user->id, 'name' => $itinerary->user->name]
                 : null,
+            'starts_on' => $itinerary->starts_on?->toDateString(),
             'created_at' => $itinerary->created_at?->toIso8601String(),
         ];
     }
@@ -72,6 +73,25 @@ class ItineraryPresenter
 
         $itinerary->loadMissing('user:id,name');
         $legs = $itinerary->legs()->get();
+
+        return [
+            ...$this->summary($itinerary),
+            ...$this->stages($itinerary, $legs),
+            'feed_hidden' => ! $canViewFeed,
+            'entries' => $canViewFeed ? $this->entries($itinerary, $this->labels($legs), $viewer) : [],
+            'poi_groups' => $this->poiGroups($itinerary),
+        ];
+    }
+
+    /**
+     * Totais e tracks da rota, com a geometria (sem feed nem POIs).
+     *
+     * @param  Collection<int, ItineraryTrack>|null  $legs
+     * @return array{totals: array<string, mixed>, legs: list<array<string, mixed>>}
+     */
+    public function stages(Itinerary $itinerary, ?Collection $legs = null): array
+    {
+        $legs ??= $itinerary->legs()->get();
         $tracks = Track::query()
             ->whereIn('id', $legs->pluck('track_id'))
             ->withGeoJson(self::TOLERANCE)
@@ -82,14 +102,13 @@ class ItineraryPresenter
         $stages = $legs->where('kind', ItineraryTrack::KIND_STAGE);
 
         return [
-            ...$this->summary($itinerary),
             'totals' => [
                 'stages' => $stages->count(),
                 'optional' => $legs->count() - $stages->count(),
                 'distance_m' => round($stages->sum(fn (ItineraryTrack $l) => $tracks[$l->track_id]->distance_m ?? 0), 1),
                 'elevation_gain_m' => round($stages->sum(fn (ItineraryTrack $l) => $tracks[$l->track_id]->elevation_gain_m ?? 0)),
             ],
-            'legs' => $legs->map(function (ItineraryTrack $leg) use ($tracks, $labels) {
+            'legs' => array_values($legs->map(function (ItineraryTrack $leg) use ($tracks, $labels) {
                 /** @var Track $track */
                 $track = $tracks[$leg->track_id];
 
@@ -113,10 +132,7 @@ class ItineraryPresenter
                         'geometry' => $track->geoJsonGeometry(),
                     ],
                 ];
-            })->values()->all(),
-            'feed_hidden' => ! $canViewFeed,
-            'entries' => $canViewFeed ? $this->entries($itinerary, $labels, $viewer) : [],
-            'poi_groups' => $this->poiGroups($itinerary),
+            })->all()),
         ];
     }
 

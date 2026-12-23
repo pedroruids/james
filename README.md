@@ -105,24 +105,27 @@ cd .. && ./misc/scripts/standalone/server.sh   # escuta em 17777
 
 No `.env`: `BROUTER_URL=http://127.0.0.1:17777`. Sem esta variável a opção fica desligada.
 
-## Caminhos de Santiago (piloto)
+## Caminhos de Santiago
 
-O Caminho Português Central (Porto → Santiago, 11 etapas) importa-se do OpenStreetMap:
+A secção `/caminhos` mostra os Caminhos mantidos pela equipa, com um plano de etapas a pé e
+outro de bicicleta. O primeiro é o Português Central, do Porto a Santiago (11 e 4 etapas):
 
 ```bash
-php artisan james:caminho portugues-central --owner=email@exemplo.pt [--replace]
+php artisan james:caminho portugues-central              # traçado, etapas, textos e pontos
+php artisan james:caminho portugues-central --conteudo   # só textos e pontos
 ```
 
-Vai buscar a relação 12786090 à API do OSM (ou `--file=` com o XML já descarregado), junta as
-vias numa linha, corta-a nas localidades de `database/data/caminhos/portugues-central.php`
-e cria uma rota pública com uma etapa por dia, com altitude do Copernicus DEM. Para outro
-Caminho basta outro ficheiro nessa pasta.
+O comando lê `database/data/caminhos/portugues-central.php`, vai buscar a relação à API do OSM
+(ou `--file=` com o XML já descarregado), junta as vias numa linha, troca os troços com desvio
+de bicicleta, corta-a nas localidades de cada plano e junta a altitude do Copernicus DEM. As
+rotas ficam na conta do james. Repetir o comando refaz as etapas sem mexer nas rotas que os
+utilizadores já copiaram.
 
 Depois, os POIs reais à volta do traçado (albergues, alojamento, restaurantes, cafés, fontes,
 igrejas, monumentos, farmácias, multibanco...):
 
 ```bash
-php artisan james:pois-osm caminho-portugues-central [--distancia=300] [--fonte=overpass|api]
+php artisan james:pois-osm caminho-portugues-central-a-pe [--distancia=300] [--fonte=overpass|api]
 ```
 
 Ficam aprovados, com origem `osm` e `source_ref` (`osm:node/123`) para reimportar sem duplicar.
