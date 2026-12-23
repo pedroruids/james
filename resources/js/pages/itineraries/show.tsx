@@ -503,9 +503,10 @@ function SelectedLegCard({
             </div>
 
             {leg.track.geometry && (
-                <div className="lg:[&_svg]:h-24">
-                    <ElevationProfile geometry={leg.track.geometry} />
-                </div>
+                <ElevationProfile
+                    geometry={leg.track.geometry}
+                    chartClassName="lg:h-24"
+                />
             )}
 
             <div className="text-sm text-muted-foreground lg:hidden">

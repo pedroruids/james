@@ -28,8 +28,8 @@ export default function TracksIndex({ tracks, activityTypes, filters }: Props) {
         <>
             <Head title="Explorar trilhos" />
 
-            <div className="flex h-full flex-1 flex-col gap-4 p-4 lg:flex-row">
-                <section className="flex flex-col gap-3 lg:w-96 lg:shrink-0">
+            <div className="flex flex-1 flex-col gap-4 p-4 lg:h-[calc(100svh-5rem)] lg:flex-none lg:flex-row">
+                <section className="flex flex-col gap-3 lg:min-h-0 lg:w-96 lg:shrink-0">
                     <div className="flex items-center justify-between gap-2">
                         <h1 className="text-xl font-semibold">Trilhos</h1>
                         {auth.user && (
@@ -43,7 +43,7 @@ export default function TracksIndex({ tracks, activityTypes, filters }: Props) {
 
                     <select
                         aria-label="Filtrar por atividade"
-                        className="h-9 rounded-md border bg-transparent px-3 text-sm"
+                        className="h-9 shrink-0 rounded-md border bg-transparent px-3 text-sm"
                         value={filters.activity ?? ''}
                         onChange={(e) => filterBy(e.target.value)}
                     >
@@ -64,7 +64,7 @@ export default function TracksIndex({ tracks, activityTypes, filters }: Props) {
                         </p>
                     )}
 
-                    <ul className="flex flex-col gap-2 overflow-y-auto">
+                    <ul className="flex min-h-0 flex-col gap-2 overflow-y-auto">
                         {tracks.data.map((track) => (
                             <li key={track.id}>
                                 <Link
@@ -144,7 +144,7 @@ export default function TracksIndex({ tracks, activityTypes, filters }: Props) {
                 <TrackMap
                     tracks={tracks.data}
                     onSelect={(track) => router.visit(show(track.id))}
-                    className="min-h-[60vh] flex-1 overflow-hidden rounded-xl border"
+                    className="h-[60svh] shrink-0 overflow-hidden rounded-xl border lg:h-auto lg:min-h-0 lg:flex-1"
                 />
             </div>
         </>

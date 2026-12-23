@@ -70,6 +70,27 @@ export function createMap(
     return map;
 }
 
+/**
+ * O mapa "outdoor" do MapTiler desenha os percursos pedestres e de bicicleta do OSM
+ * (camada `trail` do esquema Outdoor), muitos a vermelho pela marcação osmc:symbol,
+ * parecidos com os nossos trilhos: no mapa de um trilho pareciam vários. Esconde-os.
+ */
+export function hideBasemapRoutes(map: maplibregl.Map): void {
+    const hide = () => {
+        for (const layer of map.getStyle()?.layers ?? []) {
+            if ('source-layer' in layer && layer['source-layer'] === 'trail') {
+                map.setLayoutProperty(layer.id, 'visibility', 'none');
+            }
+        }
+    };
+
+    if (map.isStyleLoaded()) {
+        hide();
+    }
+
+    map.on('style.load', hide);
+}
+
 function showMapMessage(container: HTMLElement, text: string): void {
     container.querySelector('[data-map-message]')?.remove();
 

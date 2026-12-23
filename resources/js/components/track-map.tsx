@@ -1,7 +1,8 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import * as maplibregl from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
-import { createMap, mapStyle } from '@/lib/map-style';
+import { attachHoverMarker } from '@/lib/map-hover';
+import { createMap, hideBasemapRoutes, mapStyle } from '@/lib/map-style';
 import type { Bbox, Track } from '@/types';
 
 const PORTUGAL: Bbox = [-9.6, 36.9, -6.1, 42.2];
@@ -33,8 +34,10 @@ export function TrackMap({ tracks, onSelect, className }: Props) {
             return;
         }
 
+        hideBasemapRoutes(map);
         map.addControl(new maplibregl.NavigationControl(), 'top-right');
         map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }));
+        const detachHover = attachHoverMarker(map);
 
         map.on('load', () => {
             map.addSource('tracks', {
@@ -98,7 +101,10 @@ export function TrackMap({ tracks, onSelect, className }: Props) {
             });
         });
 
-        return () => map.remove();
+        return () => {
+            detachHover();
+            map.remove();
+        };
     }, [tracks]);
 
     return <div ref={container} className={className} />;
