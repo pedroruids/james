@@ -39,3 +39,9 @@
 - Carimbos (o "gosto" do james): tabela `seals` polimórfica (morph map `entry`, `comment`, `itinerary`, `track`), trait `HasSeals`
   (`withSeals($user)`, `toggleSeal`, `sealSummary`), `SealController` e ability `seal` nas policies (não se carimba o que é seu).
   Aviso `App\Notifications\SealReceived` (kind `seal`). Frontend: `components/seal-button.tsx`. Não confundir com `pois.stamps`.
+- API (`routes/api.php`): leitura pública com token opcional (`UseSanctumGuard`), o resto `auth:sanctum` + `verified`. Entrar em
+  `Api\AuthController` (2FA com `code`). Comentar e carimbar passam por `App\Itineraries\FeedActions`, no site e na app.
+  `tracks.client_ref` (uuid da gravação) evita trilhos duplicados quando a app reenvia.
+- App móvel em `mobile/` (Expo Router, MapLibre; ver `mobile/README.md`). Ecrãs em `src/app`, cálculo do co-piloto em `src/lib/copilot.ts`
+  (puro, com testes), gravação em `src/recording` (`recorder.ts` é a única fonte de estado). Barra de baixo em `src/lib/tabs.ts`.
+  Os ficheiros `*.web.*` só servem para ver a app no browser. Mudar um presenter da API obriga a rever `mobile/src/lib/types.ts`.

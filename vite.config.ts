@@ -40,6 +40,7 @@ export default defineConfig({
     },
     lint: {
         ignorePatterns: [
+            'mobile/**',
             'vendor/**',
             'node_modules/**',
             'public/**',
@@ -63,6 +64,7 @@ export default defineConfig({
         singleAttributePerLine: false,
         htmlWhitespaceSensitivity: 'css',
         ignorePatterns: [
+            'mobile/**',
             '.github/**',
             'composer.json',
             'resources/js/components/ui/*',

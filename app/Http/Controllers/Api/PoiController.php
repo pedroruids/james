@@ -8,6 +8,7 @@ use App\Pois\PoiPresenter;
 use App\Support\Bbox;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class PoiController extends Controller
@@ -44,5 +45,19 @@ class PoiController extends Controller
             'type' => 'FeatureCollection',
             'features' => $pois->map(fn (Poi $poi) => $presenter->feature($poi))->all(),
         ]);
+    }
+
+    /**
+     * GET /api/pois/{id}: ficha de um POI, com avaliações.
+     */
+    public function show(Request $request, int $poi, PoiPresenter $presenter): JsonResponse
+    {
+        $model = Poi::query()->withCoordinates()->with(['category', 'user:id,name'])->findOrFail($poi);
+        Gate::authorize('view', $model);
+
+        return response()->json(['data' => [
+            ...$presenter->detail($model),
+            'ratings' => $model->ratingSummary($request->user()),
+        ]]);
     }
 }

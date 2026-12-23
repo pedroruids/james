@@ -1,0 +1,180 @@
+/** Respostas da API do james (ver routes/api.php e os presenters do Laravel). */
+
+export type LngLat = [number, number];
+/** [longitude, latitude, altitude em metros] */
+export type Coordinate = [number, number, number?];
+export type Bounds = [west: number, south: number, east: number, north: number];
+
+export type LineString = { type: 'LineString'; coordinates: Coordinate[] };
+
+export type Person = { id: number; name: string };
+
+export type Me = Person & {
+    email: string;
+    stats: { tracks: number; itineraries: number; distance_m: number; elevation_gain_m: number };
+    unread_notifications: number;
+};
+
+export type Seals = { count: number; mine: boolean; recent: string[] };
+
+export type Track = {
+    id: number;
+    name: string;
+    description: string | null;
+    activity_type: string;
+    activity_label: string;
+    visibility: 'public' | 'private';
+    distance_m: number;
+    elevation_gain_m: number | null;
+    elevation_loss_m: number | null;
+    min_elevation_m: number | null;
+    max_elevation_m: number | null;
+    duration_s: number | null;
+    started_at: string | null;
+    created_at: string | null;
+    user?: Person;
+    seals_count?: number;
+    bbox: Bounds | null;
+    geometry?: LineString;
+};
+
+export type TrackPage = { data: Track[]; meta: { current_page: number; last_page: number; total: number } };
+export type TrackDetail = { data: Track; meta: { seals: Seals; can_seal: boolean } };
+
+export type Itinerary = {
+    id: number;
+    slug: string;
+    name: string;
+    description: string | null;
+    activity_type: string;
+    activity_label: string;
+    visibility: 'public' | 'unlisted' | 'private';
+    user: Person | null;
+    stages_count: number;
+    optional_count: number;
+    distance_m: number;
+    seals_count?: number;
+};
+
+export type Leg = {
+    id: number;
+    kind: 'stage' | 'optional';
+    day: number | null;
+    label: string;
+    name: string;
+    alternative_to_label: string | null;
+    track: {
+        id: number;
+        name: string;
+        distance_m: number;
+        elevation_gain_m: number | null;
+        elevation_loss_m: number | null;
+        max_elevation_m: number | null;
+        bbox: Bounds | null;
+        geometry: LineString;
+    };
+};
+
+export type ItineraryDetail = {
+    data: Omit<Itinerary, 'stages_count' | 'optional_count' | 'distance_m'> & {
+        totals: { stages: number; optional: number; distance_m: number; elevation_gain_m: number };
+        legs: Leg[];
+        feed_hidden: boolean;
+        entries: Entry[];
+        /** Vem como lista vazia quando não há POIs. */
+        poi_groups: Record<string, Partial<Record<PoiGroup, number>>> | [];
+    };
+    meta: { seals: Seals; can_seal: boolean; can_post: boolean };
+};
+
+export type Comment = {
+    id: number;
+    body: string;
+    user: Person;
+    seals: Seals;
+    can_seal: boolean;
+    can_delete: boolean;
+    created_at: string | null;
+};
+
+export type Entry = {
+    id: number;
+    type: 'note' | 'poi' | 'photo' | 'track';
+    title: string | null;
+    body: string | null;
+    leg_id: number | null;
+    leg_label: string | null;
+    lat: number | null;
+    lon: number | null;
+    poi: { id: number; name: string; category: string; status: string } | null;
+    photo_url: string | null;
+    track: {
+        id: number;
+        name: string;
+        activity_label: string;
+        distance_m: number;
+        elevation_gain_m: number | null;
+        duration_s: number | null;
+        geometry: LineString | null;
+    } | null;
+    user: Person;
+    can_interact: boolean;
+    can_seal: boolean;
+    seals: Seals;
+    comments: Comment[];
+    created_at: string | null;
+    /** Só no feed geral. */
+    source?: 'mine' | 'shared' | 'public';
+    itinerary?: { slug: string; name: string } | null;
+};
+
+export type Page<T> = { data: T[]; next_page: number | null };
+
+export type Notification = {
+    id: string;
+    kind: 'entry' | 'comment' | 'invite' | 'joined' | 'seal';
+    target?: 'entry' | 'comment' | 'itinerary' | 'track';
+    actor: Person;
+    itinerary: { slug: string; name: string } | null;
+    track: { id: number; name: string } | null;
+    title: string | null;
+    excerpt: string | null;
+    read: boolean;
+    created_at: string | null;
+};
+
+export type PoiGroup = 'dormir' | 'comer' | 'ver' | 'servicos';
+
+export type PoiFeature = {
+    type: 'Feature';
+    id: number;
+    geometry: { type: 'Point'; coordinates: LngLat };
+    properties: {
+        id: number;
+        name: string;
+        description: string | null;
+        category: string;
+        category_name: string;
+        group: PoiGroup;
+        stamps: boolean;
+    };
+};
+
+export type PoiCollection = { type: 'FeatureCollection'; features: PoiFeature[] };
+
+export type PoiDetail = {
+    data: {
+        id: number;
+        name: string;
+        description: string | null;
+        address: string | null;
+        website: string | null;
+        phone: string | null;
+        opening_hours: string | null;
+        stamps: boolean;
+        lat: number;
+        lon: number;
+        category: { id: number; slug: string; name: string; group: PoiGroup };
+        ratings: { average: number | null; count: number };
+    };
+};
