@@ -2,15 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Itineraries\FeedNotifier;
+use App\Itineraries\FeedActions;
 use App\Models\Itinerary;
 use App\Models\ItineraryEntry;
 use App\Models\ItineraryEntryComment;
 use App\Models\Track;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 
 /**
  * Carimbos (o "gosto" do james): carimbar ou tirar o carimbo de uma entrada
@@ -18,12 +16,11 @@ use Illuminate\Support\Facades\Gate;
  */
 class SealController extends Controller
 {
-    public function __construct(private readonly FeedNotifier $notifier) {}
+    public function __construct(private readonly FeedActions $actions) {}
 
     public function entry(Request $request, ItineraryEntry $entry): RedirectResponse
     {
-        // Um trilho carregado carimba-se no próprio trilho.
-        return $this->toggle($request, $entry->track_id ? $entry->track : $entry);
+        return $this->toggle($request, $entry);
     }
 
     public function comment(Request $request, ItineraryEntryComment $comment): RedirectResponse
@@ -41,18 +38,9 @@ class SealController extends Controller
         return $this->toggle($request, $track);
     }
 
-    /**
-     * @param  ItineraryEntry|ItineraryEntryComment|Itinerary|Track  $sealable
-     */
-    private function toggle(Request $request, Model $sealable): RedirectResponse
+    private function toggle(Request $request, ItineraryEntry|ItineraryEntryComment|Itinerary|Track $sealable): RedirectResponse
     {
-        Gate::authorize('seal', $sealable);
-
-        $seal = $sealable->toggleSeal($request->user());
-
-        if ($seal) {
-            $this->notifier->sealed($seal->setRelation('sealable', $sealable)->setRelation('user', $request->user()));
-        }
+        $this->actions->toggleSeal($request->user(), $sealable);
 
         return back();
     }

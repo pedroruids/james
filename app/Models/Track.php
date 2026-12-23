@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $description
  * @property ActivityType $activity_type
  * @property Visibility $visibility
+ * @property string|null $client_ref
  * @property string $source_format
  * @property string $source_disk
  * @property string $source_path
@@ -40,7 +41,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'description', 'activity_type', 'visibility'])]
-#[Hidden(['geom', 'source_disk', 'source_path'])]
+#[Hidden(['geom', 'source_disk', 'source_path', 'client_ref'])]
 class Track extends Model
 {
     /** @use HasFactory<TrackFactory> */

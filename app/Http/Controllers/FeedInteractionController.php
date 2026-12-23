@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Itineraries\FeedNotifier;
+use App\Itineraries\FeedActions;
 use App\Models\ItineraryEntry;
 use App\Models\ItineraryEntryComment;
 use Illuminate\Http\RedirectResponse;
@@ -14,18 +14,13 @@ use Illuminate\Support\Facades\Gate;
  */
 class FeedInteractionController extends Controller
 {
-    public function comment(Request $request, ItineraryEntry $entry, FeedNotifier $notifier): RedirectResponse
+    public function comment(Request $request, ItineraryEntry $entry, FeedActions $actions): RedirectResponse
     {
         Gate::authorize('interact', $entry);
 
         $data = $request->validate(['body' => ['required', 'string', 'max:2000']], attributes: ['body' => 'comentário']);
 
-        $comment = new ItineraryEntryComment(['body' => $data['body']]);
-        $comment->itinerary_entry_id = $entry->id;
-        $comment->user_id = $request->user()->id;
-        $comment->save();
-
-        $notifier->commentPosted($comment);
+        $actions->comment($request->user(), $entry, $data['body']);
 
         return back();
     }
