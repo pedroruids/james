@@ -136,6 +136,11 @@ alojamento. Os albergues de peregrinos e os postos de informação do peregrino 
 como "Carimba a credencial" (`pois.stamps`), tal como qualquer sítio com `stamp=yes`. O dono da
 ficha pode ligar ou desligar o carimbo, e o filtro "Carimbo da credencial" mostra todos.
 
+## App móvel
+
+A app para iOS e Android (React Native, Expo e MapLibre) está em [`mobile/`](mobile/README.md)
+e usa a API em `/api` com tokens do Sanctum (`POST /api/auth/token`).
+
 ## Próximos passos
 
 1. Ficheiros no Wasabi (S3) e deploy no VPS OVH via Ploi.

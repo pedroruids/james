@@ -1,0 +1,52 @@
+import type { ExpoConfig } from 'expo/config';
+
+const location =
+    'O james usa a tua localização para te mostrar no mapa, dizer o que há à tua volta e gravar o teu percurso.';
+
+const config: ExpoConfig = {
+    name: 'james',
+    slug: 'james',
+    version: '0.1.0',
+    scheme: 'james',
+    orientation: 'portrait',
+    userInterfaceStyle: 'light',
+    icon: './assets/icon.png',
+    backgroundColor: '#F5F7F2',
+    ios: {
+        bundleIdentifier: 'dev.setuptech.james',
+        supportsTablet: false,
+        config: { usesNonExemptEncryption: false },
+    },
+    android: {
+        package: 'dev.setuptech.james',
+        adaptiveIcon: {
+            foregroundImage: './assets/icon-foreground.png',
+            backgroundColor: '#1E4634',
+        },
+    },
+    web: { output: 'single', favicon: './assets/favicon.png' },
+    plugins: [
+        'expo-router',
+        'expo-font',
+        'expo-secure-store',
+        'expo-sqlite',
+        ['expo-splash-screen', { image: './assets/splash.png', imageWidth: 160, backgroundColor: '#F5F7F2' }],
+        [
+            'expo-location',
+            {
+                locationWhenInUsePermission: location,
+                locationAlwaysAndWhenInUsePermission:
+                    'Com o ecrã desligado, o james só usa a localização enquanto estás a gravar um percurso.',
+                isIosBackgroundLocationEnabled: true,
+                isAndroidForegroundServiceEnabled: true,
+                // Com o serviço em primeiro plano (a notificação da gravação) não é
+                // preciso pedir "Permitir sempre" no Android.
+                isAndroidBackgroundLocationEnabled: false,
+            },
+        ],
+        '@maplibre/maplibre-react-native',
+    ],
+    experiments: { typedRoutes: true, reactCompiler: true },
+};
+
+export default config;

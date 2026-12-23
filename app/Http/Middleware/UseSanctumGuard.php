@@ -15,8 +15,14 @@ class UseSanctumGuard
 {
     public function handle(Request $request, Closure $next): Response
     {
+        $default = Auth::getDefaultDriver();
         Auth::shouldUse('sanctum');
 
-        return $next($request);
+        try {
+            return $next($request);
+        } finally {
+            // Num processo que serve vários pedidos, o seguinte pode ser do site.
+            Auth::shouldUse($default);
+        }
     }
 }
