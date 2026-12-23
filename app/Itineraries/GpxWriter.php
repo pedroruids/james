@@ -11,8 +11,9 @@ class GpxWriter
 {
     /**
      * @param  list<array{name: string, type: string, coordinates: list<list<float>>}>  $tracks
+     * @param  bool  $creditOsm  traçado do OpenStreetMap: a ODbL pede atribuição e licença
      */
-    public function write(string $name, array $tracks): string
+    public function write(string $name, array $tracks, bool $creditOsm = false): string
     {
         $xml = new XMLWriter;
         $xml->openMemory();
@@ -26,6 +27,12 @@ class GpxWriter
 
         $xml->startElement('metadata');
         $xml->writeElement('name', $name);
+        if ($creditOsm) {
+            $xml->startElement('copyright');
+            $xml->writeAttribute('author', 'OpenStreetMap contributors');
+            $xml->writeElement('license', 'https://www.openstreetmap.org/copyright');
+            $xml->endElement();
+        }
         $xml->endElement();
 
         foreach ($tracks as $track) {

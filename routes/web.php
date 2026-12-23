@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\PoiModerationController;
+use App\Http\Controllers\CaminhoController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FeedController;
 use App\Http\Controllers\FeedInteractionController;
@@ -40,6 +41,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:240,1')
         ->name('tracks.editor.elevation');
     Route::post('tracks/editor', [TrackEditorController::class, 'store'])->name('tracks.editor.store');
+
+    // Caminhos de Santiago: criar a sua rota a partir do plano oficial.
+    Route::get('caminhos/{caminho}/fazer', [CaminhoController::class, 'start'])->name('caminhos.start');
+    Route::post('caminhos/{caminho}/fazer', [CaminhoController::class, 'store'])->middleware('throttle:20,1')->name('caminhos.store');
 
     // Rotas (vários tracks: etapas e opcionais) e o seu feed.
     Route::get('rotas/criar', [ItineraryController::class, 'create'])->name('itineraries.create');
@@ -97,6 +102,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('admin/pois/{poi}', [PoiModerationController::class, 'update'])->name('admin.pois.update');
     Route::patch('admin/pedidos/{claim}', [PoiModerationController::class, 'reviewClaim'])->name('admin.claims.update');
 });
+
+Route::get('caminhos', [CaminhoController::class, 'index'])->name('caminhos.index');
+Route::get('caminhos/{caminho}', [CaminhoController::class, 'show'])->name('caminhos.show');
+Route::get('caminhos/{caminho}/etapas/{day}', [CaminhoController::class, 'stage'])->whereNumber('day')->name('caminhos.stage');
 
 Route::get('rotas', [ItineraryController::class, 'index'])->name('itineraries.index');
 Route::get('rotas/{itinerary}', [ItineraryController::class, 'show'])->name('itineraries.show');

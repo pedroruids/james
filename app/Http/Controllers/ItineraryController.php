@@ -27,6 +27,7 @@ class ItineraryController extends Controller
     {
         $itineraries = Itinerary::query()
             ->visibleTo($request->user())
+            ->withoutOfficial()
             ->with('user:id,name')
             ->withTotals()
             ->withCount('seals')
@@ -52,8 +53,13 @@ class ItineraryController extends Controller
         return to_route('itineraries.edit', $itinerary);
     }
 
-    public function show(Request $request, Itinerary $itinerary, ShareLinkAccess $links): Response
+    public function show(Request $request, Itinerary $itinerary, ShareLinkAccess $links): Response|RedirectResponse
     {
+        // Os planos oficiais veem-se na página do Caminho.
+        if ($itinerary->caminho && $itinerary->mode) {
+            return to_route('caminhos.show', ['caminho' => $itinerary->caminho, 'modo' => $itinerary->mode->param()]);
+        }
+
         $links->grantFromRequest($itinerary);
         Gate::authorize('view', $itinerary);
 
@@ -150,7 +156,8 @@ class ItineraryController extends Controller
             ];
         }
 
-        $gpx = $writer->write($itinerary->name, $tracks);
+        $fromOsm = $itinerary->caminho_id !== null || $itinerary->source_itinerary_id !== null;
+        $gpx = $writer->write($itinerary->name, $tracks, creditOsm: $fromOsm);
 
         return response($gpx, 200, [
             'Content-Type' => 'application/gpx+xml',
@@ -188,11 +195,13 @@ class ItineraryController extends Controller
             'activity_type' => ['required', Rule::enum(ActivityType::class)],
             'visibility' => ['required', Rule::enum(ItineraryVisibility::class)],
             'feed_visibility' => ['sometimes', Rule::enum(FeedVisibility::class)],
+            'starts_on' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
         ], attributes: [
             'name' => 'nome',
             'activity_type' => 'atividade',
             'visibility' => 'visibilidade',
             'feed_visibility' => 'quem vê o feed',
+            'starts_on' => 'data de início',
         ]);
     }
 }

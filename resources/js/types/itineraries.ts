@@ -100,6 +100,8 @@ export type ItinerarySummary = {
     visibility: ItineraryVisibility;
     feed_visibility: FeedVisibility;
     user: { id: number; name: string } | null;
+    /** AAAA-MM-DD */
+    starts_on: string | null;
     created_at: string | null;
 };
 

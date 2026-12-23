@@ -6,6 +6,7 @@ use App\Enums\ActivityType;
 use App\Enums\FeedVisibility;
 use App\Enums\ItineraryVisibility;
 use App\Enums\MemberRole;
+use App\Enums\TravelMode;
 use App\Models\Concerns\HasRatings;
 use App\Models\Concerns\HasSeals;
 use Database\Factories\ItineraryFactory;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -32,8 +34,12 @@ use Illuminate\Support\Str;
  * @property ItineraryVisibility $visibility
  * @property FeedVisibility $feed_visibility
  * @property string|null $share_token
+ * @property int|null $caminho_id
+ * @property TravelMode|null $mode
+ * @property int|null $source_itinerary_id
+ * @property Carbon|null $starts_on
  */
-#[Fillable(['name', 'description', 'activity_type', 'visibility', 'feed_visibility'])]
+#[Fillable(['name', 'description', 'activity_type', 'visibility', 'feed_visibility', 'starts_on'])]
 #[Hidden(['share_token'])]
 class Itinerary extends Model
 {
@@ -93,6 +99,8 @@ class Itinerary extends Model
             'activity_type' => ActivityType::class,
             'visibility' => ItineraryVisibility::class,
             'feed_visibility' => FeedVisibility::class,
+            'mode' => TravelMode::class,
+            'starts_on' => 'date',
         ];
     }
 
@@ -102,6 +110,36 @@ class Itinerary extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * O Caminho de que esta rota é o plano oficial.
+     *
+     * @return BelongsTo<Caminho, $this>
+     */
+    public function caminho(): BelongsTo
+    {
+        return $this->belongsTo(Caminho::class);
+    }
+
+    /**
+     * Plano oficial de que esta rota é cópia.
+     *
+     * @return BelongsTo<Itinerary, $this>
+     */
+    public function source(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'source_itinerary_id');
+    }
+
+    /**
+     * Rotas dos utilizadores: os planos oficiais têm a secção Caminhos.
+     *
+     * @param  Builder<Itinerary>  $query
+     */
+    public function scopeWithoutOfficial(Builder $query): void
+    {
+        $query->whereNull('itineraries.caminho_id');
     }
 
     /**

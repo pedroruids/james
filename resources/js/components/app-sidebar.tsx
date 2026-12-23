@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    Footprints,
     LayoutGrid,
     Map,
     MapPin,
@@ -25,6 +26,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard, feed } from '@/routes';
+import { index as caminhosIndex } from '@/routes/caminhos';
 import { index as itinerariesIndex } from '@/routes/itineraries';
 import { create as createTrack, index as tracksIndex } from '@/routes/tracks';
 import type { NavItem } from '@/types';
@@ -39,6 +41,11 @@ const mainNavItems: NavItem[] = [
         title: 'Feed',
         href: feed(),
         icon: Rss,
+    },
+    {
+        title: 'Caminhos de Santiago',
+        href: caminhosIndex(),
+        icon: Footprints,
     },
     {
         title: 'Explorar trilhos',

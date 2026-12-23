@@ -15,6 +15,7 @@ type Props = {
         activity_type?: string;
         visibility?: string;
         feed_visibility?: string;
+        starts_on?: string | null;
     };
 };
 
@@ -84,6 +85,17 @@ export function ItinerarySettingsFields({
                     </select>
                     <InputError message={errors.feed_visibility} />
                 </div>
+            </div>
+
+            <div className="grid gap-2 sm:max-w-56">
+                <Label htmlFor="starts_on">Data de início (opcional)</Label>
+                <Input
+                    id="starts_on"
+                    name="starts_on"
+                    type="date"
+                    defaultValue={defaults.starts_on ?? ''}
+                />
+                <InputError message={errors.starts_on} />
             </div>
 
             <div className="grid gap-2">
