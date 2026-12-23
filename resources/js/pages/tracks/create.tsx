@@ -1,4 +1,4 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import TrackController from '@/actions/App/Http/Controllers/TrackController';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { create, index } from '@/routes/tracks';
+import { create, index, strava } from '@/routes/tracks';
 import type { SelectOption } from '@/types';
 
 type Props = {
@@ -24,8 +24,19 @@ export default function TrackCreate({ activityTypes, maxUploadKb }: Props) {
             <div className="max-w-xl space-y-6 p-4">
                 <Heading
                     title="Carregar trilho"
-                    description={`GPX ou FIT (Garmin, Wahoo, Karoo...), até ${Math.round(maxUploadKb / 1024)} MB.`}
+                    description={`GPX, FIT ou TCX (Garmin, Wahoo, Karoo...), até ${Math.round(maxUploadKb / 1024)} MB.`}
                 />
+
+                <p className="text-sm text-muted-foreground">
+                    Tens os trilhos no Strava?{' '}
+                    <Link
+                        href={strava()}
+                        className="font-medium text-forest hover:underline"
+                    >
+                        Importa o arquivo da tua conta
+                    </Link>{' '}
+                    de uma só vez.
+                </p>
 
                 <Form {...TrackController.store.form()} className="space-y-6">
                     {({ processing, errors, progress }) => (
@@ -36,7 +47,7 @@ export default function TrackCreate({ activityTypes, maxUploadKb }: Props) {
                                     id="file"
                                     name="file"
                                     type="file"
-                                    accept=".gpx,.fit"
+                                    accept=".gpx,.fit,.tcx"
                                     required
                                 />
                                 {progress && (

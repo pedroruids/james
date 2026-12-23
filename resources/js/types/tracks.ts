@@ -12,7 +12,7 @@ export type Track = {
     activity_type: string;
     activity_label: string;
     visibility: 'public' | 'private';
-    source_format: 'gpx' | 'fit';
+    source_format: 'gpx' | 'fit' | 'tcx';
     points_count: number;
     distance_m: number;
     elevation_gain_m: number | null;

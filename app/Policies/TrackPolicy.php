@@ -19,6 +19,11 @@ class TrackPolicy
         return $this->view($user, $track) && $user->id !== $track->user_id;
     }
 
+    public function update(User $user, Track $track): bool
+    {
+        return $user->id === $track->user_id;
+    }
+
     public function delete(User $user, Track $track): bool
     {
         return $user->id === $track->user_id;

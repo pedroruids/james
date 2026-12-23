@@ -39,6 +39,9 @@
 - Carimbos (o "gosto" do james): tabela `seals` polimórfica (morph map `entry`, `comment`, `itinerary`, `track`), trait `HasSeals`
   (`withSeals($user)`, `toggleSeal`, `sealSummary`), `SealController` e ability `seal` nas policies (não se carimba o que é seu).
   Aviso `App\Notifications\SealReceived` (kind `seal`). Frontend: `components/seal-button.tsx`. Não confundir com `pois.stamps`.
+- Importar do Strava (`/tracks/importar/strava`, `StravaImportController`): o zip da conta abre-se no browser (`lib/zip.ts`, `lib/strava-archive.ts`)
+  e cada atividade vai num pedido. Entram privadas e fora do feed; `TrackController::update` cria a entrada quando são publicadas.
+  `client_ref` = uuid5 do endereço da atividade, para não duplicar. Não usar a API do Strava para mostrar dados a outros utilizadores.
 - API (`routes/api.php`): leitura pública com token opcional (`UseSanctumGuard`), o resto `auth:sanctum` + `verified`. Entrar em
   `Api\AuthController` (2FA com `code`). Comentar e carimbar passam por `App\Itineraries\FeedActions`, no site e na app.
   `tracks.client_ref` (uuid da gravação) evita trilhos duplicados quando a app reenvia.
