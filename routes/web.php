@@ -9,6 +9,7 @@ use App\Http\Controllers\ItineraryController;
 use App\Http\Controllers\ItineraryEntryController;
 use App\Http\Controllers\ItineraryLegController;
 use App\Http\Controllers\ItinerarySharingController;
+use App\Http\Controllers\ItineraryStagesController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PoiController;
 use App\Http\Controllers\RatingController;
@@ -64,6 +65,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('rotas/criar', [ItineraryController::class, 'create'])->name('itineraries.create');
     Route::post('rotas', [ItineraryController::class, 'store'])->name('itineraries.store');
     Route::get('rotas/{itinerary}/planear', [ItineraryController::class, 'edit'])->name('itineraries.edit');
+    // Ajustar as etapas: onde acaba cada dia, à mão ou a partir de onde se dorme.
+    Route::get('rotas/{itinerary}/etapas', [ItineraryStagesController::class, 'edit'])->name('itineraries.stages.edit');
+    Route::put('rotas/{itinerary}/etapas', [ItineraryStagesController::class, 'update'])
+        ->middleware('throttle:20,1')
+        ->name('itineraries.stages.update');
     Route::patch('rotas/{itinerary}', [ItineraryController::class, 'update'])->name('itineraries.update');
     Route::delete('rotas/{itinerary}', [ItineraryController::class, 'destroy'])->name('itineraries.destroy');
 
