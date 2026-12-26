@@ -25,9 +25,6 @@ use Inertia\Response;
  */
 class TrackSplitController extends Controller
 {
-    /** Pontos que chegam para desenhar o mapa e o perfil. */
-    private const MAX_SAMPLES = 6000;
-
     public function __construct(
         private readonly StagePlanner $planner,
         private readonly TrackSplitter $splitter,
@@ -67,7 +64,7 @@ class TrackSplitController extends Controller
                 'name' => $track->name,
                 'author' => $mine ? null : $track->user->name,
                 'has_elevation' => $track->elevation_gain_m !== null,
-                'samples' => $profile->sampled(self::MAX_SAMPLES),
+                'samples' => $profile->sampled(StagePlanner::MAX_SAMPLES),
             ],
             'lodgings' => fn () => $lodgings,
             'maxDays' => fn () => $this->planner->maxDays($profile),

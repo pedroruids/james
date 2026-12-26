@@ -7,10 +7,8 @@ use App\Models\Track;
 use App\Models\User;
 use App\Support\Memory;
 use App\Tracks\Editor\TrackComposer;
-use App\Tracks\Editor\TrackSlice;
 use App\Tracks\Editor\TrackSlicer;
 use App\Tracks\TrackParseException;
-use App\Tracks\TrackPoint;
 use App\Tracks\TrackProfile;
 use Illuminate\Support\Facades\DB;
 
@@ -68,7 +66,9 @@ class TrackSplitter
                 $to = $index === count($ends) - 1 ? 1.0 : $profile->fractionAt($end['distance_m']);
                 $name = "{$fromName} → {$end['name']}";
 
-                $stage = $this->composer->composeSlices($user, [$this->slice($track, $from, $to)], [
+                $stage = $this->composer->composeSlices($user, [
+                    RouteLine::withRealElevation($track, $this->slicer->sliceFractions($track, $from, $to)),
+                ], [
                     'name' => "{$itinerary->name} · {$name}",
                     'activity_type' => $itinerary->activity_type->value,
                     'visibility' => $itinerary->visibility->forTracks()->value,
@@ -88,26 +88,5 @@ class TrackSplitter
 
             return $itinerary;
         });
-    }
-
-    /**
-     * Na base, um trilho sem altitude tem zeros: sem isto as etapas passavam
-     * a dizer que estão ao nível do mar.
-     */
-    private function slice(Track $track, float $from, float $to): TrackSlice
-    {
-        $slice = $this->slicer->sliceFractions($track, $from, $to);
-
-        if ($track->elevation_gain_m !== null) {
-            return $slice;
-        }
-
-        return new TrackSlice(
-            $slice->trackId,
-            $slice->fromFraction,
-            $slice->toFraction,
-            array_map(fn (TrackPoint $p) => new TrackPoint(lat: $p->lat, lon: $p->lon), $slice->points),
-            $slice->distanceM,
-        );
     }
 }

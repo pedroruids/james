@@ -2,6 +2,7 @@ import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowDown,
     ArrowUp,
+    BedDouble,
     Download,
     Eye,
     Merge,
@@ -15,6 +16,7 @@ import {
 import { useMemo, useState } from 'react';
 import ItineraryController from '@/actions/App/Http/Controllers/ItineraryController';
 import ItineraryLegController from '@/actions/App/Http/Controllers/ItineraryLegController';
+import ItineraryStagesController from '@/actions/App/Http/Controllers/ItineraryStagesController';
 import TrackEditorController from '@/actions/App/Http/Controllers/TrackEditorController';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
 import { FeedComposer } from '@/components/feed-composer';
@@ -110,6 +112,17 @@ export default function ItineraryPlanner({
                         >
                             <Settings /> Definições
                         </Button>
+                        {totals.stages > 0 && (
+                            <Button variant="outline" size="sm" asChild>
+                                <Link
+                                    href={ItineraryStagesController.edit.url(
+                                        itinerary.slug,
+                                    )}
+                                >
+                                    <BedDouble /> Ajustar etapas
+                                </Link>
+                            </Button>
+                        )}
                         <Button
                             variant="outline"
                             size="sm"
