@@ -7,6 +7,7 @@ use App\Http\Controllers\FeedController;
 use App\Http\Controllers\FeedInteractionController;
 use App\Http\Controllers\ItineraryController;
 use App\Http\Controllers\ItineraryEntryController;
+use App\Http\Controllers\ItineraryExtensionController;
 use App\Http\Controllers\ItineraryLegController;
 use App\Http\Controllers\ItineraryPlanController;
 use App\Http\Controllers\ItinerarySharingController;
@@ -72,6 +73,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('rotas/{itinerary}/etapas', [ItineraryStagesController::class, 'update'])
         ->middleware('throttle:20,1')
         ->name('itineraries.stages.update');
+    // Adicionar etapas: continuar, ou começar antes, por um Caminho.
+    Route::get('rotas/{itinerary}/etapas/adicionar', [ItineraryExtensionController::class, 'index'])->name('itineraries.extension.index');
+    Route::get('rotas/{itinerary}/etapas/adicionar/tracado', [ItineraryExtensionController::class, 'preview'])->name('itineraries.extension.preview');
+    Route::post('rotas/{itinerary}/etapas/adicionar', [ItineraryExtensionController::class, 'store'])
+        ->middleware('throttle:20,1')
+        ->name('itineraries.extension.store');
     // Plano dos dias: onde dormir (com lembrete para reservar), comer e o que visitar.
     Route::get('rotas/{itinerary}/plano', [ItineraryPlanController::class, 'show'])->name('itineraries.plan');
     Route::get('rotas/{itinerary}/plano.ics', [ItineraryPlanController::class, 'calendar'])->name('itineraries.plan.calendar');

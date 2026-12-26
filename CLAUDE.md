@@ -18,6 +18,9 @@
 - Ajustar as etapas de uma rota (`/rotas/{slug}/etapas`, `ItineraryStagesController`): `RouteLine` junta as etapas numa linha só, `StageAdjuster` guarda
   (etapas iguais ficam com o mesmo trilho; notas e variantes passam para a etapa certa). A página e a de dividir usam `components/stage-editor.tsx`;
   `balanceCuts` em `lib/stage-split.ts` segue as regras do `StagePlanner::cuts()`.
+- Adicionar e remover etapas (`/rotas/{slug}/etapas/adicionar`, `ItineraryExtensionController`): `RouteExtender` vê que planos oficiais do mesmo modo passam a menos de 1 km
+  da ponta da rota e encadeia Caminhos (Santiago para Finisterra). Uma ponta a meio de uma etapa passa a ser essa etapa inteira, se ninguém lá dorme. `beyond()` dá os destinos
+  depois do fim de um Caminho a "Planear a minha rota". Frontend: `components/route-stages.tsx`; `LegsMap` com `preview` mostra um sítio antes de o escolher.
 - Plano dos dias (`/rotas/{slug}/plano`, `ItineraryPlanController`, `App\Itineraries\DayPlan`): paragens em `itinerary_stops` (`StopKind` sleep|eat|visit, com ou sem POI,
   `booking` todo|done, `remind_on`). Só o dono e os convidados as veem (`viewPlan`), por isso não vão em `ItineraryPresenter::full()`. Quem mexer nas etapas chama
   `StopPlacer::place()`. Lembretes: `james:lembretes` (agendado de hora a hora; precisa do cron `schedule:run`) e `.ics` (`PlanCalendar`).

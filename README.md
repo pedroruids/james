@@ -150,6 +150,9 @@ Em cada Caminho, "Planear a minha rota" escolhe onde começar e acabar (terra do
 uma morada fora do Caminho), os dias e a data de partida, e cria uma cópia privada. Quem parte de fora do
 Caminho precisa do BRouter para ter a ligação até ao traçado; sem ele, a rota começa no ponto de entrada.
 
+O fim pode ser noutro Caminho que comece onde este acaba (de Santiago até Finisterra). Numa rota já feita,
+"Adicionar etapas" continua-a, ou começa-a antes, por um Caminho que passe na ponta; "Remover etapa" tira um dia.
+
 Em `/rotas/{slug}/plano` marca-se, dia a dia, onde dormir, comer e visitar, com sítios do james ou próprios.
 Só o dono e os convidados o veem. As reservas fazem-se fora do james: o lembrete aparece em `/avisos` e no
 ficheiro `.ics` para o calendário. Os avisos saem de `james:lembretes`, agendado de hora a hora, e por isso

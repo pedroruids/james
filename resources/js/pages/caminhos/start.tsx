@@ -4,14 +4,16 @@ import { useEffect, useMemo, useState } from 'react';
 import InputError from '@/components/input-error';
 import { selectClass } from '@/components/itinerary-settings-fields';
 import { LegsMap } from '@/components/legs-map';
+import type { MapPlace } from '@/components/legs-map';
 import { ModeSwitch } from '@/components/mode-switch';
 import { PlacePicker } from '@/components/place-picker';
-import type { RoutePlace } from '@/components/place-picker';
+import type { BeyondPlace, RoutePlace } from '@/components/place-picker';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { useSmallScreen } from '@/hooks/use-small-screen';
 import { formatDistance, formatDuration } from '@/lib/format';
 import { travelMinutes } from '@/lib/itinerary';
 import {
@@ -38,6 +40,8 @@ type Props = {
     samples: TrackSample[];
     /** Início, fins de etapa e fim do plano oficial. */
     places: RoutePlace[];
+    /** Para onde se pode continuar depois do fim. */
+    beyond: BeyondPlace[];
     dailyMinutes: number;
     /** O servidor sabe calcular o caminho de um ponto qualquer até ao Caminho. */
     canLink: boolean;
@@ -52,6 +56,10 @@ type LonLat = [number, number];
 const ON_ROUTE_M = 1000;
 /** O mais curto que uma rota pode ser (m), como no servidor. */
 const MIN_ROUTE_M = 500;
+/** Um destino a menos disto (m) de uma terra é essa terra. */
+const SAME_PLACE_M = 10000;
+/** Mais longe do que isto (m) do Caminho, o ponto mais perto já não diz nada. */
+const NEARBY_M = 10000;
 
 export default function CaminhoStart(props: Props) {
     // Cada modo tem o seu traçado: ao mudar, a escolha recomeça.
@@ -63,6 +71,7 @@ function Planner({
     mode,
     samples,
     places,
+    beyond,
     dailyMinutes,
     canLink,
     maxDays,
@@ -73,6 +82,12 @@ function Planner({
     const [to, setTo] = useState<RoutePlace>(places[places.length - 1]);
     /** Partida fora do Caminho; `from` é então onde se entra nele. */
     const [away, setAway] = useState<Place | null>(null);
+    /** Destino depois do fim deste Caminho; `to` é então o fim dele. */
+    const [further, setFurther] = useState<BeyondPlace | null>(null);
+    /** Sítio em que se está na lista, ainda por escolher. */
+    const [browsing, setBrowsing] = useState<MapPlace | null>(null);
+    /** Destino pedido fora do Caminho: fica à vista no mapa. */
+    const [asked, setAsked] = useState<Place | null>(null);
     const [endNote, setEndNote] = useState<string | null>(null);
     const [marking, setMarking] = useState<'start' | 'end'>('start');
     const [days, setDays] = useState<number | null>(null);
@@ -104,10 +119,40 @@ function Planner({
     // A Compostela conta os últimos quilómetros até Santiago.
     const reachesEnd = total - to.distance_m < ON_ROUTE_M;
 
+    const fromCaminho = (place: Point) => {
+        const { gap } = closest(samples, place);
+
+        return gap <= ON_ROUTE_M
+            ? 'no Caminho'
+            : `a ${formatDistance(gap)} do Caminho`;
+    };
+
+    const pickBeyond = (place: BeyondPlace) => {
+        setTo(places[places.length - 1]);
+        setFurther(place);
+        setAsked(null);
+        setEndNote(
+            `Vais até ${places[places.length - 1].name} e continuas pelo ${place.caminho}: mais ${formatDistance(place.distance_m)}, em ${place.stages} ${place.stages === 1 ? 'etapa' : 'etapas'}.`,
+        );
+    };
+
     const pickElsewhere = (which: 'start' | 'end', place: Place) => {
         const { distance, gap } = closest(samples, place);
 
-        if (which === 'end') {
+        const past = beyond
+            .filter((b) => metres(b, place) < Math.min(SAME_PLACE_M, gap / 2))
+            .sort((a, b) => metres(a, place) - metres(b, place))[0];
+
+        if (which === 'end' && past) {
+            pickBeyond(past);
+        } else if (which === 'end' && gap > NEARBY_M) {
+            setAsked(place);
+            setEndNote(
+                `${place.name} fica a ${formatDistance(gap)} deste Caminho, em linha reta. Escolhe um fim mais perto; depois podes adicionar etapas à rota.`,
+            );
+        } else if (which === 'end') {
+            setFurther(null);
+            setAsked(gap > ON_ROUTE_M ? place : null);
             setTo({
                 name: gap <= ON_ROUTE_M ? place.name : `Perto de ${place.name}`,
                 distance_m: distance,
@@ -139,6 +184,8 @@ function Planner({
         if (marking === 'end') {
             // Um clique ao lado da linha quer dizer aquele ponto dela.
             setEndNote(null);
+            setFurther(null);
+            setAsked(null);
             setTo({ name, distance_m: distance });
         } else {
             pickElsewhere('start', {
@@ -157,6 +204,7 @@ function Planner({
                 start_name: from.name,
                 end_m: Math.round(to.distance_m * 10) / 10,
                 end_name: to.name,
+                beyond: further?.key ?? null,
                 link:
                     away && link.line
                         ? {
@@ -175,9 +223,38 @@ function Planner({
         );
 
     const legs = useMemo(
-        () => mapLegs(samples, from.distance_m, to.distance_m, away, link.line),
-        [samples, from, to, away, link.line],
+        () =>
+            mapLegs(
+                samples,
+                from.distance_m,
+                to.distance_m,
+                away,
+                link.line,
+                further?.line ?? null,
+            ),
+        [samples, from, to, away, link.line, further],
     );
+
+    const end = further ?? pointAt(samples, to.distance_m);
+    const map = (
+        <LegsMap
+            legs={legs}
+            highlightedId={LEG.chosen}
+            entries={[
+                {
+                    id: 1,
+                    ...(away ?? pointAt(samples, from.distance_m)),
+                    color: '#1e4634',
+                },
+                { id: 2, lat: end.lat, lon: end.lon, color: '#b4501c' },
+            ]}
+            preview={browsing ?? asked}
+            onMapClick={mark}
+            className="h-full overflow-hidden rounded-xl border"
+        />
+    );
+    // No telemóvel o mapa fica muito abaixo: um pequeno mostra logo a escolha.
+    const small = useSmallScreen();
 
     return (
         <>
@@ -228,11 +305,15 @@ function Planner({
                                 onPickElsewhere={(p) =>
                                     pickElsewhere('start', p)
                                 }
+                                onPreview={setBrowsing}
+                                describe={fromCaminho}
+                                locate={(p) => pointAt(samples, p.distance_m)}
                             />
                             <InputError
                                 message={errors.start_m ?? errors.link}
                             />
 
+                            {away && small && <div className="h-56">{map}</div>}
                             {away && nearest && (
                                 <div className="grid gap-2 rounded-xl border border-caminho bg-caminho/10 p-3 text-sm">
                                     <p>
@@ -298,19 +379,29 @@ function Planner({
                             <Label htmlFor="fim">Até onde vais?</Label>
                             <PlacePicker
                                 id="fim"
-                                value={to.name}
+                                value={further?.name ?? to.name}
                                 places={places.slice(1)}
+                                beyond={beyond}
+                                onPickBeyond={pickBeyond}
                                 near={pointAt(samples, to.distance_m)}
                                 onPickRoute={(place) => {
                                     setEndNote(null);
+                                    setFurther(null);
+                                    setAsked(null);
                                     setTo(place);
                                 }}
                                 onPickElsewhere={(p) => pickElsewhere('end', p)}
+                                onPreview={setBrowsing}
+                                describe={fromCaminho}
+                                locate={(p) => pointAt(samples, p.distance_m)}
                             />
                             {endNote && (
                                 <p className="text-sm text-muted-foreground">
                                     {endNote}
                                 </p>
+                            )}
+                            {small && (further || asked) && (
+                                <div className="h-56">{map}</div>
                             )}
                             <InputError
                                 message={
@@ -378,6 +469,13 @@ function Planner({
                                     </span>
                                 </div>
                             )}
+                            {days !== null && further && (
+                                <p className="text-sm text-muted-foreground">
+                                    Estes dias são até {to.name}. Depois
+                                    juntam-se as {further.stages} do{' '}
+                                    {further.caminho}.
+                                </p>
+                            )}
                             <InputError message={errors.days} />
                         </fieldset>
 
@@ -400,14 +498,18 @@ function Planner({
                             aria-live="polite"
                         >
                             <p className="font-display text-xl font-bold">
-                                {formatDistance(onCaminho + linkM)}
+                                {formatDistance(
+                                    onCaminho +
+                                        linkM +
+                                        (further?.distance_m ?? 0),
+                                )}
                                 {days !== null &&
-                                    ` · ${days} ${days === 1 ? 'dia' : 'dias'}`}
+                                    ` · ${days + (further?.stages ?? 0)} ${days + (further?.stages ?? 0) === 1 ? 'dia' : 'dias'}`}
                             </p>
                             <p className="text-sm text-muted-foreground">
                                 {link.line
                                     ? `${formatDistance(linkM)} até ao Caminho e ${formatDistance(onCaminho)} nele.`
-                                    : `De ${from.name} a ${to.name}.`}
+                                    : `De ${from.name} a ${further?.name ?? to.name}.`}
                             </p>
                             {minimum && reachesEnd && valid && (
                                 <p className="text-sm text-muted-foreground">
@@ -464,25 +566,7 @@ function Planner({
                             storageKey="caminho-start"
                             defaultHeight="max(360px, 70vh)"
                         >
-                            <LegsMap
-                                legs={legs}
-                                highlightedId={LEG.chosen}
-                                entries={[
-                                    {
-                                        id: 1,
-                                        ...(away ??
-                                            pointAt(samples, from.distance_m)),
-                                        color: '#1e4634',
-                                    },
-                                    {
-                                        id: 2,
-                                        ...pointAt(samples, to.distance_m),
-                                        color: '#b4501c',
-                                    },
-                                ]}
-                                onMapClick={mark}
-                                className="h-full overflow-hidden rounded-xl border"
-                            />
+                            {map}
                         </ResizableMapFrame>
                     </div>
                 </div>
@@ -637,7 +721,7 @@ function lineLength(line: LonLat[]): number {
         );
 }
 
-const LEG = { before: 1, chosen: 2, after: 3, link: 4 } as const;
+const LEG = { before: 1, chosen: 2, after: 3, link: 4, further: 5 } as const;
 
 /** O Caminho todo esbatido, a parte escolhida a amarelo e a ligação tracejada. */
 function mapLegs(
@@ -646,6 +730,7 @@ function mapLegs(
     to: number,
     away: Place | null,
     link: LonLat[] | null,
+    further: LonLat[] | null,
 ): ItineraryLeg[] {
     const total = totalDistance(samples);
     const entry = pointAt(samples, from);
@@ -676,6 +761,9 @@ function mapLegs(
     add(LEG.before, 'stage', from > 0 ? lineBetween(samples, 0, from) : []);
     add(LEG.after, 'stage', to < total ? lineBetween(samples, to, total) : []);
     add(LEG.chosen, 'stage', to > from ? lineBetween(samples, from, to) : []);
+
+    // O que se segue por outro Caminho, a tracejado.
+    add(LEG.further, 'optional', further ?? []);
 
     if (away) {
         // Sem caminho calculado, só a reta: mostra de que lado se vem.

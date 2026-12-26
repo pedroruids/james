@@ -65,7 +65,12 @@ export default function ItineraryPlanner({
     const [selectedId, setSelectedId] = useState<number | null>(
         itinerary.legs[0]?.id ?? null,
     );
-    const [adding, setAdding] = useState(itinerary.legs.length === 0);
+    const [adding, setAdding] = useState(
+        () =>
+            itinerary.legs.length === 0 ||
+            (typeof window !== 'undefined' &&
+                new URLSearchParams(window.location.search).has('juntar')),
+    );
     const [showSettings, setShowSettings] = useState(false);
     const [draftPoint, setDraftPoint] = useState<Point | null>(null);
     const [onlySelected, setOnlySelected] = useState(true);
