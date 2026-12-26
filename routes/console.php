@@ -115,6 +115,7 @@ Artisan::command('james:pois-osm {rota : Slug da rota}
 
     $distance = is_numeric($this->option('distancia')) ? (float) $this->option('distancia') : 300.0;
     $stats = $importer->import($features, $itinerary, $distance);
+    $source->forget($itinerary);
 
     $this->info(sprintf(
         '%d POIs novos, %d atualizados (%d longe do traçado, %d elementos sem interesse).',

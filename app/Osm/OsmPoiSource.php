@@ -8,6 +8,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 /**
@@ -31,6 +32,12 @@ class OsmPoiSource
     /** Espera máxima (s) entre tentativas, mesmo que o Retry-After peça mais. */
     private const MAX_WAIT_S = 300;
 
+    /** Pasta (disco local) com as respostas do Overpass já recebidas, uma por etapa. */
+    private const CACHE = 'osm-overpass';
+
+    /** Dias durante os quais uma resposta guardada ainda serve. */
+    private const CACHE_DAYS = 7;
+
     /** Etiquetas que interessam (para o Overpass). */
     private const FILTERS = [
         'tourism~"^(hostel|guest_house|hotel|motel|apartment|camp_site|viewpoint|museum)$"',
@@ -48,6 +55,9 @@ class OsmPoiSource
     ) {}
 
     /**
+     * Cada etapa recebida fica guardada em disco: se o Overpass falhar a meio,
+     * a tentativa seguinte só pede as que faltam. `forget()` apaga-as no fim.
+     *
      * @param  (Closure(string): void)|null  $progress
      * @return list<OsmFeature>
      */
@@ -55,19 +65,64 @@ class OsmPoiSource
     {
         $features = [];
 
-        foreach ($this->legBoxes($itinerary) as $i => [$s, $w, $n, $e]) {
+        foreach ($this->overpassQueries($itinerary) as $i => $query) {
             $progress?->__invoke('Etapa '.($i + 1).'…');
-            $box = sprintf('%.5F,%.5F,%.5F,%.5F', $s, $w, $n, $e);
-            $parts = implode('', array_map(fn (string $f) => "nwr[{$f}]({$box});", self::FILTERS));
+            $xml = $this->cached($query);
 
-            $response = $this->send(fn () => Http::timeout(180)->withUserAgent(self::USER_AGENT)->asForm()
-                ->post($this->overpassUrl, ['data' => "[out:xml][timeout:120];({$parts});out center tags;"]), $progress);
+            if ($xml === null) {
+                $response = $this->send(fn () => Http::timeout(180)->withUserAgent(self::USER_AGENT)->asForm()
+                    ->post($this->overpassUrl, ['data' => $query]), $progress);
+                $xml = $this->body($response, 'Overpass');
 
-            array_push($features, ...OsmFeature::fromXml($this->body($response, 'Overpass')));
-            $this->pause();
+                // Sem tempo ou memória, o Overpass responde 200 com os dados a meio e um aviso.
+                if (preg_match('~<remark>\s*(runtime error[^<]*)~', $xml, $m) === 1) {
+                    throw new RuntimeException('Overpass: '.trim($m[1]).'.');
+                }
+
+                Storage::disk('local')->put($this->cachePath($query), $xml);
+                $this->pause();
+            }
+
+            array_push($features, ...OsmFeature::fromXml($xml));
         }
 
         return $features;
+    }
+
+    /** Apaga as respostas do Overpass guardadas para esta rota (já importadas). */
+    public function forget(Itinerary $itinerary): void
+    {
+        Storage::disk('local')->delete(array_map($this->cachePath(...), $this->overpassQueries($itinerary)));
+    }
+
+    /**
+     * Um pedido ao Overpass por etapa.
+     *
+     * @return list<string>
+     */
+    private function overpassQueries(Itinerary $itinerary): array
+    {
+        return array_map(function (array $leg) {
+            $box = sprintf('%.5F,%.5F,%.5F,%.5F', ...$leg);
+            $parts = implode('', array_map(fn (string $f) => "nwr[{$f}]({$box});", self::FILTERS));
+
+            return "[out:xml][timeout:120];({$parts});out center tags;";
+        }, $this->legBoxes($itinerary));
+    }
+
+    private function cachePath(string $query): string
+    {
+        return self::CACHE.'/'.sha1($query).'.xml';
+    }
+
+    private function cached(string $query): ?string
+    {
+        $disk = Storage::disk('local');
+        $path = $this->cachePath($query);
+
+        return $disk->exists($path) && $disk->lastModified($path) > now()->subDays(self::CACHE_DAYS)->getTimestamp()
+            ? $disk->get($path)
+            : null;
     }
 
     /**
@@ -217,7 +272,7 @@ class OsmPoiSource
                 $progress?->__invoke("Serviço ocupado ({$response->status()}): nova tentativa daqui a {$wait} s…");
             } catch (ConnectionException $e) {
                 if ($attempt >= self::ATTEMPTS) {
-                    throw $e;
+                    throw new RuntimeException('Ligação falhou: '.$e->getMessage(), previous: $e);
                 }
 
                 $wait = $this->retryWait($attempt, '');

@@ -39,6 +39,7 @@
   No servidor, os Caminhos novos e os POIs à volta entram em segundo plano por `deploy/caminhos.sh` (juntar lá o slug, por ordem).
   Desvios de bicicleta em `database/data/caminhos/desvios`. Os por publicar estão em `em-preparacao.php`.
 - POIs do OSM: `php artisan james:pois-osm {rota}` (`App\Osm\OsmPoiSource`, `App\Pois\OsmPoiMapper`/`OsmPoiImporter`; origem `osm`, `source_ref`).
+  O Overpass falha muitas vezes: cada etapa recebida fica em `storage/app/private/osm-overpass` e a tentativa seguinte só pede as que faltam.
   Albergue = hostel/guest_house com sinal de peregrinos (`OsmPoiMapper::forPilgrims`); `pois.stamps` = carimba a credencial.
 - Donos de POIs: `pois.owner_id` + `poi_claims` (pedido → `PoiClaim::review()` pelo admin); `PoiPolicy::update/claim`.
 - Partilha de rotas: `itineraries.visibility` public|unlisted|private (`ItineraryVisibility`; unlisted abre com `?chave=share_token`,
