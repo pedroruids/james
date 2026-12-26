@@ -203,6 +203,19 @@ class DayPlanTest extends TestCase
         $this->post(route('itineraries.stops.end-day', [$this->itinerary, $last]))->assertSessionHasErrors('stop');
     }
 
+    public function test_another_place_to_sleep_goes_to_the_day_that_passes_there(): void
+    {
+        $chosen = $this->add(1, 'sleep', $this->poi('albergue', 41.04, 'Albergue'));
+        // Fica a 5,5 km do novo fim do dia 1, mas já é o dia 2 que lá passa.
+        $other = $this->add(1, 'sleep', $this->poi('albergue', 41.09, 'Outro'));
+
+        $this->post(route('itineraries.stops.end-day', [$this->itinerary, $chosen]))->assertSessionHasNoErrors();
+
+        $stages = $this->itinerary->stages()->get();
+        $this->assertSame($stages[0]->id, $chosen->refresh()->itinerary_track_id);
+        $this->assertSame($stages[1]->id, $other->refresh()->itinerary_track_id);
+    }
+
     public function test_stops_follow_the_stages_when_these_are_joined_or_removed(): void
     {
         $sleep = $this->add(2, 'sleep', $this->poi('albergue', 41.2));
