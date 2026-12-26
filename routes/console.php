@@ -1,5 +1,6 @@
 <?php
 
+use App\Itineraries\BookingReminders;
 use App\Itineraries\CaminhoImporter;
 use App\Models\Itinerary;
 use App\Models\User;
@@ -10,6 +11,7 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -124,3 +126,10 @@ Artisan::command('james:pois-osm {rota : Slug da rota}
 
     return 0;
 })->purpose('Importa do OpenStreetMap os POIs (albergues, fontes, igrejas...) à volta de uma rota');
+
+Artisan::command('james:lembretes', function (BookingReminders $reminders) {
+    $this->info("Lembretes enviados: {$reminders->send()}.");
+})->purpose('Avisa quem pediu para ser lembrado de reservar onde dormir');
+
+// De hora a hora: um lembrete marcado para hoje ainda chega hoje.
+Schedule::command('james:lembretes')->hourly()->between('8:00', '22:00')->timezone(BookingReminders::TIMEZONE)->withoutOverlapping();

@@ -18,6 +18,9 @@
 - Ajustar as etapas de uma rota (`/rotas/{slug}/etapas`, `ItineraryStagesController`): `RouteLine` junta as etapas numa linha só, `StageAdjuster` guarda
   (etapas iguais ficam com o mesmo trilho; notas e variantes passam para a etapa certa). A página e a de dividir usam `components/stage-editor.tsx`;
   `balanceCuts` em `lib/stage-split.ts` segue as regras do `StagePlanner::cuts()`.
+- Plano dos dias (`/rotas/{slug}/plano`, `ItineraryPlanController`, `App\Itineraries\DayPlan`): paragens em `itinerary_stops` (`StopKind` sleep|eat|visit, com ou sem POI,
+  `booking` todo|done, `remind_on`). Só o dono e os convidados as veem (`viewPlan`), por isso não vão em `ItineraryPresenter::full()`. Quem mexer nas etapas chama
+  `StopPlacer::place()`. Lembretes: `james:lembretes` (agendado de hora a hora; precisa do cron `schedule:run`) e `.ics` (`PlanCalendar`).
 - Leitores GPX/FIT em `app/Tracks/Parsers`, sem dependências externas. Testes em `tests/Unit/Tracks`;
   `tests/Support/FitFileBuilder.php` gera ficheiros FIT para testes.
 - As helpers de rotas do frontend (`resources/js/routes`, `resources/js/actions`) são geradas pelo Wayfinder no build.
@@ -29,7 +32,8 @@
   Encaixe: `App\Routing\BRouter` (`BROUTER_URL`; sem ele o editor desenha em reta). Testes com `Http::fake` e `tests/Support/GeoTiffBuilder.php`.
 - Caminhos de Santiago (secção `/caminhos`, `CaminhoController`, `App\Itineraries\CaminhoPresenter`): `Caminho` tem textos (`story`, `guide` por modo) e
   `caminho_points` (highlight|alert, com modo opcional); cada plano oficial é uma `Itinerary` com `caminho_id` + `mode` (`TravelMode` foot|bike), da conta do james.
-  Os planos oficiais não entram nas listas de rotas (`withoutOfficial()`). "Fazer este Caminho" = `PlanCopier` (cópia privada com `source_itinerary_id`, mesmos trilhos).
+  Os planos oficiais não entram nas listas de rotas (`withoutOfficial()`). "Planear a minha rota" = `PlanCopier` com um `PlanSpan` (de onde a onde em metros do plano,
+  e a ligação de quem parte de fora, por BRouter): cópia privada com `source_itinerary_id`; as etapas inteiras usam os mesmos trilhos, as cortadas ganham trilhos novos.
   Tudo vem de `database/data/caminhos/{slug}.php` via `php artisan james:caminho {slug}` (`CaminhoImporter`; `--conteudo` só textos e pontos). Não editar na base.
   O traçado sai de uma ou mais relações do OSM por `App\Osm\OsmRouteGraph` (caminho mais curto entre localidades). Textos e desvios partilhados em `_comum.php`.
   No servidor, os Caminhos novos e os POIs à volta entram em segundo plano por `deploy/caminhos.sh` (juntar lá o slug, por ordem).

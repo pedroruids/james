@@ -5,13 +5,18 @@ namespace Tests\Feature\Itineraries;
 use App\Enums\TravelMode;
 use App\Models\Caminho;
 use App\Models\Itinerary;
+use App\Models\ItineraryTrack;
 use App\Models\Poi;
 use App\Models\PoiCategory;
 use App\Models\Track;
 use App\Models\User;
+use App\Routing\BRouter;
 use Database\Seeders\PoiCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -147,24 +152,56 @@ class CaminhoPagesTest extends TestCase
         $this->get(route('caminhos.stage', ['teste', 9]))->assertNotFound();
     }
 
-    public function test_doing_a_caminho_creates_a_private_copy_from_the_chosen_stage(): void
+    /** Metros de um ponto da linha (latitude) desde o início do plano. */
+    private function at(float $lat): float
+    {
+        return ($lat - 41.0) * 111195;
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function create(array $overrides = []): TestResponse
+    {
+        return $this->post(route('caminhos.store', 'teste'), [
+            'modo' => 'pe', 'start_m' => 0, 'start_name' => 'A',
+            'end_m' => $this->at(41.3), 'end_name' => 'Santiago de Compostela', ...$overrides,
+        ]);
+    }
+
+    public function test_the_start_page_offers_the_places_of_the_caminho(): void
     {
         $this->caminho();
-        $user = User::factory()->create();
 
         $this->get(route('caminhos.start', 'teste'))->assertRedirect(route('login'));
-        $this->actingAs($user)->get(route('caminhos.start', 'teste'))->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('caminhos/start')->has('stages', 3));
+        $this->actingAs(User::factory()->create())->get(route('caminhos.start', 'teste'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('caminhos/start')
+                ->where('canLink', false)
+                ->has('places', 4)
+                ->where('places.0.name', 'A')
+                ->where('places.1.name', 'B')
+                ->where('places.1.distance_m', fn ($m) => abs($m - $this->at(41.1)) < 1)
+                ->where('places.3.name', 'D'));
+    }
 
-        $this->post(route('caminhos.store', 'teste'), ['modo' => 'pe', 'inicio' => 2, 'starts_on' => '2027-05-01']);
+    public function test_starting_at_the_end_of_a_stage_reuses_the_official_tracks(): void
+    {
+        $caminho = $this->caminho();
+        $user = User::factory()->create();
+        $official = $caminho->plan(TravelMode::Foot)?->legs()->pluck('track_id')->all();
+
+        $response = $this->actingAs($user)->create(['start_m' => $this->at(41.1), 'start_name' => 'B', 'starts_on' => '2027-05-01']);
 
         $copy = $user->itineraries()->sole();
+        $response->assertRedirect(route('itineraries.plan', $copy));
         $this->assertSame('Caminho de Teste desde B', $copy->name);
         $this->assertSame('private', $copy->visibility->value);
         $this->assertNull($copy->caminho_id);
         $this->assertSame('2027-05-01', $copy->starts_on?->toDateString());
         $this->assertSame(['B → C', 'C → D'], $copy->legs()->pluck('name')->all());
         $this->assertSame([1, 2], $copy->legs()->pluck('day')->all());
+        $this->assertSame(array_slice((array) $official, 1), $copy->legs()->pluck('track_id')->all());
 
         $this->get(route('itineraries.edit', $copy))->assertOk();
         $this->assertStringContainsString(
@@ -172,15 +209,110 @@ class CaminhoPagesTest extends TestCase
             (string) $this->get(route('itineraries.download', $copy))->assertOk()->getContent(),
         );
 
-        $this->post(route('caminhos.store', 'teste'), ['modo' => 'cavalo', 'inicio' => 1])->assertSessionHasErrors('modo');
-        $this->post(route('caminhos.store', 'teste'), ['modo' => 'pe', 'inicio' => 8])->assertNotFound();
+        $this->create(['modo' => 'cavalo'])->assertSessionHasErrors('modo');
+        $this->create(['start_m' => 20000, 'end_m' => 10000])->assertSessionHasErrors('end_m');
+    }
+
+    public function test_starting_and_ending_in_the_middle_of_stages_cuts_them(): void
+    {
+        Storage::fake(config('james.tracks_disk'));
+        $this->caminho();
+        $user = User::factory()->create();
+
+        // ~33 km ao todo; cada etapa tem ~11 km (2,5 h).
+        $this->actingAs($user)->create([
+            'start_m' => $this->at(41.05), 'start_name' => 'Meio', 'end_m' => $this->at(41.25), 'end_name' => 'Aldeia',
+        ])->assertSessionHasNoErrors();
+
+        $copy = $user->itineraries()->sole();
+        $this->assertSame('Caminho de Teste desde Meio até Aldeia', $copy->name);
+        // Os bocados que sobram são curtos: juntam-se ao dia do lado.
+        $this->assertSame(['Meio → Aldeia'], $copy->legs()->pluck('name')->all());
+        $this->assertEqualsWithDelta($this->at(41.2), $copy->legs()->firstOrFail()->track->distance_m, 20);
+    }
+
+    public function test_the_days_can_be_chosen(): void
+    {
+        Storage::fake(config('james.tracks_disk'));
+        $this->caminho();
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->create(['start_m' => $this->at(41.05), 'start_name' => 'Meio', 'days' => 5])->assertSessionHasNoErrors();
+
+        $legs = $user->itineraries()->sole()->legs()->with('track')->get();
+        $this->assertCount(5, $legs);
+        $this->assertEqualsWithDelta($this->at(41.25), $legs->sum('track.distance_m'), 30);
+        $this->assertLessThan(2500, $legs->max('track.distance_m') - $legs->min('track.distance_m'));
+
+        $this->create(['days' => 1])->assertSessionHasNoErrors();
+        $this->assertSame(1, $user->itineraries()->latest('id')->firstOrFail()->legs()->count());
+    }
+
+    public function test_starting_away_from_the_caminho_adds_the_way_there(): void
+    {
+        Storage::fake(config('james.tracks_disk'));
+        config(['services.brouter.url' => 'http://brouter.test']);
+        app()->forgetInstance(BRouter::class);
+        // ~10 km para oeste, até à linha.
+        Http::fake(['brouter.test/*' => Http::response(['features' => [['geometry' => ['coordinates' => [
+            [-8.48, 41.15, 80], [-8.55, 41.15, 60], [-8.6, 41.15, 30],
+        ]]]]])]);
+        $caminho = $this->caminho();
+        $plan = $caminho->plan(TravelMode::Foot);
+        $this->assertNotNull($plan);
+        $user = User::factory()->create();
+        $link = ['name' => 'Famalicão', 'from' => ['lat' => 41.15, 'lon' => -8.48], 'to' => ['lat' => 41.15, 'lon' => -8.6]];
+
+        $this->actingAs($user)
+            ->getJson(route('caminhos.link', ['teste', 'from' => $link['from'], 'to' => $link['to']]))
+            ->assertOk()->assertJsonCount(3, 'coordinates');
+
+        $this->create(['start_m' => $this->at(41.15), 'start_name' => 'Entrada', 'link' => $link])->assertSessionHasNoErrors();
+
+        $copy = $user->itineraries()->sole();
+        $legs = $copy->legs()->with('track.segments')->get();
+        $this->assertSame('Caminho de Teste desde Famalicão', $copy->name);
+        // A ligação e o resto da etapa cabem num dia; a última etapa é a oficial.
+        $this->assertSame(['Famalicão → C', 'C → D'], $legs->pluck('name')->all());
+        $this->assertEqualsWithDelta(10050 + $this->at(41.05), $legs[0]->track->distance_m, 60);
+        $this->assertSame(['drawn', 'reused'], $legs[0]->track->segments->pluck('kind')->all());
+        $this->assertSame($plan->legs()->get()->last()?->track_id, $legs[1]->track_id);
+    }
+
+    public function test_without_routing_the_way_there_is_refused(): void
+    {
+        $this->caminho();
+
+        $this->actingAs(User::factory()->create())
+            ->getJson(route('caminhos.link', ['teste', 'from' => ['lat' => 41, 'lon' => -8.5], 'to' => ['lat' => 41, 'lon' => -8.6]]))
+            ->assertUnprocessable()->assertJsonPath('message', 'O encaixe nos caminhos não está configurado.');
+        $this->create(['link' => ['name' => 'Longe', 'from' => ['lat' => 41, 'lon' => -8.5], 'to' => ['lat' => 41, 'lon' => -8.6]]])
+            ->assertSessionHasErrors('link');
+    }
+
+    public function test_variants_come_only_with_the_part_they_belong_to(): void
+    {
+        Storage::fake(config('james.tracks_disk'));
+        $caminho = $this->caminho();
+        $plan = $caminho->plan(TravelMode::Bike);
+        $this->assertNotNull($plan);
+        // Desvio entre 41,05 e 41,10 na única etapa de bicicleta.
+        $detour = Track::factory()->along([[-8.6, 41.05, 10.0], [-8.61, 41.07, 10.0], [-8.6, 41.1, 10.0]])->create();
+        $plan->addLeg($detour, ItineraryTrack::KIND_OPTIONAL, $plan->stages()->sole(), 'Desvio');
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->create(['modo' => 'bicicleta', 'start_m' => $this->at(41.02), 'start_name' => 'X']);
+        $this->assertSame(1, $user->itineraries()->latest('id')->firstOrFail()->optionalTracks()->count());
+
+        $this->create(['modo' => 'bicicleta', 'start_m' => $this->at(41.08), 'start_name' => 'X']);
+        $this->assertSame(0, $user->itineraries()->latest('id')->firstOrFail()->optionalTracks()->count());
     }
 
     public function test_merging_stages_of_a_copy_leaves_the_official_plan_alone(): void
     {
         $caminho = $this->caminho();
         $user = User::factory()->create();
-        $this->actingAs($user)->post(route('caminhos.store', 'teste'), ['modo' => 'pe', 'inicio' => 1]);
+        $this->actingAs($user)->create();
         $copy = $user->itineraries()->sole();
 
         $this->post(route('itineraries.legs.merge', [$copy, $copy->legs()->firstOrFail()]))->assertSessionHasNoErrors();

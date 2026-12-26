@@ -101,6 +101,35 @@ final readonly class TrackProfile
         return $this->gains[count($this->gains) - 1];
     }
 
+    /**
+     * Os pontos entre duas distâncias, com as pontas interpoladas.
+     *
+     * @return list<TrackPoint>
+     */
+    public function pointsBetween(float $from, float $to): array
+    {
+        $inside = [];
+        foreach ($this->points as $i => $point) {
+            if ($this->distances[$i] > $from && $this->distances[$i] < $to) {
+                $inside[] = $point;
+            }
+        }
+
+        return [$this->pointAt($from), ...$inside, $this->pointAt($to)];
+    }
+
+    private function pointAt(float $distance): TrackPoint
+    {
+        $value = fn (callable $of) => self::interpolate($this->distances, array_map($of, $this->points), $distance);
+        $flat = array_filter($this->points, fn (TrackPoint $p) => $p->elevation === null) !== [];
+
+        return new TrackPoint(
+            lat: $value(fn (TrackPoint $p) => $p->lat),
+            lon: $value(fn (TrackPoint $p) => $p->lon),
+            elevation: $flat ? null : $value(fn (TrackPoint $p) => (float) $p->elevation),
+        );
+    }
+
     /** Subida acumulada até `$distance` metros. */
     public function gainAt(float $distance): float
     {

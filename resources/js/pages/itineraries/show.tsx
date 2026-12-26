@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Download, LogOut, Pencil, Users } from 'lucide-react';
+import { CalendarDays, Download, LogOut, Pencil, Users } from 'lucide-react';
 import { useState } from 'react';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
 import { ElevationProfile } from '@/components/elevation-profile';
@@ -7,6 +7,7 @@ import { FeedComposer } from '@/components/feed-composer';
 import { FeedEntry } from '@/components/feed-entry';
 import ItinerarySharingController from '@/actions/App/Http/Controllers/ItinerarySharingController';
 import RatingController from '@/actions/App/Http/Controllers/RatingController';
+import { DayStops } from '@/components/day-stops';
 import { ItinerarySharingPanel } from '@/components/itinerary-sharing';
 import { LegsMap } from '@/components/legs-map';
 import { RatingsSection } from '@/components/ratings-section';
@@ -21,12 +22,13 @@ import {
     stageDate,
 } from '@/lib/itinerary';
 import { cn } from '@/lib/utils';
-import { download, edit, index, show } from '@/routes/itineraries';
+import { download, edit, index, plan, show } from '@/routes/itineraries';
 import { index as poisIndex } from '@/routes/pois';
 import type {
     Itinerary,
     ItineraryLeg,
     ItinerarySharing,
+    ItineraryStop,
     MemberRole,
     PoiCategoryOption,
     RatingSummary,
@@ -44,6 +46,8 @@ type Props = {
     canRate: boolean;
     seals: SealSummary;
     canSeal: boolean;
+    /** Só para o dono e os convidados. */
+    stops: ItineraryStop[] | null;
 };
 
 type Point = { lat: number; lon: number };
@@ -61,6 +65,7 @@ export default function ItineraryShow({
     canRate,
     seals,
     canSeal,
+    stops,
 }: Props) {
     const { auth } = usePage().props;
     const [tab, setTab] = useState<Tab>('etapas');
@@ -143,6 +148,13 @@ export default function ItineraryShow({
                                 <Button asChild>
                                     <Link href={edit(itinerary.slug)}>
                                         <Pencil /> Planear / editar
+                                    </Link>
+                                </Button>
+                            )}
+                            {stops !== null && totals.stages > 0 && (
+                                <Button variant="outline" asChild>
+                                    <Link href={plan(itinerary.slug)}>
+                                        <CalendarDays /> Dormir, comer e visitar
                                     </Link>
                                 </Button>
                             )}
@@ -238,6 +250,13 @@ export default function ItineraryShow({
                                                     setSelectedId(stage.id)
                                                 }
                                             />
+                                            {stops && (
+                                                <DayStops
+                                                    slug={itinerary.slug}
+                                                    leg={stage}
+                                                    stops={stops}
+                                                />
+                                            )}
                                             {optionalFor(stage.id).map(
                                                 (alt) => (
                                                     <div

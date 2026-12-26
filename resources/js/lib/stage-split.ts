@@ -16,6 +16,8 @@ export type StageCut = {
     chosen: boolean;
     /** A etapa seguinte começa noutro sítio: não pode mudar. */
     fixed: boolean;
+    /** Sítio (POI) onde se escolheu dormir: entra no plano dos dias. */
+    poi_id: number | null;
 };
 
 export type Lodging = {
@@ -167,6 +169,7 @@ export function cutsFromPlan(plan: SplitPlan): StageCut[] {
         place: cut.name,
         chosen: false,
         fixed: cut.fixed ?? false,
+        poi_id: null,
     }));
 }
 
@@ -180,11 +183,17 @@ export function newCut(distance: number): StageCut {
         place: name,
         chosen: false,
         fixed: false,
+        poi_id: null,
     };
 }
 
 export function moveCut(cut: StageCut, distance: number): StageCut {
-    const moved = { ...cut, distance_m: distance, chosen: false };
+    const moved = {
+        ...cut,
+        distance_m: distance,
+        chosen: false,
+        poi_id: null,
+    };
 
     if (cut.named_at === null) {
         return moved;
@@ -204,6 +213,7 @@ export function sleepAt(cut: StageCut, lodging: Lodging): StageCut {
         named_at: lodging.distance_m,
         place: lodging.name,
         chosen: true,
+        poi_id: lodging.id,
     };
 }
 
@@ -290,7 +300,11 @@ export function balanceCuts(
 
         result.push(
             lodging
-                ? { ...sleepAt(cuts[i], lodging), chosen: false }
+                ? {
+                      ...sleepAt(cuts[i], lodging),
+                      chosen: false,
+                      poi_id: null,
+                  }
                 : newCut(ideal),
         );
     }

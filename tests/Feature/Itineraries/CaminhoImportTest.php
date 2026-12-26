@@ -5,6 +5,8 @@ namespace Tests\Feature\Itineraries;
 use App\Enums\TravelMode;
 use App\Itineraries\CaminhoImporter;
 use App\Itineraries\PlanCopier;
+use App\Itineraries\PlanSpan;
+use App\Itineraries\StageAdjuster;
 use App\Models\Caminho;
 use App\Models\Track;
 use App\Models\User;
@@ -224,7 +226,8 @@ class CaminhoImportTest extends TestCase
         $caminho = Caminho::query()->sole();
         $foot = $caminho->plan(TravelMode::Foot);
         $this->assertNotNull($foot);
-        $copy = app(PlanCopier::class)->copy(User::factory()->create(), $foot, 'A minha', 10);
+        $line = app(StageAdjuster::class)->line($foot);
+        $copy = app(PlanCopier::class)->copy(User::factory()->create(), $foot, 'A minha', new PlanSpan($line->pieces[9]['start']));
         $kept = $copy->legs()->pluck('track_id');
 
         $this->publish();

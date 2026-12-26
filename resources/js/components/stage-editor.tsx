@@ -50,7 +50,7 @@ import type { TravelMode } from '@/types';
 export type StagesPayload = {
     start_name: string;
     end_name: string;
-    cuts: { distance_m: number; name: string }[];
+    cuts: { distance_m: number; name: string; poi_id: number | null }[];
 };
 
 type Props = {
@@ -227,6 +227,7 @@ export function StageEditor({
         cuts: cuts.map((cut) => ({
             distance_m: Math.round(cut.distance_m * 10) / 10,
             name: cut.name.trim() || markName(cut.distance_m),
+            poi_id: cut.poi_id,
         })),
     };
     const error =

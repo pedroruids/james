@@ -6,19 +6,27 @@ use App\Enums\TravelMode;
 use App\Itineraries\CaminhoPresenter;
 use App\Itineraries\ItineraryPresenter;
 use App\Itineraries\PlanCopier;
+use App\Itineraries\PlanSpan;
+use App\Itineraries\StageAdjuster;
+use App\Itineraries\StagePlanner;
 use App\Models\Caminho;
 use App\Models\Itinerary;
 use App\Models\ItineraryTrack;
+use App\Routing\BRouter;
+use App\Routing\RoutingException;
+use App\Tracks\TrackParseException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Caminhos de Santiago: lista, página de cada um, etapas e "Fazer este
- * Caminho". O modo (a pé ou de bicicleta) vem em `?modo=` e fica lembrado.
+ * Caminhos de Santiago: lista, página de cada um, etapas e "Planear a
+ * minha rota". O modo (a pé ou de bicicleta) vem em `?modo=` e fica lembrado.
  */
 class CaminhoController extends Controller
 {
@@ -75,49 +83,148 @@ class CaminhoController extends Controller
     }
 
     /**
-     * Escolher início, modo e data. Exige conta, porque cria uma rota.
+     * Planear a minha rota: onde começar e acabar (em qualquer ponto, ou fora do
+     * Caminho), em quantos dias e quando. Exige conta, porque cria uma rota.
      */
-    public function start(Request $request, Caminho $caminho): Response
+    public function start(Request $request, Caminho $caminho, StageAdjuster $adjuster, BRouter $router): Response
     {
         [$mode, $plan] = $this->plan($request, $caminho);
+        $line = $adjuster->line($plan);
+        $current = $adjuster->current($line);
 
         return Inertia::render('caminhos/start', [
             'caminho' => $this->caminhos->summary($caminho),
             'mode' => $mode->value,
-            'stages' => $plan->stages()->with('track:id,distance_m')->get()->map(fn (ItineraryTrack $l) => [
-                'day' => $l->day,
-                'name' => $l->name,
-                'distance_m' => $l->track->distance_m,
-            ]),
+            'samples' => $line->profile->sampled(StagePlanner::MAX_SAMPLES),
+            // As localidades onde acabam as etapas, com o início e o fim.
+            'places' => [
+                ['name' => $current['start'], 'distance_m' => 0],
+                ...array_map(fn (array $c) => ['name' => $c['name'], 'distance_m' => $c['distance_m']], $current['cuts']),
+                ['name' => $current['end'], 'distance_m' => round($line->profile->distanceM(), 1)],
+            ],
+            'dailyMinutes' => $mode->dailyMinutes(),
+            'canLink' => $router->available(),
+            'maxDays' => StagePlanner::MAX_DAYS,
         ]);
     }
 
-    public function store(Request $request, Caminho $caminho, PlanCopier $copier): RedirectResponse
+    /**
+     * GET caminhos/{caminho}/ligacao: caminho a pé ou de bicicleta de um ponto
+     * qualquer até à entrada no Caminho, para mostrar antes de criar a rota.
+     */
+    public function link(Request $request, Caminho $caminho, BRouter $router): JsonResponse
+    {
+        [$mode] = $this->plan($request, $caminho);
+        $data = $request->validate([
+            'from' => ['required', 'array:lat,lon'],
+            'to' => ['required', 'array:lat,lon'],
+            ...$this->pointRules('from'),
+            ...$this->pointRules('to'),
+        ]);
+
+        try {
+            $line = $this->route($router, $mode, $data['from'], $data['to']);
+        } catch (RoutingException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['coordinates' => $line]);
+    }
+
+    public function store(Request $request, Caminho $caminho, PlanCopier $copier, BRouter $router): RedirectResponse
     {
         $data = $request->validate([
             'modo' => ['required', Rule::in(array_map(fn (TravelMode $m) => $m->param(), TravelMode::cases()))],
-            'inicio' => ['required', 'integer', 'min:1'],
+            // Metros desde o início do plano oficial.
+            'start_m' => ['required', 'numeric', 'min:0'],
+            'start_name' => ['required', 'string', 'max:'.StagePlanner::MAX_NAME],
+            'end_m' => ['required', 'numeric', 'gt:start_m'],
+            'end_name' => ['required', 'string', 'max:'.StagePlanner::MAX_NAME],
+            // Partida fora do Caminho, para juntar a ligação até lá.
+            'link' => ['nullable', 'array:name,from,to'],
+            'link.name' => ['required_with:link', 'string', 'max:'.StagePlanner::MAX_NAME],
+            'link.from' => ['required_with:link', 'array:lat,lon'],
+            'link.to' => ['required_with:link', 'array:lat,lon'],
+            ...$this->pointRules('link.from', 'required_with:link'),
+            ...$this->pointRules('link.to', 'required_with:link'),
+            'days' => ['nullable', 'integer', 'min:1', 'max:'.StagePlanner::MAX_DAYS],
             'starts_on' => ['nullable', 'date_format:Y-m-d'],
-        ], attributes: ['modo' => 'modo', 'inicio' => 'início', 'starts_on' => 'data de início']);
+        ], ['end_m.gt' => 'Escolhe um fim que fique depois do início.'], [
+            'modo' => 'modo', 'start_m' => 'início', 'start_name' => 'início', 'end_m' => 'fim', 'end_name' => 'fim',
+            'days' => 'dias', 'starts_on' => 'data de início',
+        ]);
 
-        [, $plan] = $this->plan($request, $caminho);
-        $day = (int) $data['inicio'];
-        $first = $plan->stages()->where('day', $day)->firstOrFail();
+        [$mode, $plan] = $this->plan($request, $caminho);
+        $link = $data['link'] ?? null;
 
-        $name = $caminho->name;
-        if ($day > 1 && $first->name !== null) {
-            $name .= ' desde '.explode(' → ', $first->name)[0];
+        try {
+            $itinerary = $copier->copy(
+                $request->user(),
+                $plan,
+                $this->name($caminho, $link['name'] ?? $data['start_name'], $data['end_name']),
+                new PlanSpan(
+                    from: (float) $data['start_m'],
+                    to: (float) $data['end_m'],
+                    fromName: $data['start_name'],
+                    toName: $data['end_name'],
+                    link: $link === null ? [] : $this->route($router, $mode, $link['from'], $link['to']),
+                    linkFromName: $link['name'] ?? null,
+                ),
+                isset($data['starts_on']) ? Carbon::parse($data['starts_on']) : null,
+                isset($data['days']) ? (int) $data['days'] : null,
+            );
+        } catch (RoutingException $e) {
+            throw ValidationException::withMessages(['link' => $e->getMessage()]);
+        } catch (TrackParseException $e) {
+            throw ValidationException::withMessages(['end_m' => $e->getMessage()]);
         }
 
-        $itinerary = $copier->copy(
-            $request->user(),
-            $plan,
-            $name,
-            $day,
-            isset($data['starts_on']) ? Carbon::parse($data['starts_on']) : null,
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Rota criada. Agora escolhe onde dormir, comer e o que visitar.']);
+
+        return to_route('itineraries.plan', $itinerary);
+    }
+
+    /** "Caminho X", ou "Caminho X desde Y até Z" se não for inteiro. */
+    private function name(Caminho $caminho, string $start, string $end): string
+    {
+        $name = $caminho->name;
+
+        if (! str_starts_with($start, $caminho->starts_at)) {
+            $name .= " desde {$start}";
+        }
+        if ($end !== $caminho->ends_at) {
+            $name .= " até {$end}";
+        }
+
+        return mb_substr($name, 0, 200);
+    }
+
+    /**
+     * @param  array{lat: float|string, lon: float|string}  $from
+     * @param  array{lat: float|string, lon: float|string}  $to
+     * @return list<array{0: float, 1: float}>
+     *
+     * @throws RoutingException
+     */
+    private function route(BRouter $router, TravelMode $mode, array $from, array $to): array
+    {
+        $line = $router->route(
+            [[(float) $from['lon'], (float) $from['lat']], [(float) $to['lon'], (float) $to['lat']]],
+            $mode === TravelMode::Bike ? 'trekking' : 'hiking-mountain',
         );
 
-        return to_route('itineraries.edit', $itinerary);
+        return array_map(fn (array $c) => [$c[0], $c[1]], $line);
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    private function pointRules(string $field, string $required = 'required'): array
+    {
+        return [
+            "{$field}.lat" => [$required, 'numeric', 'between:-90,90'],
+            "{$field}.lon" => [$required, 'numeric', 'between:-180,180'],
+        ];
     }
 
     /**

@@ -35,6 +35,12 @@ class ItineraryPolicy
         return $itinerary->feed_visibility === FeedVisibility::Route || $this->isMemberOrOwner($user, $itinerary);
     }
 
+    /** Onde se dorme, come e para: diz onde a pessoa vai estar, por isso é só para o dono e os convidados. */
+    public function viewPlan(?User $user, Itinerary $itinerary): bool
+    {
+        return $this->isMemberOrOwner($user, $itinerary);
+    }
+
     /** Escrever no feed: o dono e os convidados editores. */
     public function post(User $user, Itinerary $itinerary): bool
     {

@@ -1,5 +1,12 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Bell, MessageCircle, Rss, UserPlus, Users } from 'lucide-react';
+import {
+    BedDouble,
+    Bell,
+    MessageCircle,
+    Rss,
+    UserPlus,
+    Users,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import NotificationController from '@/actions/App/Http/Controllers/NotificationController';
 import { SealMark } from '@/components/seal-button';
@@ -8,7 +15,7 @@ import { formatDate } from '@/lib/itinerary';
 import { cn } from '@/lib/utils';
 import { index } from '@/routes/notifications';
 
-type Kind = 'entry' | 'comment' | 'invite' | 'joined' | 'seal';
+type Kind = 'entry' | 'comment' | 'invite' | 'joined' | 'seal' | 'booking';
 
 type Notice = {
     id: string;
@@ -39,6 +46,7 @@ const icons: Record<Kind, ReactNode> = {
     invite: <UserPlus />,
     joined: <Users />,
     seal: <SealMark />,
+    booking: <BedDouble />,
 };
 
 function sentence(n: Notice): ReactNode {
@@ -108,6 +116,13 @@ function sentence(n: Notice): ReactNode {
                         </>
                     );
             }
+        case 'booking':
+            return (
+                <>
+                    Está na altura de reservar <strong>{n.title}</strong>, na
+                    rota {route}
+                </>
+            );
         case 'joined':
             return (
                 <>
@@ -144,6 +159,7 @@ export default function Notifications({ notifications }: Props) {
                         <Bell className="size-6" />
                         Sem avisos. Quando alguém publicar, comentar ou carimbar
                         nas tuas rotas, ou te convidar para uma, aparece aqui.
+                        Os lembretes para reservar também.
                     </p>
                 ) : (
                     <ul className="flex flex-col gap-2">

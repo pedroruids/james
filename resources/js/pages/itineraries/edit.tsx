@@ -3,6 +3,7 @@ import {
     ArrowDown,
     ArrowUp,
     BedDouble,
+    CalendarDays,
     Download,
     Eye,
     Merge,
@@ -35,7 +36,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { formatDistance, formatElevation } from '@/lib/format';
 import { legColors } from '@/lib/itinerary';
 import { cn } from '@/lib/utils';
-import { download, index, show } from '@/routes/itineraries';
+import { download, index, plan, show } from '@/routes/itineraries';
 import type {
     Itinerary,
     ItineraryLeg,
@@ -112,6 +113,13 @@ export default function ItineraryPlanner({
                         >
                             <Settings /> Definições
                         </Button>
+                        {totals.stages > 0 && (
+                            <Button variant="outline" size="sm" asChild>
+                                <Link href={plan(itinerary.slug)}>
+                                    <CalendarDays /> Dormir, comer e visitar
+                                </Link>
+                            </Button>
+                        )}
                         {totals.stages > 0 && (
                             <Button variant="outline" size="sm" asChild>
                                 <Link
