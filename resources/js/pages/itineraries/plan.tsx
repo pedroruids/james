@@ -20,6 +20,7 @@ import InputError from '@/components/input-error';
 import { selectClass } from '@/components/itinerary-settings-fields';
 import { LegsMap } from '@/components/legs-map';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
+import { AddStages, RemoveStage } from '@/components/route-stages';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatDistance, formatElevation } from '@/lib/format';
@@ -78,6 +79,12 @@ export default function ItineraryPlan({
     const [focus, setFocus] = useState<string | null>(null);
     const [own, setOwn] = useState<{ point: Point | null } | null>(null);
     const [loadingDay, setLoadingDay] = useState<number | null>(null);
+    /** Etapas que se estão a ver no mapa, por juntar. */
+    const [adding, setAdding] = useState<ItineraryLeg | null>(null);
+    const mapLegs = useMemo(
+        () => (adding ? [...legs, adding] : legs),
+        [legs, adding],
+    );
 
     const dayStops = stops.filter((s) => s.leg_id === leg.id);
     const loose = stops.filter((s) => s.leg_id === null);
@@ -330,11 +337,27 @@ export default function ItineraryPlan({
                                                 }}
                                                 onAdd={add}
                                             />
+                                            {canEdit && (
+                                                <RemoveStage
+                                                    slug={itinerary.slug}
+                                                    stages={legs}
+                                                    leg={l}
+                                                />
+                                            )}
                                         </div>
                                     )}
                                 </li>
                             );
                         })}
+                        {canEdit && (
+                            <li>
+                                <AddStages
+                                    onPreview={setAdding}
+                                    slug={itinerary.slug}
+                                    stages={legs}
+                                />
+                            </li>
+                        )}
                         {loose.length > 0 && (
                             <li className="flex flex-col gap-3 rounded-2xl border-2 border-dashed p-3">
                                 <p className="text-sm font-semibold">Sem dia</p>
@@ -360,9 +383,9 @@ export default function ItineraryPlan({
                             defaultHeight="max(300px, 70vh)"
                         >
                             <LegsMap
-                                legs={legs}
+                                legs={mapLegs}
                                 selectedId={leg.id}
-                                focusSelected
+                                focusSelected={adding === null}
                                 entries={dots.map(({ place, stop }, i) => ({
                                     id: i,
                                     lat: place?.lat ?? stop!.lat,

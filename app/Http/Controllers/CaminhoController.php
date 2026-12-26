@@ -7,6 +7,7 @@ use App\Itineraries\CaminhoPresenter;
 use App\Itineraries\ItineraryPresenter;
 use App\Itineraries\PlanCopier;
 use App\Itineraries\PlanSpan;
+use App\Itineraries\RouteExtender;
 use App\Itineraries\StageAdjuster;
 use App\Itineraries\StagePlanner;
 use App\Models\Caminho;
@@ -18,7 +19,9 @@ use App\Tracks\TrackParseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -86,7 +89,7 @@ class CaminhoController extends Controller
      * Planear a minha rota: onde começar e acabar (em qualquer ponto, ou fora do
      * Caminho), em quantos dias e quando. Exige conta, porque cria uma rota.
      */
-    public function start(Request $request, Caminho $caminho, StageAdjuster $adjuster, BRouter $router): Response
+    public function start(Request $request, Caminho $caminho, StageAdjuster $adjuster, RouteExtender $extender, BRouter $router): Response
     {
         [$mode, $plan] = $this->plan($request, $caminho);
         $line = $adjuster->line($plan);
@@ -102,6 +105,14 @@ class CaminhoController extends Controller
                 ...array_map(fn (array $c) => ['name' => $c['name'], 'distance_m' => $c['distance_m']], $current['cuts']),
                 ['name' => $current['end'], 'distance_m' => round($line->profile->distanceM(), 1)],
             ],
+            // Para onde se pode continuar depois do fim (de Santiago para Finisterra).
+            'beyond' => array_map(
+                fn (array $o) => [
+                    ...Arr::only($o, ['key', 'name', 'caminho', 'distance_m', 'stages', 'lat', 'lon']),
+                    'line' => $extender->outline($o),
+                ],
+                $extender->beyond($plan),
+            ),
             'dailyMinutes' => $mode->dailyMinutes(),
             'canLink' => $router->available(),
             'maxDays' => StagePlanner::MAX_DAYS,
@@ -131,7 +142,7 @@ class CaminhoController extends Controller
         return response()->json(['coordinates' => $line]);
     }
 
-    public function store(Request $request, Caminho $caminho, PlanCopier $copier, BRouter $router): RedirectResponse
+    public function store(Request $request, Caminho $caminho, PlanCopier $copier, RouteExtender $extender, BRouter $router): RedirectResponse
     {
         $data = $request->validate([
             'modo' => ['required', Rule::in(array_map(fn (TravelMode $m) => $m->param(), TravelMode::cases()))],
@@ -147,6 +158,8 @@ class CaminhoController extends Controller
             'link.to' => ['required_with:link', 'array:lat,lon'],
             ...$this->pointRules('link.from', 'required_with:link'),
             ...$this->pointRules('link.to', 'required_with:link'),
+            // Continuar por outro Caminho depois do fim deste.
+            'beyond' => ['nullable', 'string', 'max:100'],
             'days' => ['nullable', 'integer', 'min:1', 'max:'.StagePlanner::MAX_DAYS],
             'starts_on' => ['nullable', 'date_format:Y-m-d'],
         ], ['end_m.gt' => 'Escolhe um fim que fique depois do início.'], [
@@ -156,23 +169,35 @@ class CaminhoController extends Controller
 
         [$mode, $plan] = $this->plan($request, $caminho);
         $link = $data['link'] ?? null;
+        $beyond = isset($data['beyond'])
+            ? collect($extender->beyond($plan))->firstWhere('key', $data['beyond'])
+                ?? throw ValidationException::withMessages(['end_m' => 'Já não dá para continuar até aí. Escolhe outro fim.'])
+            : null;
 
         try {
-            $itinerary = $copier->copy(
-                $request->user(),
-                $plan,
-                $this->name($caminho, $link['name'] ?? $data['start_name'], $data['end_name']),
-                new PlanSpan(
-                    from: (float) $data['start_m'],
-                    to: (float) $data['end_m'],
-                    fromName: $data['start_name'],
-                    toName: $data['end_name'],
-                    link: $link === null ? [] : $this->route($router, $mode, $link['from'], $link['to']),
-                    linkFromName: $link['name'] ?? null,
-                ),
-                isset($data['starts_on']) ? Carbon::parse($data['starts_on']) : null,
-                isset($data['days']) ? (int) $data['days'] : null,
-            );
+            $itinerary = DB::transaction(function () use ($request, $caminho, $plan, $copier, $extender, $router, $mode, $data, $link, $beyond) {
+                $copy = $copier->copy(
+                    $request->user(),
+                    $plan,
+                    $this->name($caminho, $link['name'] ?? $data['start_name'], $beyond['name'] ?? $data['end_name']),
+                    new PlanSpan(
+                        from: (float) $data['start_m'],
+                        to: (float) $data['end_m'],
+                        fromName: $data['start_name'],
+                        toName: $data['end_name'],
+                        link: $link === null ? [] : $this->route($router, $mode, $link['from'], $link['to']),
+                        linkFromName: $link['name'] ?? null,
+                    ),
+                    isset($data['starts_on']) ? Carbon::parse($data['starts_on']) : null,
+                    isset($data['days']) ? (int) $data['days'] : null,
+                );
+
+                if ($beyond !== null) {
+                    $extender->extend($request->user(), $copy, RouteExtender::AFTER, $beyond['key']);
+                }
+
+                return $copy;
+            });
         } catch (RoutingException $e) {
             throw ValidationException::withMessages(['link' => $e->getMessage()]);
         } catch (TrackParseException $e) {

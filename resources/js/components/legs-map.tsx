@@ -20,6 +20,8 @@ type MapDot = {
     look?: 'small' | 'chosen';
 };
 
+export type MapPlace = { lat: number; lon: number; name: string };
+
 type Props = {
     legs: ItineraryLeg[];
     selectedId?: number | null;
@@ -30,6 +32,8 @@ type Props = {
     entries?: MapDot[];
     /** Ponto escolhido no mapa (ex.: para uma entrada do feed). */
     draftPoint?: { lat: number; lon: number } | null;
+    /** Sítio que se está a ver antes de escolher: aparece com o nome, com a rota toda à vista. */
+    preview?: MapPlace | null;
     onSelectLeg?: (id: number) => void;
     onMapClick?: (point: { lat: number; lon: number }) => void;
     /** Carregar num ponto; tem prioridade sobre `onMapClick`. */
@@ -50,6 +54,7 @@ export function LegsMap({
     focusSelected = false,
     entries = [],
     draftPoint = null,
+    preview = null,
     onSelectLeg,
     onMapClick,
     onSelectEntry,
@@ -334,6 +339,61 @@ export function LegsMap({
                 : emptyCollection(),
         );
     }, [draftPoint, loaded]);
+
+    // Sítio em vista: o nome por cima do ponto e o mapa a mostrar também a rota.
+    const previewKey = preview
+        ? `${preview.lat},${preview.lon},${preview.name}`
+        : null;
+    const hadPreview = useRef(false);
+    useEffect(() => {
+        const map = mapRef.current;
+
+        if (!loaded || !map || (!preview && !hadPreview.current)) {
+            return;
+        }
+
+        hadPreview.current = preview !== null;
+        const route = unionBbox(legs);
+
+        if (!preview) {
+            if (route) {
+                map.fitBounds(route, { padding: 40, maxZoom: 14 });
+            }
+
+            return;
+        }
+
+        const { lat, lon, name } = preview;
+        const marker = new maplibregl.Marker({ color: '#b4501c' })
+            .setLngLat([lon, lat])
+            .addTo(map);
+        const label = new maplibregl.Popup({
+            closeButton: false,
+            closeOnClick: false,
+            anchor: 'top',
+            offset: 8,
+            className: 'text-sm font-semibold',
+        })
+            .setLngLat([lon, lat])
+            .setText(name)
+            .addTo(map);
+        const box = route ?? [lon, lat, lon, lat];
+        map.fitBounds(
+            [
+                Math.min(box[0], lon),
+                Math.min(box[1], lat),
+                Math.max(box[2], lon),
+                Math.max(box[3], lat),
+            ],
+            { padding: 60, maxZoom: 12 },
+        );
+
+        return () => {
+            marker.remove();
+            label.remove();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [previewKey, legIds, loaded]);
 
     // Centra no track selecionado quando a seleção muda (no início mostra a rota toda).
     const previousSelected = useRef(selectedId);

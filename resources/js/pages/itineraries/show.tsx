@@ -1,7 +1,8 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { CalendarDays, Download, LogOut, Pencil, Users } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
+import { AddStages, RemoveStage } from '@/components/route-stages';
 import { ElevationProfile } from '@/components/elevation-profile';
 import { FeedComposer } from '@/components/feed-composer';
 import { FeedEntry } from '@/components/feed-entry';
@@ -77,6 +78,12 @@ export default function ItineraryShow({
         itinerary.legs.find((leg) => leg.id === selectedId) ?? null;
 
     const stages = itinerary.legs.filter((leg) => leg.kind === 'stage');
+    /** Etapas que se estão a ver no mapa, por juntar. */
+    const [adding, setAdding] = useState<ItineraryLeg | null>(null);
+    const mapLegs = useMemo(
+        () => (adding ? [...itinerary.legs, adding] : itinerary.legs),
+        [itinerary.legs, adding],
+    );
     const optionalFor = (stageId: number | null) =>
         itinerary.legs.filter(
             (leg) =>
@@ -250,6 +257,19 @@ export default function ItineraryShow({
                                                     setSelectedId(stage.id)
                                                 }
                                             />
+                                            {canEdit &&
+                                                stage.id === selectedId && (
+                                                    <RemoveStage
+                                                        slug={itinerary.slug}
+                                                        stages={stages}
+                                                        leg={stage}
+                                                        onRemoved={(leg) =>
+                                                            setSelectedId(
+                                                                leg.id,
+                                                            )
+                                                        }
+                                                    />
+                                                )}
                                             {stops && (
                                                 <DayStops
                                                     slug={itinerary.slug}
@@ -291,6 +311,15 @@ export default function ItineraryShow({
                                             />
                                         </li>
                                     ))}
+                                    {canEdit && stages.length > 0 && (
+                                        <li>
+                                            <AddStages
+                                                onPreview={setAdding}
+                                                slug={itinerary.slug}
+                                                stages={stages}
+                                            />
+                                        </li>
+                                    )}
                                 </ol>
                             ))}
 
@@ -398,7 +427,7 @@ export default function ItineraryShow({
                             className="order-1 overflow-hidden rounded-xl border lg:min-h-0 lg:flex-1"
                         >
                             <LegsMap
-                                legs={itinerary.legs}
+                                legs={mapLegs}
                                 selectedId={selectedId}
                                 entries={itinerary.entries}
                                 onSelectLeg={setSelectedId}
