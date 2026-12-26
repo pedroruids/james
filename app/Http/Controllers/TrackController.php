@@ -6,6 +6,7 @@ use App\Enums\ActivityType;
 use App\Enums\Visibility;
 use App\Http\Requests\Tracks\StoreTrackRequest;
 use App\Http\Resources\TrackResource;
+use App\Itineraries\StagePlanner;
 use App\Models\ItineraryEntry;
 use App\Models\Track;
 use App\Models\TrackSegment;
@@ -58,7 +59,7 @@ class TrackController extends Controller
             $track = $importer->import(
                 $request->user(),
                 $request->file('file'),
-                $request->safe()->except('file'),
+                $request->safe()->except(['file', 'split']),
             );
         } catch (TrackParseException $e) {
             return back()->withErrors(['file' => $e->getMessage()]);
@@ -67,7 +68,7 @@ class TrackController extends Controller
         // Aparece no feed (de todos, se for público; só no do autor, se for privado).
         ItineraryEntry::forTrack($track);
 
-        return to_route('tracks.show', $track);
+        return to_route($request->boolean('split') ? 'tracks.split' : 'tracks.show', $track);
     }
 
     public function show(Request $request, int $track): Response
@@ -83,6 +84,7 @@ class TrackController extends Controller
             'segments' => $this->segments($request, $model),
             'seals' => $model->sealSummary($request->user(), withNames: true),
             'canSeal' => $request->user()?->can('seal', $model) ?? false,
+            'canSplit' => $request->user() !== null && $model->distance_m >= StagePlanner::MIN_TRACK_M,
         ]);
     }
 

@@ -26,6 +26,8 @@ class StoreTrackRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:5000'],
             'activity_type' => ['required', Rule::enum(ActivityType::class)],
             'visibility' => ['required', Rule::enum(Visibility::class)],
+            // Depois de carregar, segue para a página que divide o trilho em etapas.
+            'split' => ['sometimes', 'boolean'],
         ];
     }
 

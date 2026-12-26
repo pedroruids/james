@@ -27,6 +27,16 @@ enum ActivityType: string
         };
     }
 
+    /** Como se anda nesta atividade; `Outro` tanto pode ser a pé como de bicicleta. */
+    public function travelMode(): ?TravelMode
+    {
+        return match ($this) {
+            self::Hiking, self::Walking, self::Pilgrimage, self::Running => TravelMode::Foot,
+            self::Mtb, self::Gravel, self::Road => TravelMode::Bike,
+            self::Other => null,
+        };
+    }
+
     /**
      * @return list<array{value: string, label: string}>
      */
