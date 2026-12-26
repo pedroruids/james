@@ -87,7 +87,7 @@ export default function CaminhoShow({
                         />
                         <Button size="lg" asChild>
                             <Link href={start(caminho.slug, query)}>
-                                Fazer este Caminho <ArrowRight />
+                                Planear a minha rota <ArrowRight />
                             </Link>
                         </Button>
                         <Button variant="outline" size="lg" asChild>

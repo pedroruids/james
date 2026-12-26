@@ -22,6 +22,7 @@ class LegReshaper
     public function __construct(
         private readonly TrackSlicer $slicer,
         private readonly TrackComposer $composer,
+        private readonly StopPlacer $placer,
     ) {}
 
     /**
@@ -61,6 +62,7 @@ class LegReshaper
 
         return DB::transaction(function () use ($itinerary, $leg, $next, $track, $name) {
             $next->entries()->update(['itinerary_track_id' => $leg->id]);
+            $next->stops()->update(['itinerary_track_id' => $leg->id]);
             $next->alternatives()->update(['alternative_to_id' => $leg->id]);
             $next->delete();
 
@@ -118,6 +120,7 @@ class LegReshaper
             ]);
 
             $itinerary->renumber();
+            $this->placer->place($itinerary);
 
             return [$leg->refresh(), $second->refresh()];
         });

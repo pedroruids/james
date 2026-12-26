@@ -144,6 +144,21 @@ alojamento. Os albergues de peregrinos e os postos de informação do peregrino 
 como "Carimba a credencial" (`pois.stamps`), tal como qualquer sítio com `stamp=yes`. O dono da
 ficha pode ligar ou desligar o carimbo, e o filtro "Carimbo da credencial" mostra todos.
 
+### Planear a minha rota
+
+Em cada Caminho, "Planear a minha rota" escolhe onde começar e acabar (terra do plano, ponto do mapa ou
+uma morada fora do Caminho), os dias e a data de partida, e cria uma cópia privada. Quem parte de fora do
+Caminho precisa do BRouter para ter a ligação até ao traçado; sem ele, a rota começa no ponto de entrada.
+
+Em `/rotas/{slug}/plano` marca-se, dia a dia, onde dormir, comer e visitar, com sítios do james ou próprios.
+Só o dono e os convidados o veem. As reservas fazem-se fora do james: o lembrete aparece em `/avisos` e no
+ficheiro `.ics` para o calendário. Os avisos saem de `james:lembretes`, agendado de hora a hora, e por isso
+o servidor precisa deste cron, no utilizador do site:
+
+```
+* * * * * php /caminho/do/site/artisan schedule:run
+```
+
 ## App móvel
 
 A app para iOS e Android (React Native, Expo e MapLibre) está em [`mobile/`](mobile/README.md)

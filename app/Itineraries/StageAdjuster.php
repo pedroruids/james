@@ -23,6 +23,7 @@ class StageAdjuster
     public function __construct(
         private readonly TrackSlicer $slicer,
         private readonly TrackComposer $composer,
+        private readonly StopPlacer $placer,
     ) {}
 
     public function line(Itinerary $itinerary): RouteLine
@@ -106,6 +107,7 @@ class StageAdjuster
             }
 
             $itinerary->renumber();
+            $this->placer->place($itinerary);
         });
     }
 
@@ -245,6 +247,7 @@ class StageAdjuster
 
             $heir = $legs[$this->stageOf($piece['leg'], $line, $stages, $legs)];
             $piece['leg']->entries()->update(['itinerary_track_id' => $heir?->id]);
+            $piece['leg']->stops()->update(['itinerary_track_id' => $heir?->id]);
             $piece['leg']->alternatives()->update(['alternative_to_id' => $heir?->id]);
             $piece['leg']->delete();
         }

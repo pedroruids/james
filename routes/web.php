@@ -8,6 +8,7 @@ use App\Http\Controllers\FeedInteractionController;
 use App\Http\Controllers\ItineraryController;
 use App\Http\Controllers\ItineraryEntryController;
 use App\Http\Controllers\ItineraryLegController;
+use App\Http\Controllers\ItineraryPlanController;
 use App\Http\Controllers\ItinerarySharingController;
 use App\Http\Controllers\ItineraryStagesController;
 use App\Http\Controllers\NotificationController;
@@ -60,6 +61,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Caminhos de Santiago: criar a sua rota a partir do plano oficial.
     Route::get('caminhos/{caminho}/fazer', [CaminhoController::class, 'start'])->name('caminhos.start');
     Route::post('caminhos/{caminho}/fazer', [CaminhoController::class, 'store'])->middleware('throttle:20,1')->name('caminhos.store');
+    Route::get('caminhos/{caminho}/ligacao', [CaminhoController::class, 'link'])->middleware('throttle:60,1')->name('caminhos.link');
 
     // Rotas (vários tracks: etapas e opcionais) e o seu feed.
     Route::get('rotas/criar', [ItineraryController::class, 'create'])->name('itineraries.create');
@@ -70,6 +72,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('rotas/{itinerary}/etapas', [ItineraryStagesController::class, 'update'])
         ->middleware('throttle:20,1')
         ->name('itineraries.stages.update');
+    // Plano dos dias: onde dormir (com lembrete para reservar), comer e o que visitar.
+    Route::get('rotas/{itinerary}/plano', [ItineraryPlanController::class, 'show'])->name('itineraries.plan');
+    Route::get('rotas/{itinerary}/plano.ics', [ItineraryPlanController::class, 'calendar'])->name('itineraries.plan.calendar');
+    Route::scopeBindings()->group(function () {
+        Route::post('rotas/{itinerary}/plano', [ItineraryPlanController::class, 'store'])->name('itineraries.stops.store');
+        Route::patch('rotas/{itinerary}/plano/{stop}', [ItineraryPlanController::class, 'update'])->name('itineraries.stops.update');
+        Route::delete('rotas/{itinerary}/plano/{stop}', [ItineraryPlanController::class, 'destroy'])->name('itineraries.stops.destroy');
+        Route::post('rotas/{itinerary}/plano/{stop}/fim-do-dia', [ItineraryPlanController::class, 'endDay'])
+            ->middleware('throttle:20,1')
+            ->name('itineraries.stops.end-day');
+    });
     Route::patch('rotas/{itinerary}', [ItineraryController::class, 'update'])->name('itineraries.update');
     Route::delete('rotas/{itinerary}', [ItineraryController::class, 'destroy'])->name('itineraries.destroy');
 

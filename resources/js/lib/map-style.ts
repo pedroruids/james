@@ -5,7 +5,9 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 // Depois do bundle, o MapLibre não encontra o worker sozinho: indicamos o URL.
 maplibregl.setWorkerUrl(workerUrl);
 
-const maptilerKey = import.meta.env.VITE_MAPTILER_KEY as string | undefined;
+export const maptilerKey = import.meta.env.VITE_MAPTILER_KEY as
+    | string
+    | undefined;
 
 /**
  * Com VITE_MAPTILER_KEY usa o mapa "outdoor" do MapTiler (relevo, trilhos).

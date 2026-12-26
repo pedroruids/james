@@ -137,3 +137,49 @@ export type ReusableTrack = {
 };
 
 export type PoiCategoryOption = { id: number; name: string; group: PoiGroup };
+
+export type StopKind = 'sleep' | 'eat' | 'visit';
+
+/** Paragem planeada: onde dormir, comer ou visitar. Só para o dono e os convidados. */
+export type ItineraryStop = {
+    id: number;
+    leg_id: number | null;
+    kind: StopKind;
+    name: string;
+    note: string | null;
+    booking: 'todo' | 'done' | null;
+    /** AAAA-MM-DD */
+    remind_on: string | null;
+    lat: number | null;
+    lon: number | null;
+    /** Metros desde o início da etapa. */
+    at_m: number | null;
+    /** Metros até ao trilho. */
+    away_m: number | null;
+    /** Metros que faltam para o fim do dia. */
+    to_end_m: number | null;
+    poi: {
+        id: number;
+        category: string;
+        phone: string | null;
+        website: string | null;
+    } | null;
+};
+
+/** Sítio perto de uma etapa: um POI, ou um ponto a não perder do Caminho. */
+export type NearbyPlace = {
+    key: string;
+    poi_id: number | null;
+    name: string;
+    group: PoiGroup;
+    category: string;
+    stamps: boolean;
+    phone: string | null;
+    website: string | null;
+    /** Proposta minha ainda por aprovar. */
+    pending: boolean;
+    lat: number;
+    lon: number;
+    at_m: number;
+    away_m: number;
+};

@@ -132,7 +132,7 @@ export type Page<T> = { data: T[]; next_page: number | null };
 
 export type Notification = {
     id: string;
-    kind: 'entry' | 'comment' | 'invite' | 'joined' | 'seal';
+    kind: 'entry' | 'comment' | 'invite' | 'joined' | 'seal' | 'booking';
     target?: 'entry' | 'comment' | 'itinerary' | 'track';
     actor: Person;
     itinerary: { slug: string; name: string } | null;

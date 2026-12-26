@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Itineraries\LegReshaper;
+use App\Itineraries\StopPlacer;
 use App\Models\Itinerary;
 use App\Models\ItineraryTrack;
 use App\Models\Track;
@@ -55,7 +56,7 @@ class ItineraryLegController extends Controller
         return back();
     }
 
-    public function update(Request $request, Itinerary $itinerary, ItineraryTrack $leg): RedirectResponse
+    public function update(Request $request, Itinerary $itinerary, ItineraryTrack $leg, StopPlacer $placer): RedirectResponse
     {
         Gate::authorize('update', $itinerary);
         abort_unless($leg->itinerary_id === $itinerary->id, 404);
@@ -97,16 +98,21 @@ class ItineraryLegController extends Controller
 
         $itinerary->renumber();
 
+        if (isset($data['kind'])) {
+            $placer->place($itinerary);
+        }
+
         return back();
     }
 
-    public function destroy(Itinerary $itinerary, ItineraryTrack $leg): RedirectResponse
+    public function destroy(Itinerary $itinerary, ItineraryTrack $leg, StopPlacer $placer): RedirectResponse
     {
         Gate::authorize('update', $itinerary);
         abort_unless($leg->itinerary_id === $itinerary->id, 404);
 
         $leg->delete();
         $itinerary->renumber();
+        $placer->place($itinerary);
 
         return back();
     }

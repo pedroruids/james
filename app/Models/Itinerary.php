@@ -9,6 +9,7 @@ use App\Enums\MemberRole;
 use App\Enums\TravelMode;
 use App\Models\Concerns\HasRatings;
 use App\Models\Concerns\HasSeals;
+use Carbon\CarbonInterface;
 use Database\Factories\ItineraryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -65,6 +66,19 @@ class Itinerary extends Model
         static::saving(function (Itinerary $itinerary) {
             if ($itinerary->visibility === ItineraryVisibility::Unlisted && $itinerary->share_token === null) {
                 $itinerary->share_token = Str::random(32);
+            }
+        });
+
+        // A partida mudou de dia: os lembretes para reservar andam o mesmo.
+        static::updated(function (Itinerary $itinerary) {
+            $before = $itinerary->getOriginal('starts_on');
+
+            if ($itinerary->wasChanged('starts_on') && $before instanceof CarbonInterface && $itinerary->starts_on !== null) {
+                $itinerary->stops()
+                    ->where('booking', ItineraryStop::BOOKING_TODO)
+                    ->whereNull('reminded_at')
+                    ->whereNotNull('remind_on')
+                    ->increment('remind_on', (int) $before->diffInDays($itinerary->starts_on));
             }
         });
 
@@ -166,6 +180,16 @@ class Itinerary extends Model
     public function optionalTracks(): HasMany
     {
         return $this->legs()->where('kind', ItineraryTrack::KIND_OPTIONAL);
+    }
+
+    /**
+     * Onde se vai dormir, comer e o que se vai visitar.
+     *
+     * @return HasMany<ItineraryStop, $this>
+     */
+    public function stops(): HasMany
+    {
+        return $this->hasMany(ItineraryStop::class);
     }
 
     /**

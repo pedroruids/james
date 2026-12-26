@@ -67,6 +67,14 @@ class ItineraryTrack extends Model
         return $this->hasMany(ItineraryEntry::class);
     }
 
+    /**
+     * @return HasMany<ItineraryStop, $this>
+     */
+    public function stops(): HasMany
+    {
+        return $this->hasMany(ItineraryStop::class);
+    }
+
     public function isOptional(): bool
     {
         return $this->kind === self::KIND_OPTIONAL;

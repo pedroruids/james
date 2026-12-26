@@ -76,6 +76,8 @@ function action(n: Notification): string {
             return 'convidou-te para uma rota';
         case 'joined':
             return 'entrou na tua rota';
+        case 'booking':
+            return `lembra-te de reservar ${title ?? 'onde dormir'}`;
         case 'seal':
             return `carimbou ${{ track: 'o teu trilho', itinerary: 'a tua rota', comment: 'o teu comentário', entry: title ?? 'a tua publicação' }[n.target ?? 'entry']}`;
     }

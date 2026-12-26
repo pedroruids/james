@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\TravelMode;
+use App\Itineraries\DayPlan;
 use App\Itineraries\StageAdjuster;
 use App\Itineraries\StagePlanner;
 use App\Models\Itinerary;
@@ -71,7 +72,7 @@ class ItineraryStagesController extends Controller
         ]);
     }
 
-    public function update(Request $request, Itinerary $itinerary): RedirectResponse
+    public function update(Request $request, Itinerary $itinerary, DayPlan $plan): RedirectResponse
     {
         Gate::authorize('update', $itinerary);
 
@@ -82,6 +83,8 @@ class ItineraryStagesController extends Controller
             'cuts' => ['present', 'array', 'max:'.(StagePlanner::MAX_DAYS - 1)],
             'cuts.*.distance_m' => ['required', 'numeric', 'min:0'],
             'cuts.*.name' => ['required', 'string', 'max:'.StagePlanner::MAX_NAME],
+            // Onde se escolheu dormir: entra no plano dos dias.
+            'cuts.*.poi_id' => ['nullable', 'integer'],
         ], attributes: [
             'start_name' => 'início',
             'end_name' => 'fim',
@@ -99,6 +102,12 @@ class ItineraryStagesController extends Controller
         } catch (TrackParseException $e) {
             throw ValidationException::withMessages(['cuts' => $e->getMessage()]);
         }
+
+        $plan->sleepAtEnds(
+            $itinerary,
+            array_map(fn (array $cut) => isset($cut['poi_id']) ? (int) $cut['poi_id'] : null, array_values($data['cuts'])),
+            $request->user(),
+        );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Etapas ajustadas.']);
 

@@ -12,15 +12,19 @@ const PORTUGAL: Bbox = [-9.6, 36.9, -6.1, 42.2];
 /** Um ponto no mapa: entrada do feed ou ponto de um Caminho. */
 type MapDot = {
     id: number;
-    type: EntryType;
+    type?: EntryType;
     lat: number | null;
     lon: number | null;
     color?: string;
+    /** Sugestão (pequeno) ou já escolhido (com contorno amarelo). */
+    look?: 'small' | 'chosen';
 };
 
 type Props = {
     legs: ItineraryLeg[];
     selectedId?: number | null;
+    /** Abre já em cima do track selecionado, em vez de mostrar a rota toda. */
+    focusSelected?: boolean;
     /** Destaca um track sem mudar a vista (ex.: rato por cima da etapa na lista). */
     highlightedId?: number | null;
     entries?: MapDot[];
@@ -28,6 +32,8 @@ type Props = {
     draftPoint?: { lat: number; lon: number } | null;
     onSelectLeg?: (id: number) => void;
     onMapClick?: (point: { lat: number; lon: number }) => void;
+    /** Carregar num ponto; tem prioridade sobre `onMapClick`. */
+    onSelectEntry?: (id: number) => void;
     className?: string;
     /** Sem controlos nem interação (ex.: faixa de topo da página da rota). */
     static?: boolean;
@@ -41,18 +47,20 @@ export function LegsMap({
     legs,
     selectedId = null,
     highlightedId = null,
+    focusSelected = false,
     entries = [],
     draftPoint = null,
     onSelectLeg,
     onMapClick,
+    onSelectEntry,
     className,
     static: isStatic = false,
 }: Props) {
     const container = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
     const [loaded, setLoaded] = useState(false);
-    const callbacks = useRef({ onSelectLeg, onMapClick });
-    callbacks.current = { onSelectLeg, onMapClick };
+    const callbacks = useRef({ onSelectLeg, onMapClick, onSelectEntry });
+    callbacks.current = { onSelectLeg, onMapClick, onSelectEntry };
 
     // Cria o mapa uma vez.
     useEffect(() => {
@@ -131,10 +139,32 @@ export function LegsMap({
                 type: 'circle',
                 source: 'entries',
                 paint: {
-                    'circle-radius': 7,
+                    'circle-radius': [
+                        'match',
+                        ['get', 'look'],
+                        'small',
+                        5,
+                        'chosen',
+                        9,
+                        7,
+                    ],
                     'circle-color': ['get', 'color'],
-                    'circle-stroke-color': '#ffffff',
-                    'circle-stroke-width': 2.5,
+                    'circle-stroke-color': [
+                        'match',
+                        ['get', 'look'],
+                        'chosen',
+                        legColors.selected,
+                        '#ffffff',
+                    ],
+                    'circle-stroke-width': [
+                        'match',
+                        ['get', 'look'],
+                        'small',
+                        1.5,
+                        'chosen',
+                        3.5,
+                        2.5,
+                    ],
                 },
             });
             map.addLayer({
@@ -150,6 +180,16 @@ export function LegsMap({
             });
 
             map.on('click', (event) => {
+                const dot = map.queryRenderedFeatures(event.point, {
+                    layers: ['entries-dot'],
+                })[0]?.properties?.id as number | undefined;
+
+                if (dot !== undefined && callbacks.current.onSelectEntry) {
+                    callbacks.current.onSelectEntry(dot);
+
+                    return;
+                }
+
                 const hit = map.queryRenderedFeatures(event.point, {
                     layers: ['legs-line'],
                 })[0];
@@ -169,6 +209,14 @@ export function LegsMap({
                     lat: event.lngLat.lat,
                     lon: event.lngLat.lng,
                 });
+            });
+            map.on('mouseenter', 'entries-dot', () => {
+                if (callbacks.current.onSelectEntry) {
+                    map.getCanvas().style.cursor = 'pointer';
+                }
+            });
+            map.on('mouseleave', 'entries-dot', () => {
+                map.getCanvas().style.cursor = '';
             });
             map.on('mouseenter', 'legs-line', () => {
                 if (callbacks.current.onSelectLeg) {
@@ -225,7 +273,10 @@ export function LegsMap({
     // Ajusta a vista quando a lista de tracks muda (ex.: um track novo).
     const legIds = legs.map((l) => l.id).join(',');
     useEffect(() => {
-        const bounds = unionBbox(legs);
+        const focused = focusSelected
+            ? legs.filter((l) => l.id === selectedId)
+            : [];
+        const bounds = unionBbox(focused) ?? unionBbox(legs);
 
         if (loaded && bounds) {
             mapRef.current?.fitBounds(bounds, {
@@ -252,7 +303,8 @@ export function LegsMap({
                     type: 'Feature',
                     properties: {
                         id: e.id,
-                        color: e.color ?? entryStyles[e.type].fg,
+                        color: e.color ?? entryStyles[e.type ?? 'note'].fg,
+                        look: e.look ?? 'normal',
                     },
                     geometry: { type: 'Point', coordinates: [e.lon!, e.lat!] },
                 })),

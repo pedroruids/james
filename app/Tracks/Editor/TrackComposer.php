@@ -94,10 +94,10 @@ class TrackComposer
 
             $records[] = [
                 'position' => $position + 1,
-                'kind' => TrackSegment::KIND_REUSED,
+                'kind' => $slice->trackId === null ? TrackSegment::KIND_DRAWN : TrackSegment::KIND_REUSED,
                 'source_track_id' => $slice->trackId,
-                'from_fraction' => $slice->fromFraction,
-                'to_fraction' => $slice->toFraction,
+                'from_fraction' => $slice->trackId === null ? null : $slice->fromFraction,
+                'to_fraction' => $slice->trackId === null ? null : $slice->toFraction,
                 'points_count' => count($slice->points),
                 'distance_m' => $added,
             ];
@@ -143,7 +143,7 @@ class TrackComposer
      * @param  list<array{0: float, 1: float}>  $coordinates
      * @return list<TrackPoint>
      */
-    private function drawnPoints(array $coordinates): array
+    public function drawnPoints(array $coordinates): array
     {
         if ($this->elevations instanceof NullElevationProvider) {
             return array_map(fn (array $c) => new TrackPoint(lat: (float) $c[1], lon: (float) $c[0]), $coordinates);

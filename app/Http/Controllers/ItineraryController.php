@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\ActivityType;
 use App\Enums\FeedVisibility;
 use App\Enums\ItineraryVisibility;
+use App\Itineraries\DayPlan;
 use App\Itineraries\GpxWriter;
 use App\Itineraries\ItineraryPresenter;
 use App\Itineraries\ShareLinkAccess;
@@ -53,7 +54,7 @@ class ItineraryController extends Controller
         return to_route('itineraries.edit', $itinerary);
     }
 
-    public function show(Request $request, Itinerary $itinerary, ShareLinkAccess $links): Response|RedirectResponse
+    public function show(Request $request, Itinerary $itinerary, ShareLinkAccess $links, DayPlan $plan): Response|RedirectResponse
     {
         // Os planos oficiais veem-se na página do Caminho.
         if ($itinerary->caminho && $itinerary->mode) {
@@ -71,6 +72,8 @@ class ItineraryController extends Controller
             'itinerary' => $this->presenter->full($itinerary, $user),
             'canEdit' => $canEdit,
             'canPost' => $canPost,
+            // Onde se dorme e come: só para o dono e os convidados.
+            'stops' => $user?->can('viewPlan', $itinerary) ? $plan->stops($itinerary) : null,
             'membership' => $user ? $itinerary->members()->where('user_id', $user->id)->first(['id', 'role']) : null,
             'sharing' => $canEdit ? $this->presenter->sharing($itinerary) : null,
             'poiCategories' => $canPost ? PoiCategory::query()->orderBy('group')->orderBy('name')
