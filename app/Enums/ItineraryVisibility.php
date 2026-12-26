@@ -20,4 +20,13 @@ enum ItineraryVisibility: string
             self::Private => 'Só eu e os convidados',
         };
     }
+
+    /**
+     * Visibilidade dos trilhos criados para uma rota. Os trilhos não têm
+     * "por link": ficam privados e só se veem dentro da rota.
+     */
+    public function forTracks(): Visibility
+    {
+        return $this === self::Public ? Visibility::Public : Visibility::Private;
+    }
 }

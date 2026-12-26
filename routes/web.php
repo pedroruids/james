@@ -16,6 +16,7 @@ use App\Http\Controllers\SealController;
 use App\Http\Controllers\StravaImportController;
 use App\Http\Controllers\TrackController;
 use App\Http\Controllers\TrackEditorController;
+use App\Http\Controllers\TrackSplitController;
 use Illuminate\Support\Facades\Route;
 
 // Página inicial: quem não tem sessão entra pelo login; quem tem vai para o dashboard.
@@ -35,6 +36,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('tracks.strava.store');
     Route::patch('tracks/{track}', [TrackController::class, 'update'])->whereNumber('track')->name('tracks.update');
     Route::delete('tracks/{track}', [TrackController::class, 'destroy'])->name('tracks.destroy');
+
+    // Dividir um trilho grande em etapas: cria uma rota de vários dias.
+    Route::get('tracks/{track}/dividir', [TrackSplitController::class, 'create'])->whereNumber('track')->name('tracks.split');
+    Route::post('tracks/{track}/dividir', [TrackSplitController::class, 'store'])
+        ->whereNumber('track')
+        ->middleware('throttle:20,1')
+        ->name('tracks.split.store');
 
     // Editor: desenhar e reutilizar troços de outros trilhos.
     Route::get('tracks/editor', [TrackEditorController::class, 'create'])->name('tracks.editor');

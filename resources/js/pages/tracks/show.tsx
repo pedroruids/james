@@ -1,5 +1,5 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
-import { Download, Eye, EyeOff, Trash2 } from 'lucide-react';
+import { Download, Eye, EyeOff, Scissors, Trash2 } from 'lucide-react';
 import SealController from '@/actions/App/Http/Controllers/SealController';
 import TrackController from '@/actions/App/Http/Controllers/TrackController';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatDistance } from '@/lib/format';
 import { legColors } from '@/lib/itinerary';
-import { download, index, show } from '@/routes/tracks';
+import { download, index, show, split } from '@/routes/tracks';
 import type { SealSummary, Track } from '@/types';
 
 type Segment = {
@@ -28,6 +28,7 @@ type Props = {
     segments: Segment[];
     seals: SealSummary;
     canSeal: boolean;
+    canSplit: boolean;
 };
 
 export default function TrackShow({
@@ -37,6 +38,7 @@ export default function TrackShow({
     segments,
     seals,
     canSeal,
+    canSplit,
 }: Props) {
     const { auth } = usePage().props;
 
@@ -66,12 +68,19 @@ export default function TrackShow({
                         </div>
                     </div>
 
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <Button variant="outline" asChild>
                             <a href={download.url(track.id)}>
                                 <Download /> {track.source_format.toUpperCase()}
                             </a>
                         </Button>
+                        {canSplit && (
+                            <Button variant="outline" asChild>
+                                <Link href={split(track.id)}>
+                                    <Scissors /> Dividir em etapas
+                                </Link>
+                            </Button>
+                        )}
                         {canUpdate && (
                             <Form
                                 {...TrackController.update.form(track.id)}

@@ -6,6 +6,7 @@ use App\Enums\ActivityType;
 use App\Enums\Visibility;
 use App\Models\Track;
 use App\Models\User;
+use App\Support\Memory;
 use App\Tracks\Parsers\FitParser;
 use App\Tracks\Parsers\GpxParser;
 use App\Tracks\Parsers\TcxParser;
@@ -54,6 +55,7 @@ class TrackImporter
      */
     public function import(User $user, UploadedFile $file, array $attributes = []): Track
     {
+        Memory::forLargeTracks();
         $contents = $file->get();
 
         if (! is_string($contents)) {
