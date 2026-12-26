@@ -12,6 +12,7 @@ use Database\Seeders\PoiCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class OsmPoiImportTest extends TestCase
@@ -22,6 +23,7 @@ class OsmPoiImportTest extends TestCase
     {
         parent::setUp();
         $this->seed(PoiCategorySeeder::class);
+        Storage::fake('local');
     }
 
     /** Rota com uma etapa norte-sul em lon -8.6, de lat 41.00 a 41.02. */
@@ -167,5 +169,43 @@ class OsmPoiImportTest extends TestCase
         Http::assertSent(fn (Request $r) => $r->method() === 'POST' && str_contains((string) $r['data'], 'out center tags'));
         $this->artisan('james:pois-osm', ['rota' => 'nao-existe'])->assertFailed();
         $this->artisan('james:pois-osm', ['rota' => $itinerary->slug, '--fonte' => 'outra'])->assertFailed();
+    }
+
+    public function test_overpass_resumes_where_it_failed(): void
+    {
+        $itinerary = $this->itinerary();
+        $itinerary->addLeg(Track::factory()->along([[-8.6, 41.02, 20.0], [-8.6, 41.04, 30.0]])->create());
+
+        $calls = 0;
+        $down = true;
+        Http::fake(function (Request $request) use (&$calls, &$down) {
+            $calls++;
+
+            // A primeira etapa responde; a segunda só depois de o serviço voltar.
+            return $calls > 1 && $down ? Http::failedConnection() : Http::response($this->xml());
+        });
+
+        $this->artisan('james:pois-osm', ['rota' => $itinerary->slug])->assertFailed();
+        $this->assertSame(7, $calls); // 1 + 6 tentativas
+        $this->assertSame(0, Poi::query()->count());
+        $this->assertCount(1, Storage::disk('local')->allFiles());
+
+        $down = false;
+        $this->artisan('james:pois-osm', ['rota' => $itinerary->slug])->assertSuccessful();
+        $this->assertSame(8, $calls); // só a etapa que faltava
+        $this->assertSame(4, Poi::query()->count());
+        $this->assertCount(0, Storage::disk('local')->allFiles());
+    }
+
+    public function test_an_incomplete_overpass_answer_is_not_imported(): void
+    {
+        $itinerary = $this->itinerary();
+        Http::fake(['*' => Http::response(str_replace('</osm>', '<remark> runtime error: Query timed out </remark></osm>', $this->xml()))]);
+
+        $this->artisan('james:pois-osm', ['rota' => $itinerary->slug])
+            ->expectsOutputToContain('Query timed out')
+            ->assertFailed();
+        $this->assertSame(0, Poi::query()->count());
+        $this->assertCount(0, Storage::disk('local')->allFiles());
     }
 }
