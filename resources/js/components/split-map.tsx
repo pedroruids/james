@@ -24,6 +24,8 @@ type Props = {
     /** Etapa a destacar (índice). */
     highlighted: number | null;
     onMove: (index: number, distance: number) => void;
+    /** Escolheu dormir neste sítio. */
+    onSleep: (lodging: Lodging) => void;
     className?: string;
 };
 
@@ -40,14 +42,15 @@ export function SplitMap({
     minStage,
     highlighted,
     onMove,
+    onSleep,
     className,
 }: Props) {
     const container = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
     const markers = useRef<maplibregl.Marker[]>([]);
     const [loaded, setLoaded] = useState(false);
-    const latest = useRef({ samples, cuts, minStage, onMove });
-    latest.current = { samples, cuts, minStage, onMove };
+    const latest = useRef({ samples, cuts, minStage, onMove, onSleep });
+    latest.current = { samples, cuts, minStage, onMove, onSleep };
 
     useEffect(() => {
         if (!container.current) {
@@ -79,8 +82,7 @@ export function SplitMap({
                     lodgings.map((lodging) => ({
                         type: 'Feature',
                         properties: {
-                            name: lodging.name,
-                            category: lodging.category,
+                            id: lodging.id,
                         },
                         geometry: {
                             type: 'Point',
@@ -132,17 +134,24 @@ export function SplitMap({
             });
 
             map.on('click', 'lodgings-dot', (event) => {
-                const lodging = event.features?.[0]?.properties as
-                    | { name: string; category: string }
+                const id = event.features?.[0]?.properties?.id as
+                    | number
                     | undefined;
+                const lodging = lodgings.find((l) => l.id === id);
 
                 if (!lodging) {
                     return;
                 }
 
-                new maplibregl.Popup({ closeButton: false })
-                    .setLngLat(event.lngLat)
-                    .setText(`${lodging.name} · ${lodging.category}`)
+                const popup = new maplibregl.Popup({ closeButton: false });
+                popup
+                    .setLngLat([lodging.lon, lodging.lat])
+                    .setDOMContent(
+                        lodgingCard(lodging, () => {
+                            popup.remove();
+                            latest.current.onSleep(lodging);
+                        }),
+                    )
                     .addTo(map);
             });
             map.on('mouseenter', 'lodgings-dot', () => {
@@ -210,7 +219,13 @@ export function SplitMap({
             return;
         }
 
-        markers.current.splice(cuts.length).forEach((m) => m.remove());
+        // Se um fim preso mudou de número, os pinos já não servem.
+        const reusable = markers.current.every(
+            (marker, i) => !cuts[i] || marker.isDraggable() === !cuts[i].fixed,
+        );
+        markers.current
+            .splice(reusable ? cuts.length : 0)
+            .forEach((m) => m.remove());
 
         cuts.forEach((cut, i) => {
             const [lon, lat] = sampleAt(samples, cut.distance_m);
@@ -223,8 +238,8 @@ export function SplitMap({
             }
 
             const marker = new maplibregl.Marker({
-                element: pin(i + 1),
-                draggable: true,
+                element: pin(i + 1, cut.fixed),
+                draggable: !cut.fixed,
             })
                 .setLngLat([lon, lat])
                 .addTo(map);
@@ -258,12 +273,34 @@ export function SplitMap({
     );
 }
 
-function pin(day: number): HTMLElement {
+function lodgingCard(lodging: Lodging, onSleep: () => void): HTMLElement {
+    const card = document.createElement('div');
+    const name = document.createElement('p');
+    const category = document.createElement('p');
+    const button = document.createElement('button');
+    card.className = 'grid gap-1 text-sm text-[#17211b]';
+    name.className = 'font-semibold';
+    name.textContent = lodging.name;
+    category.textContent = lodging.category;
+    button.type = 'button';
+    button.className =
+        'mt-1 min-h-9 rounded-md bg-forest px-3 font-semibold text-white';
+    button.textContent = 'Durmo aqui';
+    button.addEventListener('click', onSleep);
+    card.append(name, category, button);
+
+    return card;
+}
+
+function pin(day: number, fixed: boolean): HTMLElement {
     const element = document.createElement('div');
     element.className =
-        'flex size-7 cursor-grab items-center justify-center rounded-full border-2 border-white bg-caminho text-xs font-bold text-[#17211b] shadow-md';
+        'flex size-7 items-center justify-center rounded-full border-2 border-white bg-caminho text-xs font-bold text-[#17211b] shadow-md' +
+        (fixed ? '' : ' cursor-grab');
     element.textContent = String(day);
-    element.title = `Fim do dia ${day}: arrasta ao longo do trilho`;
+    element.title = fixed
+        ? `Fim do dia ${day}: a etapa seguinte começa noutro sítio`
+        : `Fim do dia ${day}: arrasta ao longo do trilho`;
 
     return element;
 }

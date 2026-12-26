@@ -15,6 +15,9 @@
 - Dividir um trilho grande (`/tracks/{id}/dividir`, `TrackSplitController`): `App\Itineraries\StagePlanner` sugere os fins de etapa (mesmo esforço por dia,
   `TravelMode::minutes()` = `estimateTimes` no frontend; mudar um obriga a mudar o outro) e encosta-os a sítios para dormir; `TrackSplitter` cria a rota, um trilho por dia.
   Os cortes vão em metros; `App\Tracks\TrackProfile` converte para as frações (em graus) do `ST_LineSubstring`. Trilhos de rotas: visibilidade com `ItineraryVisibility::forTracks()`.
+- Ajustar as etapas de uma rota (`/rotas/{slug}/etapas`, `ItineraryStagesController`): `RouteLine` junta as etapas numa linha só, `StageAdjuster` guarda
+  (etapas iguais ficam com o mesmo trilho; notas e variantes passam para a etapa certa). A página e a de dividir usam `components/stage-editor.tsx`;
+  `balanceCuts` em `lib/stage-split.ts` segue as regras do `StagePlanner::cuts()`.
 - Leitores GPX/FIT em `app/Tracks/Parsers`, sem dependências externas. Testes em `tests/Unit/Tracks`;
   `tests/Support/FitFileBuilder.php` gera ficheiros FIT para testes.
 - As helpers de rotas do frontend (`resources/js/routes`, `resources/js/actions`) são geradas pelo Wayfinder no build.

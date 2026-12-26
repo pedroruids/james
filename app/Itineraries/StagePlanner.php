@@ -28,6 +28,9 @@ class StagePlanner
     /** Nome de um fim de etapa: dois cabem no nome da etapa ("A → B"). */
     public const MAX_NAME = 120;
 
+    /** Pontos que chegam para desenhar o mapa e o perfil. */
+    public const MAX_SAMPLES = 6000;
+
     /** Até onde (m) nos desviamos do trilho para dormir. */
     public const LODGING_CORRIDOR_M = 1000;
 
@@ -98,6 +101,30 @@ class StagePlanner
     public static function markName(float $distanceM): string
     {
         return 'km '.number_format($distanceM / 1000, 1, ',', '');
+    }
+
+    /**
+     * Sítios para dormir perto de uma rota, com a distância desde o início dela.
+     *
+     * @return list<Lodging>
+     */
+    public function routeLodgings(RouteLine $line): array
+    {
+        $found = [];
+
+        foreach ($line->pieces as $piece) {
+            foreach ($this->lodgings($piece['track'], $piece['profile']) as $lodging) {
+                $lodging['distance_m'] = round($lodging['distance_m'] + $piece['start'], 1);
+                // No fim de uma etapa, o mesmo sítio está perto das duas: fica a mais próxima.
+                if (! isset($found[$lodging['id']]) || $lodging['offset_m'] < $found[$lodging['id']]['offset_m']) {
+                    $found[$lodging['id']] = $lodging;
+                }
+            }
+        }
+
+        usort($found, fn (array $a, array $b) => $a['distance_m'] <=> $b['distance_m']);
+
+        return $found;
     }
 
     /**

@@ -55,6 +55,42 @@ final readonly class TrackProfile
         return new self($points, $distances, $gains, $planar);
     }
 
+    /**
+     * Vários trilhos seguidos num perfil só. Os saltos entre eles não contam
+     * como distância, e as frações deixam de servir para o TrackSlicer.
+     *
+     * @param  non-empty-list<self>  $profiles
+     */
+    public static function join(array $profiles): self
+    {
+        if (count($profiles) === 1) {
+            return $profiles[0];
+        }
+
+        $points = $distances = $gains = $planar = [];
+        $distance = $gain = $length = 0.0;
+
+        foreach ($profiles as $profile) {
+            foreach ($profile->points as $i => $point) {
+                $points[] = $point;
+                $distances[] = $distance + $profile->distances[$i];
+                $gains[] = $gain + $profile->gains[$i];
+                $planar[] = $length + $profile->planar[$i];
+            }
+            $distance += $profile->distanceM();
+            $gain += $profile->gainM();
+            $length += $profile->planar[count($profile->planar) - 1];
+        }
+
+        return new self($points, $distances, $gains, $planar);
+    }
+
+    /** Metros em linha reta do fim deste trilho ao início do outro. */
+    public function gapTo(self $next): float
+    {
+        return TrackStatistics::haversine($this->points[count($this->points) - 1], $next->points[0]);
+    }
+
     public function distanceM(): float
     {
         return $this->distances[count($this->distances) - 1];

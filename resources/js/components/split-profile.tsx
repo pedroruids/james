@@ -9,6 +9,7 @@ import {
     totalDistance,
 } from '@/lib/stage-split';
 import type { StageCut, TrackSample } from '@/lib/stage-split';
+import { cn } from '@/lib/utils';
 
 const WIDTH = 1000;
 const HEIGHT = 160;
@@ -52,6 +53,10 @@ export function SplitProfile({
     };
 
     const move = (index: number, distance: number) => {
+        if (cuts[index].fixed) {
+            return;
+        }
+
         const [from, to] = cutRange(cuts, index, total, minStage);
         onMove(index, Math.min(to, Math.max(from, distance)));
     };
@@ -114,13 +119,17 @@ export function SplitProfile({
                     <div
                         key={i}
                         role="slider"
-                        tabIndex={0}
+                        tabIndex={cut.fixed ? -1 : 0}
+                        aria-disabled={cut.fixed}
                         aria-label={`Fim do dia ${i + 1}`}
                         aria-valuemin={0}
                         aria-valuemax={Math.round(total)}
                         aria-valuenow={Math.round(cut.distance_m)}
                         aria-valuetext={markName(cut.distance_m)}
-                        className="group absolute inset-y-0 w-6 -translate-x-1/2 cursor-ew-resize touch-none focus:outline-none"
+                        className={cn(
+                            'group absolute inset-y-0 w-6 -translate-x-1/2 touch-none focus:outline-none',
+                            !cut.fixed && 'cursor-ew-resize',
+                        )}
                         style={{ left: `${(cut.distance_m / total) * 100}%` }}
                         onPointerDown={(event) => {
                             event.currentTarget.setPointerCapture(

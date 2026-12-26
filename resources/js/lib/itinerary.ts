@@ -1,5 +1,5 @@
 import { formatDuration } from '@/lib/format';
-import type { EntryType, PoiGroup } from '@/types';
+import type { EntryType, PoiGroup, TravelMode } from '@/types';
 
 /** Cores do design: etapas a verde, variantes a laranja, selecionado a amarelo. */
 export const legColors = {
@@ -26,20 +26,31 @@ export const poiGroups: { key: PoiGroup; label: string; color: string }[] = [
 ];
 
 /**
- * Estimativa simples de tempo (minutos), como no design:
+ * Estimativa simples de tempo (minutos), como no design e em `TravelMode::minutes()`:
  * a pé 4,5 km/h + 10 min por cada 100 m de subida; de bicicleta 14 km/h + 1 min por 12 m.
  */
+export function travelMinutes(
+    distanceM: number,
+    gainM: number,
+    mode: TravelMode,
+): number {
+    const km = distanceM / 1000;
+
+    return mode === 'foot'
+        ? (km / 4.5) * 60 + gainM / 10
+        : (km / 14) * 60 + gainM / 12;
+}
+
 export function estimateTimes(
     distanceM: number,
     gainM: number | null,
 ): { walk: string; bike: string } {
-    const km = distanceM / 1000;
-    const up = gainM ?? 0;
+    const time = (mode: TravelMode) =>
+        formatDuration(
+            Math.round(travelMinutes(distanceM, gainM ?? 0, mode)) * 60,
+        );
 
-    return {
-        walk: formatDuration(Math.round((km / 4.5) * 60 + up / 10) * 60),
-        bike: formatDuration(Math.round((km / 14) * 60 + up / 12) * 60),
-    };
+    return { walk: time('foot'), bike: time('bike') };
 }
 
 export function formatDate(iso: string | null): string {
