@@ -16,6 +16,16 @@ type Props = {
     stages: { day: number; name: string; distance_m: number }[];
 };
 
+function compostelaNote(distance: number, minimum: number, whole: boolean) {
+    if (distance >= minimum * 1000) {
+        return `Passa os ${minimum} km pedidos para a Compostela.`;
+    }
+
+    const short = `Fica abaixo dos ${minimum} km pedidos para a Compostela.`;
+
+    return whole ? short : `${short} Para a teres, começa mais atrás.`;
+}
+
 export default function CaminhoStart({ caminho, mode, stages }: Props) {
     // As etapas mudam com o modo: um início que não existe volta ao primeiro.
     const [wanted, setDay] = useState(1);
@@ -23,16 +33,17 @@ export default function CaminhoStart({ caminho, mode, stages }: Props) {
     const current = caminho.modes.find((m) => m.mode === mode);
     const chosen = stages.filter((s) => s.day >= day);
     const distance = chosen.reduce((sum, s) => sum + s.distance_m, 0);
-    const minimum = current?.compostela_km ?? 0;
+    const minimum = current?.compostela_km;
 
     return (
         <>
-            <Head title={`Fazer o ${caminho.name}`} />
+            <Head title={`Fazer: ${caminho.name}`} />
 
             <div className="flex max-w-xl flex-col gap-6 p-4 md:p-6">
                 <header>
+                    <p className="text-muted-foreground">{caminho.name}</p>
                     <h1 className="font-display text-3xl leading-tight font-bold">
-                        Fazer o {caminho.name}
+                        Fazer este Caminho
                     </h1>
                     <p className="mt-1 text-muted-foreground">
                         Criamos uma rota tua, que só tu vês. Depois podes juntar
@@ -103,11 +114,15 @@ export default function CaminhoStart({ caminho, mode, stages }: Props) {
                                     {chosen.length === 1 ? 'etapa' : 'etapas'} ·{' '}
                                     {formatDistance(distance)}
                                 </p>
-                                <p className="text-sm text-muted-foreground">
-                                    {distance >= minimum * 1000
-                                        ? `Passa os ${minimum} km pedidos para a Compostela.`
-                                        : `Fica abaixo dos ${minimum} km pedidos para a Compostela. Para a teres, começa mais atrás.`}
-                                </p>
+                                {minimum && (
+                                    <p className="text-sm text-muted-foreground">
+                                        {compostelaNote(
+                                            distance,
+                                            minimum,
+                                            day === 1,
+                                        )}
+                                    </p>
+                                )}
                             </div>
 
                             <Button

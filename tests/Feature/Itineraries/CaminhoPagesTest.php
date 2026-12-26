@@ -27,7 +27,7 @@ class CaminhoPagesTest extends TestCase
         $caminho = new Caminho([
             'name' => 'Caminho de Teste',
             'starts_at' => 'A',
-            'ends_at' => 'D',
+            'ends_at' => 'Santiago de Compostela',
             'summary' => 'Resumo.',
             'story' => [['title' => 'História', 'body' => 'Texto']],
             'guide' => [
@@ -80,7 +80,16 @@ class CaminhoPagesTest extends TestCase
             ->where('caminhos.0.modes.0.compostela', true)
             // 180 km de bicicleta ficam abaixo dos 200.
             ->where('caminhos.0.modes.1.compostela', false)
-            ->where('upcoming.0.name', 'Caminho Português da Costa'));
+            ->where('upcoming.0.name', 'Variante Espiritual'));
+    }
+
+    public function test_a_caminho_that_ends_elsewhere_has_no_compostela(): void
+    {
+        $this->caminho()->update(['ends_at' => 'Muxía']);
+
+        $this->get(route('caminhos.show', 'teste'))->assertInertia(fn (Assert $page) => $page
+            ->where('caminho.modes.0.compostela', false)
+            ->where('caminho.modes.0.compostela_km', null));
     }
 
     public function test_the_mode_changes_the_stages_alerts_and_advice_and_is_remembered(): void

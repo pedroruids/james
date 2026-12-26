@@ -10,6 +10,7 @@ use App\Models\ItineraryTrack;
 use App\Models\Track;
 use App\Models\User;
 use App\Osm\OsmRoute;
+use App\Osm\OsmRouteGraph;
 use App\Terrain\ElevationProvider;
 use App\Tracks\Editor\TrackComposer;
 use App\Tracks\ParsedTrack;
@@ -35,7 +36,8 @@ use RuntimeException;
  *     mode?: string, category?: string, source_url?: string, confirmed?: bool,
  * }
  * @phpstan-type CaminhoConfig array{
- *     osm_relation: int,
+ *     osm_relations: list<int>,
+ *     osm_roles?: list<string>,
  *     name: string,
  *     starts_at: string,
  *     ends_at: string,
@@ -115,23 +117,24 @@ class CaminhoImporter
      * endereço, avaliações e carimbos; só as etapas são refeitas.
      *
      * @param  CaminhoConfig  $config
+     * @param  list<OsmRoute>  $routes
      * @return list<Itinerary>
      */
-    public function plans(Caminho $caminho, array $config, OsmRoute $route): array
+    public function plans(Caminho $caminho, array $config, array $routes): array
     {
-        ['coordinates' => $line] = $route->chain();
-
-        if (count($line) < 2) {
-            throw new RuntimeException('A relação do OpenStreetMap não tem vias.');
-        }
+        $graph = new OsmRouteGraph($routes);
 
         // As linhas ficam prontas (com altitude) antes de abrir a transação.
         $prepared = [];
         foreach ($config['plans'] as $mode => $plan) {
-            $prepared[$mode] = $this->stages(
-                self::withDetours($line, $plan['detours'] ?? []),
-                [$config['start'], ...$plan['stages']],
-            );
+            $places = [$config['start'], ...$plan['stages']];
+            $line = $graph->line(array_map(fn (array $p) => [(float) $p['lon'], (float) $p['lat']], $places));
+
+            if ($line === null || count($line) < 2) {
+                throw new RuntimeException('O traçado do OpenStreetMap não liga todas as etapas.');
+            }
+
+            $prepared[$mode] = $this->stages(self::withDetours($line, $plan['detours'] ?? []), $places);
         }
 
         /** @var list<string> $files ficheiros a apagar depois de gravar */

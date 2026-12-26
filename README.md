@@ -109,16 +109,18 @@ No `.env`: `BROUTER_URL=http://127.0.0.1:17777`. Sem esta variável a opção fi
 ## Caminhos de Santiago
 
 A secção `/caminhos` mostra os Caminhos mantidos pela equipa, com um plano de etapas a pé e
-outro de bicicleta. O primeiro é o Português Central, do Porto a Santiago (11 e 4 etapas):
+outro de bicicleta. São 13, um ficheiro cada em `database/data/caminhos/{nome}.php`:
 
 ```bash
 php artisan james:caminho portugues-central              # traçado, etapas, textos e pontos
 php artisan james:caminho portugues-central --conteudo   # só textos e pontos
 ```
 
-O comando lê `database/data/caminhos/portugues-central.php`, vai buscar a relação à API do OSM
-(ou `--file=` com o XML já descarregado), junta as vias numa linha, troca os troços com desvio
-de bicicleta, corta-a nas localidades de cada plano e junta a altitude do Copernicus DEM. As
+O comando lê o ficheiro do Caminho, vai buscar as relações (`osm_relations`) à API do OSM (ou a
+`--pasta=` com os XML já descarregados, `{número}.xml`), liga as vias numa rede, tira dela o
+percurso entre as localidades de cada plano, troca os troços com desvio de bicicleta, corta as
+etapas e junta a altitude do Copernicus DEM. Os textos, avisos e desvios que vários Caminhos
+partilham estão em `_comum.php`; os que faltam publicar, em `em-preparacao.php`. As
 rotas ficam na conta do james. Repetir o comando refaz as etapas sem mexer nas rotas que os
 utilizadores já copiaram.
 
@@ -131,6 +133,8 @@ php artisan james:pois-osm caminho-portugues-central-a-pe [--distancia=300] [--f
 
 Ficam aprovados, com origem `osm` e `source_ref` (`osm:node/123`) para reimportar sem duplicar.
 Uma ficha que passe a ser gerida por alguém (origem diferente de `osm`) já não é tocada.
+No servidor, `deploy/caminhos.sh` publica os Caminhos novos e carrega estes POIs em segundo plano,
+a seguir a cada deploy, e escreve em `~/caminhos.log`.
 `--fonte=api` usa a API principal do OSM em mosaicos de 0,05° (mais lento; só quando o Overpass
 não está acessível).
 

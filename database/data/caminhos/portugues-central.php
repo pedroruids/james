@@ -24,7 +24,7 @@ $tui = ['to' => 'Tui', 'lon' => -8.6441, 'lat' => 42.0470];
 $pontevedra = ['to' => 'Pontevedra', 'lon' => -8.6448, 'lat' => 42.4316];
 
 return [
-    'osm_relation' => 12786090,
+    'osm_relations' => [12786090],
     'name' => 'Caminho Português Central',
     'starts_at' => 'Porto',
     'ends_at' => 'Santiago de Compostela',
