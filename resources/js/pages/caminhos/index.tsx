@@ -87,45 +87,49 @@ export default function CaminhosIndex({ caminhos, upcoming, mode }: Props) {
                     </ul>
                 )}
 
-                <section>
-                    <h2 className="font-display text-xl font-bold">
-                        Em preparação
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                        Distâncias e dias aproximados.
-                    </p>
-                    <ul className="mt-3 divide-y rounded-2xl border bg-card">
-                        {upcoming.map((caminho) => {
-                            const days =
-                                mode === 'foot' ? caminho.foot : caminho.bike;
+                {upcoming.length > 0 && (
+                    <section>
+                        <h2 className="font-display text-xl font-bold">
+                            Em preparação
+                        </h2>
+                        <p className="text-sm text-muted-foreground">
+                            Distâncias e dias aproximados.
+                        </p>
+                        <ul className="mt-3 divide-y rounded-2xl border bg-card">
+                            {upcoming.map((caminho) => {
+                                const days =
+                                    mode === 'foot'
+                                        ? caminho.foot
+                                        : caminho.bike;
 
-                            return (
-                                <li
-                                    key={caminho.name}
-                                    className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-3"
-                                >
-                                    <div>
-                                        <p className="font-semibold">
-                                            {caminho.name}
-                                        </p>
-                                        <p className="text-sm text-muted-foreground">
-                                            Início: {caminho.starts_at}
-                                        </p>
-                                    </div>
-                                    <div className="flex items-center gap-3 text-sm">
-                                        <span>
-                                            {caminho.km} km
-                                            {days && ` · ${days} dias`}
-                                        </span>
-                                        <Badge variant="outline">
-                                            Em breve
-                                        </Badge>
-                                    </div>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                </section>
+                                return (
+                                    <li
+                                        key={caminho.name}
+                                        className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-3"
+                                    >
+                                        <div>
+                                            <p className="font-semibold">
+                                                {caminho.name}
+                                            </p>
+                                            <p className="text-sm text-muted-foreground">
+                                                Início: {caminho.starts_at}
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-3 text-sm">
+                                            <span>
+                                                {caminho.km} km
+                                                {days && ` · ${days} dias`}
+                                            </span>
+                                            <Badge variant="outline">
+                                                Em breve
+                                            </Badge>
+                                        </div>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </section>
+                )}
             </div>
         </>
     );

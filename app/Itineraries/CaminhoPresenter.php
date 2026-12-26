@@ -24,6 +24,8 @@ class CaminhoPresenter
     {
         $plans = $caminho->plans()->withTotals()->get()->keyBy(fn (Itinerary $i) => (string) $i->mode?->value);
         $modes = [];
+        // A Compostela é para quem chega a Santiago: sair de lá não conta.
+        $reachesSantiago = $caminho->ends_at === 'Santiago de Compostela';
 
         foreach (TravelMode::cases() as $mode) {
             $plan = $plans->get($mode->value);
@@ -35,8 +37,8 @@ class CaminhoPresenter
                     'label' => $mode->label(),
                     'stages' => (int) $plan->getAttribute('stages_count'),
                     'distance_m' => $distance,
-                    'compostela_km' => $mode->compostelaKm(),
-                    'compostela' => $distance >= $mode->compostelaKm() * 1000,
+                    'compostela_km' => $reachesSantiago ? $mode->compostelaKm() : null,
+                    'compostela' => $reachesSantiago && $distance >= $mode->compostelaKm() * 1000,
                 ];
             }
         }

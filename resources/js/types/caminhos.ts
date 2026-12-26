@@ -7,7 +7,8 @@ export type CaminhoMode = {
     label: string;
     stages: number;
     distance_m: number;
-    compostela_km: number;
+    /** `null` quando o Caminho não acaba em Santiago. */
+    compostela_km: number | null;
     compostela: boolean;
 };
 
@@ -25,7 +26,7 @@ export type UpcomingCaminho = {
     name: string;
     starts_at: string;
     km: number;
-    foot: string;
+    foot: string | null;
     bike: string | null;
 };
 

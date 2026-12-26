@@ -25,6 +25,8 @@
   `caminho_points` (highlight|alert, com modo opcional); cada plano oficial é uma `Itinerary` com `caminho_id` + `mode` (`TravelMode` foot|bike), da conta do james.
   Os planos oficiais não entram nas listas de rotas (`withoutOfficial()`). "Fazer este Caminho" = `PlanCopier` (cópia privada com `source_itinerary_id`, mesmos trilhos).
   Tudo vem de `database/data/caminhos/{slug}.php` via `php artisan james:caminho {slug}` (`CaminhoImporter`; `--conteudo` só textos e pontos). Não editar na base.
+  O traçado sai de uma ou mais relações do OSM por `App\Osm\OsmRouteGraph` (caminho mais curto entre localidades). Textos e desvios partilhados em `_comum.php`.
+  No servidor, os Caminhos novos e os POIs à volta entram em segundo plano por `deploy/caminhos.sh` (juntar lá o slug, por ordem).
   Desvios de bicicleta em `database/data/caminhos/desvios`. Os por publicar estão em `em-preparacao.php`.
 - POIs do OSM: `php artisan james:pois-osm {rota}` (`App\Osm\OsmPoiSource`, `App\Pois\OsmPoiMapper`/`OsmPoiImporter`; origem `osm`, `source_ref`).
   Albergue = hostel/guest_house com sinal de peregrinos (`OsmPoiMapper::forPilgrims`); `pois.stamps` = carimba a credencial.

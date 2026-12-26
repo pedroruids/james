@@ -52,12 +52,14 @@ export default function CaminhoShow({
         ['Etapas', String(totals.stages)],
         ['Média por dia', formatDistance(totals.distance_m / totals.stages)],
         ['Subida total', formatElevation(totals.elevation_gain_m)],
-        ['Mais procurado', caminho.best_season ?? '—'],
+        ['Melhor época', caminho.best_season ?? '—'],
         [
             'Compostela',
             current?.compostela
                 ? 'Sim, desde o início'
-                : `Não chega aos ${current?.compostela_km} km`,
+                : current?.compostela_km
+                  ? `Não chega aos ${current.compostela_km} km`
+                  : 'Não se aplica',
         ],
     ];
 

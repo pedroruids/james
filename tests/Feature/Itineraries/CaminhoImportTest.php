@@ -9,6 +9,7 @@ use App\Models\Caminho;
 use App\Models\Track;
 use App\Models\User;
 use App\Osm\OsmRoute;
+use App\Osm\OsmRouteGraph;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -70,18 +71,86 @@ class CaminhoImportTest extends TestCase
             .$members.'</relation></osm>';
     }
 
-    public function test_osm_ways_are_chained_into_one_line(): void
+    public function test_the_line_follows_the_ways_between_places(): void
     {
         $route = OsmRoute::fromXml($this->osmXml(), self::RELATION);
-        ['coordinates' => $line, 'gaps' => $gaps] = $route->chain();
+        $line = (new OsmRouteGraph([$route]))->line([[-8.45, 40.3], [-8.5446, 42.8806]]);
 
         $this->assertSame('Caminho Português de Santiago', $route->tags['name']);
         $this->assertCount(14, $route->ways); // sem a variante
-        $this->assertSame(0, $gaps);
         // 15 localidades + 14 pontos a meio, sem repetir as junções.
+        $this->assertNotNull($line);
         $this->assertCount(29, $line);
         $this->assertSame([-8.45, 40.3], $line[0]);
         $this->assertSame([-8.5446, 42.8806], $line[28]);
+    }
+
+    /**
+     * @param  list<list<array{0: float, 1: float}>>  $ways
+     */
+    private function route(array $ways): OsmRoute
+    {
+        return new OsmRoute(1, [], $ways);
+    }
+
+    public function test_relations_are_joined_and_branches_left_out(): void
+    {
+        $graph = new OsmRouteGraph([
+            // Com um ramo que não leva a lado nenhum.
+            $this->route([[[-8.0, 42.0], [-8.01, 42.0]], [[-8.01, 42.0], [-8.01, 42.02]]]),
+            // Começa a uns 80 m do fim da primeira.
+            $this->route([[[-8.02, 42.0], [-8.011, 42.0]]]),
+        ]);
+
+        $this->assertSame(
+            [[-8.0, 42.0], [-8.01, 42.0], [-8.011, 42.0], [-8.02, 42.0]],
+            $graph->line([[-8.0, 42.0], [-8.02, 42.0]]),
+        );
+    }
+
+    public function test_pieces_far_apart_have_no_line(): void
+    {
+        $graph = new OsmRouteGraph([$this->route([
+            [[-8.0, 42.0], [-8.01, 42.0]],
+            [[-8.02, 42.0], [-8.03, 42.0]], // a mais de 800 m
+        ])]);
+
+        $this->assertNull($graph->line([[-8.0, 42.0], [-8.03, 42.0]]));
+    }
+
+    public function test_extra_roles_bring_the_marked_branches(): void
+    {
+        $this->assertCount(15, OsmRoute::fromXml($this->osmXml(), self::RELATION, ['alternative'])->ways);
+    }
+
+    public function test_every_caminho_file_is_complete(): void
+    {
+        $files = array_filter(
+            (array) glob(base_path('database/data/caminhos/*.php')),
+            fn ($file) => preg_match('/^[a-z]/', basename((string) $file)) && basename((string) $file) !== 'em-preparacao.php',
+        );
+        $this->assertCount(13, $files);
+
+        foreach ($files as $file) {
+            $slug = basename((string) $file, '.php');
+            $this->artisan('james:caminho', ['caminho' => $slug, '--conteudo' => true])->assertSuccessful();
+
+            $config = require $file;
+            $this->assertSame(['foot', 'bike'], array_keys($config['plans']), $slug);
+            $this->assertGreaterThan(count($config['plans']['bike']['stages']), count($config['plans']['foot']['stages']), $slug);
+
+            // Todos os desvios têm um aviso por confirmar no sítio onde começam.
+            $alerts = array_filter($config['points'], fn (array $p) => ($p['confirmed'] ?? true) === false);
+            foreach ($config['plans']['bike']['detours'] ?? [] as $detour) {
+                $near = array_filter($alerts, fn (array $p) => OsmRoute::distance(
+                    [$p['lon'], $p['lat']],
+                    [$detour['from']['lon'], $detour['from']['lat']],
+                ) < 100);
+                $this->assertNotEmpty($near, "{$slug}: {$detour['from']['name']}");
+            }
+        }
+
+        $this->assertSame(13, Caminho::query()->distinct()->count('position'));
     }
 
     public function test_places_far_from_the_route_are_rejected(): void
@@ -109,9 +178,10 @@ class CaminhoImportTest extends TestCase
 
     private function publish(): void
     {
-        $path = tempnam(sys_get_temp_dir(), 'osm');
-        file_put_contents((string) $path, $this->osmXml());
-        $this->artisan('james:caminho', ['--file' => $path])->assertSuccessful();
+        $folder = sys_get_temp_dir().'/osm-'.getmypid();
+        @mkdir($folder);
+        file_put_contents($folder.'/'.self::RELATION.'.xml', $this->osmXml());
+        $this->artisan('james:caminho', ['--pasta' => $folder])->assertSuccessful();
     }
 
     public function test_the_command_publishes_a_plan_per_mode(): void
@@ -192,5 +262,6 @@ class CaminhoImportTest extends TestCase
 
         Http::assertSent(fn ($r) => $r->url() === 'https://api.openstreetmap.org/api/0.6/relation/12786090/full');
         $this->artisan('james:caminho', ['caminho' => '../segredo'])->assertFailed();
+        $this->artisan('james:caminho', ['caminho' => '_comum'])->assertFailed();
     }
 }

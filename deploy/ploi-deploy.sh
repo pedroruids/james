@@ -62,36 +62,22 @@ if [ ! -f ~/.james-arranque ]; then
   fi
 fi
 
-# Caminhos oficiais: na primeira vez descarrega o traçado e cria as etapas; depois só atualiza
-# os textos e os pontos, que vivem no repositório. Se o OpenStreetMap falhar, o deploy continua.
-for CAMINHO in portugues-central; do
+# Caminhos oficiais. Os que já estão publicados só atualizam os textos e os pontos, que vivem
+# no repositório. Os novos, e os POIs do OSM à volta de cada um, demoram: ficam em segundo plano
+# (deploy/caminhos.sh, só um de cada vez) e o deploy mostra aqui o ponto da situação.
+for FICHEIRO in database/data/caminhos/[a-z]*.php; do
+  CAMINHO=$(basename "$FICHEIRO" .php)
   if psql -d "$BD" -Atc "select 1 from caminhos where slug = '$CAMINHO'" | grep -q 1; then
     php artisan james:caminho "$CAMINHO" --conteudo
-  else
-    php artisan james:caminho "$CAMINHO" || echo "AVISO: o Caminho $CAMINHO não foi publicado; tenta de novo no próximo deploy"
   fi
 done
 
-# POIs do OSM à volta do Caminho, em segundo plano. Se ainda não há nenhum vindo do OSM
-# e o import não está a correr, (re)arranca: primeiro o Overpass, senão a API em mosaicos.
-OSM=$(psql -d "$BD" -Atc "select count(*) from pois where source = 'osm'" 2>/dev/null || echo 0)
-A_CORRER=0
-pgrep -u "$(id -u)" -f 'james:pois-osm' >/dev/null && A_CORRER=1
-if [ -f ~/.james-arranque ] && [ "$OSM" = "0" ] && [ "$A_CORRER" = "0" ] \
-   && psql -d "$BD" -Atc "select 1 from itineraries where slug = 'caminho-portugues-central-a-pe'" | grep -q 1; then
-  [ -f ~/pois-osm.log ] && mv ~/pois-osm.log ~/pois-osm.anterior.log
-  nohup sh -c 'php artisan james:pois-osm caminho-portugues-central-a-pe --fonte=overpass || php artisan james:pois-osm caminho-portugues-central-a-pe --fonte=api' > ~/pois-osm.log 2>&1 &
-  A_CORRER=1
-  echo "import de POIs do OSM arrancado em segundo plano"
+if [ -f ~/caminhos.log ]; then
+  echo "--- Caminhos, última vez ---"
+  tail -n 30 ~/caminhos.log | cut -c1-300
 fi
+echo "Caminhos publicados: $(psql -d "$BD" -Atc "select slug from caminhos order by position" | tr '\n' ' ')"
 echo "POIs na base: $(psql -d "$BD" -Atc "select source || '/' || status || '=' || count(*) from pois group by source, status" | tr '\n' ' ')"
-echo "import de POIs: $([ "$A_CORRER" = "1" ] && echo a correr || echo parado)"
-for LOG in ~/pois-osm.anterior.log ~/pois-osm.log; do
-  if [ -f "$LOG" ]; then
-    echo "--- fim de $LOG ---"
-    tail -n 15 "$LOG" | cut -c1-300
-  fi
-done
 
 php artisan config:cache
 php artisan route:cache
@@ -99,4 +85,7 @@ php artisan view:cache
 php artisan event:cache
 php artisan queue:restart
 echo "" | sudo -S service php8.5-fpm reload
+
+# No fim, já com o código novo todo no sítio.
+nohup bash deploy/caminhos.sh >/dev/null 2>&1 &
 echo "james deployed"

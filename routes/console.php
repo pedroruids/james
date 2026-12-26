@@ -31,7 +31,7 @@ Artisan::command('james:admin {email} {--remove : Tirar o acesso de admin}', fun
 })->purpose('Dá (ou tira) a um utilizador o acesso de admin: moderar POIs da comunidade');
 
 Artisan::command('james:caminho {caminho=portugues-central : Ficheiro em database/data/caminhos}
-    {--file= : XML de /api/0.6/relation/{id}/full já descarregado}
+    {--pasta= : Pasta com o XML de cada relação (número.xml), em vez de descarregar}
     {--conteudo : Atualiza só os textos e os pontos, sem refazer as etapas}', function (CaminhoImporter $importer, string $caminho) {
     $path = base_path("database/data/caminhos/{$caminho}.php");
     if (! preg_match('/^[a-z0-9-]+$/', $caminho) || ! is_file($path)) {
@@ -49,27 +49,26 @@ Artisan::command('james:caminho {caminho=portugues-central : Ficheiro em databas
         return 0;
     }
 
-    $file = $this->option('file');
-    if (is_string($file) && $file !== '') {
-        $xml = (string) file_get_contents($file);
-    } else {
-        $this->line("A descarregar a relação {$config['osm_relation']} do OpenStreetMap…");
-        $xml = Http::timeout(300)
-            ->withUserAgent('james/1.0 (plataforma de trilhos)')
-            ->get("https://api.openstreetmap.org/api/0.6/relation/{$config['osm_relation']}/full")
-            ->throw()
-            ->body();
-    }
-
-    $route = OsmRoute::fromXml($xml, (int) $config['osm_relation']);
-    $chain = $route->chain();
-    if ($chain['gaps'] > 0) {
-        $this->warn("O traçado tem {$chain['gaps']} falha(s) entre vias seguidas: confirma o resultado no mapa.");
+    $folder = $this->option('pasta');
+    $routes = [];
+    foreach ($config['osm_relations'] as $relation) {
+        if (is_string($folder) && $folder !== '') {
+            $xml = (string) file_get_contents("{$folder}/{$relation}.xml");
+        } else {
+            $this->line("A descarregar a relação {$relation} do OpenStreetMap…");
+            $xml = Http::timeout(300)
+                ->retry(4, 15000)
+                ->withUserAgent('james/1.0 (plataforma de trilhos)')
+                ->get("https://api.openstreetmap.org/api/0.6/relation/{$relation}/full")
+                ->throw()
+                ->body();
+        }
+        $routes[] = OsmRoute::fromXml($xml, $relation, $config['osm_roles'] ?? []);
     }
 
     $this->line('A criar as etapas (a altitude vem do modelo de terreno)…');
     // Tudo ou nada: sem planos, o Caminho não chega a aparecer no site.
-    $plans = DB::transaction(fn () => $importer->plans($importer->content($caminho, $config), $config, $route));
+    $plans = DB::transaction(fn () => $importer->plans($importer->content($caminho, $config), $config, $routes));
 
     foreach ($plans as $plan) {
         $this->info($plan->name);
