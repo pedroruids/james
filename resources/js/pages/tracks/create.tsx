@@ -123,6 +123,26 @@ export default function TrackCreate({ activityTypes, maxUploadKb }: Props) {
                                 <InputError message={errors.description} />
                             </div>
 
+                            <label className="flex items-start gap-3 rounded-xl border p-4 text-sm">
+                                <input
+                                    type="checkbox"
+                                    name="split"
+                                    value="1"
+                                    className="mt-0.5 size-4 accent-forest"
+                                />
+                                <span className="grid gap-1">
+                                    <span className="font-medium">
+                                        É um trilho grande: dividir em etapas
+                                    </span>
+                                    <span className="text-muted-foreground">
+                                        A seguir escolhes se vais a pé ou de
+                                        bicicleta e em quantos dias, e o trilho
+                                        passa a ser uma rota de vários dias. O
+                                        trilho completo também fica guardado.
+                                    </span>
+                                </span>
+                            </label>
+
                             <Button disabled={processing}>
                                 {processing && <Spinner />}
                                 Carregar

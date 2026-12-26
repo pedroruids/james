@@ -159,7 +159,7 @@ class LegReshaper
     /**
      * @return array{0: string, 1: string}|null
      */
-    private static function ends(string $name): ?array
+    public static function ends(string $name): ?array
     {
         $parts = preg_split('/\s*(?:→|->)\s*/u', $name);
 
@@ -188,7 +188,7 @@ class LegReshaper
         return [
             'name' => "{$itinerary->name} · {$name}",
             'activity_type' => $itinerary->activity_type->value,
-            'visibility' => $itinerary->visibility->value,
+            'visibility' => $itinerary->visibility->forTracks()->value,
         ];
     }
 }

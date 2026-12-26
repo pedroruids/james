@@ -12,6 +12,9 @@
 - Design de referência (cores, letras): verde `forest` #1E4634, amarelo `caminho` #F2B705, laranja `variant` #B4501C; Inter + Space Grotesk (`font-display`).
 - Logo (Curvas de nível): símbolo em `components/app-logo-icon.tsx`, símbolo + nome em `app-logo.tsx`; cume `variant` em fundo claro e `caminho` em fundo escuro.
   `public/favicon.*` usa menos linhas para se ler a 16 px.
+- Dividir um trilho grande (`/tracks/{id}/dividir`, `TrackSplitController`): `App\Itineraries\StagePlanner` sugere os fins de etapa (mesmo esforço por dia,
+  `TravelMode::minutes()` = `estimateTimes` no frontend; mudar um obriga a mudar o outro) e encosta-os a sítios para dormir; `TrackSplitter` cria a rota, um trilho por dia.
+  Os cortes vão em metros; `App\Tracks\TrackProfile` converte para as frações (em graus) do `ST_LineSubstring`. Trilhos de rotas: visibilidade com `ItineraryVisibility::forTracks()`.
 - Leitores GPX/FIT em `app/Tracks/Parsers`, sem dependências externas. Testes em `tests/Unit/Tracks`;
   `tests/Support/FitFileBuilder.php` gera ficheiros FIT para testes.
 - As helpers de rotas do frontend (`resources/js/routes`, `resources/js/actions`) são geradas pelo Wayfinder no build.

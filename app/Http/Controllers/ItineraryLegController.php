@@ -35,7 +35,7 @@ class ItineraryLegController extends Controller
             try {
                 $track = $importer->import($request->user(), $request->file('file'), [
                     'activity_type' => $itinerary->activity_type->value,
-                    'visibility' => $itinerary->visibility->value,
+                    'visibility' => $itinerary->visibility->forTracks()->value,
                 ]);
             } catch (TrackParseException $e) {
                 throw ValidationException::withMessages(['file' => $e->getMessage()]);
