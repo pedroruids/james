@@ -10,12 +10,11 @@ import type { ReactNode } from 'react';
 import { FeedEntry } from '@/components/feed-entry';
 import { Badge } from '@/components/ui/badge';
 import { formatDistance, formatElevation } from '@/lib/format';
-import { dashboard, feed } from '@/routes';
+import { dashboard, feed, library } from '@/routes';
 import { index as moderationIndex } from '@/routes/admin/pois';
 import {
     create as createItinerary,
     edit as planItinerary,
-    index as itinerariesIndex,
     show as showItinerary,
 } from '@/routes/itineraries';
 import { create as proposePoi } from '@/routes/pois';
@@ -155,8 +154,8 @@ export default function Dashboard({
                     <section className="flex flex-col gap-3">
                         <SectionHeader
                             title="As tuas rotas"
-                            href={itinerariesIndex().url}
-                            link="Todas as rotas"
+                            href={library({ query: { ver: 'rotas' } }).url}
+                            link="Ver todas"
                         />
                         {myItineraries.length === 0 ? (
                             <Empty>
@@ -217,7 +216,11 @@ export default function Dashboard({
                         <RoutesFeed feed={feed} />
 
                         <section className="flex flex-col gap-3">
-                            <SectionHeader title="Os teus últimos trilhos" />
+                            <SectionHeader
+                                title="Os teus últimos trilhos"
+                                href={library().url}
+                                link="Ver todos"
+                            />
                             {tracks.length === 0 ? (
                                 <Empty>
                                     Ainda não tens trilhos. Carrega um GPX ou

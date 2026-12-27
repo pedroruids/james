@@ -6,10 +6,12 @@ use App\Enums\ActivityType;
 use App\Enums\Visibility;
 use App\Http\Requests\Tracks\StoreTrackRequest;
 use App\Http\Resources\TrackResource;
+use App\Itineraries\GpxWriter;
 use App\Itineraries\StagePlanner;
 use App\Models\ItineraryEntry;
 use App\Models\Track;
 use App\Models\TrackSegment;
+use App\Support\Memory;
 use App\Tracks\TrackFilters;
 use App\Tracks\TrackImporter;
 use App\Tracks\TrackParseException;
@@ -17,6 +19,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -117,6 +120,33 @@ class TrackController extends Controller
         $filename = str($track->name)->slug()->append('.', $track->source_format)->toString();
 
         return Storage::disk($track->source_disk)->download($track->source_path, $filename);
+    }
+
+    /**
+     * Sempre em GPX, para levar para o aparelho: um FIT ou TCX é uma atividade
+     * gravada, que os aparelhos não abrem como percurso a seguir.
+     */
+    public function gpx(int $track, GpxWriter $writer): StreamedResponse|HttpResponse
+    {
+        $model = Track::query()->findOrFail($track);
+
+        if ($model->source_format === 'gpx') {
+            return $this->download($model);
+        }
+
+        Gate::authorize('view', $model);
+        Memory::forLargeTracks();
+
+        $gpx = $writer->write($model->name, [[
+            'name' => $model->name,
+            'type' => $model->activity_type->value,
+            'coordinates' => Track::query()->withGeoJson()->findOrFail($track)->coordinates(),
+        ]]);
+
+        return response($gpx, 200, [
+            'Content-Type' => 'application/gpx+xml',
+            'Content-Disposition' => 'attachment; filename="'.(str($model->name)->slug()->toString() ?: 'trilho').'.gpx"',
+        ]);
     }
 
     /** Tornar público ou privado. */

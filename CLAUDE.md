@@ -13,6 +13,8 @@
   Filtros do endereço em `App\Tracks\TrackFilters` (nome, zona, atividade, distância, subida, os meus, sem etapas dos Caminhos).
   Ícone e cor de cada atividade em `lib/activity-icons.ts` (mapa e `components/activity-mark.tsx`). A escolha está em `lib/track-selection.ts` (sessão do browser,
   mantém-se entre páginas, filtros e login). "Criar rota" abre `/rotas/criar?trilhos=1,2`, e `ItineraryController::store` recebe `tracks[]`, um por dia, pela ordem.
+- Os meus trilhos e rotas (`/os-meus`, `?ver=rotas`, `MyLibraryController`, `pages/my-library.tsx`): os trilhos da pessoa, as rotas dela e as partilhadas com ela, com GPX da rota
+  e de cada dia. `tracks.gpx` (`/tracks/{id}/gpx`) dá sempre GPX (converte FIT e TCX); `tracks.download` dá o ficheiro original.
 - Design de referência (cores, letras): verde `forest` #1E4634, amarelo `caminho` #F2B705, laranja `variant` #B4501C; Inter + Space Grotesk (`font-display`).
 - Logo (Curvas de nível): símbolo em `components/app-logo-icon.tsx`, símbolo + nome em `app-logo.tsx`; cume `variant` em fundo claro e `caminho` em fundo escuro.
   `public/favicon.*` usa menos linhas para se ler a 16 px.

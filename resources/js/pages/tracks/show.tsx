@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatDistance } from '@/lib/format';
 import { legColors } from '@/lib/itinerary';
-import { download, index, show, split } from '@/routes/tracks';
+import { download, gpx, index, show, split } from '@/routes/tracks';
 import type { SealSummary, Track } from '@/types';
 
 type Segment = {
@@ -70,10 +70,18 @@ export default function TrackShow({
 
                     <div className="flex flex-wrap gap-2">
                         <Button variant="outline" asChild>
-                            <a href={download.url(track.id)}>
-                                <Download /> {track.source_format.toUpperCase()}
+                            <a href={gpx.url(track.id)}>
+                                <Download /> GPX
                             </a>
                         </Button>
+                        {track.source_format !== 'gpx' && (
+                            <Button variant="outline" asChild>
+                                <a href={download.url(track.id)}>
+                                    <Download /> Original (
+                                    {track.source_format.toUpperCase()})
+                                </a>
+                            </Button>
+                        )}
                         {canSplit && (
                             <Button variant="outline" asChild>
                                 <Link href={split(track.id)}>
