@@ -200,7 +200,11 @@ class TrackPlacesTest extends TestCase
         $this->postJson(route('itineraries.legs.places.search', [$itinerary, $leg->id]))->assertStatus(503);
         $this->getJson(route('itineraries.legs.places.nearby', [$itinerary, $leg->id]))->assertJsonPath('complete', false);
 
+        // Fica à espera, e o agendador repete-o quando o serviço voltar.
+        $this->artisan('james:pois-trilhos')->expectsOutputToContain('Ainda sem resposta: 1')->assertSuccessful();
         $up = true;
+        $this->artisan('james:pois-trilhos')->expectsOutputToContain('sítios novos: 1')->assertSuccessful();
+        $this->artisan('james:pois-trilhos')->expectsOutputToContain('sítios novos: 0. Ainda sem resposta: 0')->assertSuccessful();
         $this->postJson(route('itineraries.legs.places.search', [$itinerary, $leg->id]))->assertOk()->assertJsonPath('complete', true);
 
         $this->actingAs(User::factory()->create())->getJson(route('itineraries.legs.places.nearby', [$itinerary, $leg->id]))->assertForbidden();

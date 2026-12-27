@@ -407,7 +407,7 @@ function SearchPlaces({
                 <p className="flex flex-wrap items-center gap-2 rounded-lg bg-caminho/10 p-2 text-sm">
                     <span className="flex-1">
                         O OpenStreetMap não respondeu, por isso podem faltar
-                        sítios.
+                        sítios. Continuamos a tentar: volta daqui a uns minutos.
                     </span>
                     <Button
                         type="button"

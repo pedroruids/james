@@ -32,12 +32,14 @@ return new class extends Migration
         // Última vez que se foram buscar ao OpenStreetMap os sítios à volta do trilho.
         Schema::table('tracks', function (Blueprint $table) {
             $table->timestamp('pois_searched_at')->nullable();
+            // Pedido por alguém e ainda sem resposta: volta a tentar-se em segundo plano.
+            $table->timestamp('pois_requested_at')->nullable()->index();
         });
     }
 
     public function down(): void
     {
-        Schema::table('tracks', fn (Blueprint $table) => $table->dropColumn('pois_searched_at'));
+        Schema::table('tracks', fn (Blueprint $table) => $table->dropColumn(['pois_searched_at', 'pois_requested_at']));
         Schema::dropIfExists('track_places');
     }
 };

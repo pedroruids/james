@@ -49,8 +49,14 @@ class OsmPoiSource
         'railway=station',
     ];
 
-    /** Pedido com a pessoa à espera: segundos por servidor, um servidor de cada vez, sem repetir. */
+    /** Pedido com a pessoa à espera: segundos por resposta. */
     private const QUICK_TIMEOUT_S = 22;
+
+    /** Voltas aos servidores num pedido rápido: "ocupado" vem logo, e passados segundos já respondem. */
+    private const QUICK_ROUNDS = 4;
+
+    /** Passado este tempo (s), não se começa outra tentativa. */
+    private const QUICK_BUDGET_S = 30;
 
     /** Num pedido rápido, o trilho vai em caixas deste comprimento (m), para não pedir o que fica longe. */
     private const QUICK_PIECE_M = 10_000;
@@ -95,7 +101,7 @@ class OsmPoiSource
     }
 
     /**
-     * O mesmo, num só pedido e sem insistir: é para quem está à espera na página.
+     * O mesmo, num só pedido e a insistir pouco: é para quem está à espera na página.
      *
      * @return list<OsmFeature>
      */
@@ -109,15 +115,27 @@ class OsmPoiSource
         $query = '[out:xml][timeout:'.(self::QUICK_TIMEOUT_S - 2)."];({$filters});out center tags;";
         $problem = 'Overpass sem resposta.';
 
-        foreach ($this->overpassUrls as $url) {
-            try {
-                $xml = $this->body(Http::connectTimeout(5)->timeout(self::QUICK_TIMEOUT_S)->withUserAgent(self::USER_AGENT)
-                    ->asForm()->post($url, ['data' => $query]), 'Overpass');
-                $this->assertComplete($xml);
+        $deadline = microtime(true) + self::QUICK_BUDGET_S;
 
-                return OsmFeature::fromXml($xml);
-            } catch (ConnectionException|RuntimeException $e) {
-                $problem = $e->getMessage();
+        for ($round = 1; $round <= self::QUICK_ROUNDS; $round++) {
+            foreach ($this->overpassUrls as $url) {
+                if (microtime(true) > $deadline) {
+                    break 2;
+                }
+
+                try {
+                    $xml = $this->body(Http::connectTimeout(5)->timeout(self::QUICK_TIMEOUT_S)->withUserAgent(self::USER_AGENT)
+                        ->asForm()->post($url, ['data' => $query]), 'Overpass');
+                    $this->assertComplete($xml);
+
+                    return OsmFeature::fromXml($xml);
+                } catch (ConnectionException|RuntimeException $e) {
+                    $problem = $e->getMessage();
+                }
+            }
+
+            if ($this->pauseMs > 0 && $round < self::QUICK_ROUNDS) {
+                sleep(5);
             }
         }
 

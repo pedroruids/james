@@ -19,6 +19,12 @@ class TrackSurroundings
 
     private const FRESH_DAYS = 90;
 
+    /** Um pedido sem resposta deixa de se repetir ao fim destes dias. */
+    private const GIVE_UP_DAYS = 2;
+
+    /** Trilhos por volta do agendador. */
+    private const RETRY_BATCH = 3;
+
     public function __construct(
         private readonly OsmPoiSource $source,
         private readonly OsmPoiImporter $importer,
@@ -43,6 +49,8 @@ class TrackSurroundings
             throw new RuntimeException('Trilho demasiado comprido.');
         }
 
+        $this->mark($track, ['pois_requested_at' => $track->pois_requested_at ?? now()]);
+
         // Dois pedidos ao mesmo tempo criavam os mesmos POIs duas vezes.
         $lock = Cache::lock('pois-osm', 120);
         if (! $lock->get()) {
@@ -57,10 +65,46 @@ class TrackSurroundings
                 NearbyPlaces::CORRIDOR_M,
                 withElevation: false,
             );
-            $track->timestamps = false;
-            $track->forceFill(['pois_searched_at' => now()])->save();
+            $this->mark($track, ['pois_searched_at' => now(), 'pois_requested_at' => null]);
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * Repete em segundo plano os pedidos a que o OpenStreetMap não respondeu.
+     *
+     * @return array{done: int, failed: int}
+     */
+    public function retry(): array
+    {
+        $stats = ['done' => 0, 'failed' => 0];
+        $tracks = Track::query()
+            ->where('pois_requested_at', '>', now()->subDays(self::GIVE_UP_DAYS))
+            ->inRandomOrder()
+            ->limit(self::RETRY_BATCH)
+            ->get();
+
+        foreach ($tracks as $track) {
+            try {
+                $this->search($track);
+                $stats['done']++;
+            } catch (RuntimeException) {
+                $stats['failed']++;
+            }
+        }
+
+        return $stats;
+    }
+
+    /**
+     * Sem mexer em `updated_at`: o trilho não mudou.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    private function mark(Track $track, array $values): void
+    {
+        $track->timestamps = false;
+        $track->forceFill($values)->save();
     }
 }

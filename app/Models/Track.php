@@ -38,11 +38,12 @@ use Illuminate\Support\Carbon;
  * @property int|null $duration_s
  * @property Carbon|null $started_at
  * @property Carbon|null $pois_searched_at
+ * @property Carbon|null $pois_requested_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'description', 'activity_type', 'visibility'])]
-#[Hidden(['geom', 'source_disk', 'source_path', 'client_ref', 'pois_searched_at'])]
+#[Hidden(['geom', 'source_disk', 'source_path', 'client_ref', 'pois_searched_at', 'pois_requested_at'])]
 class Track extends Model
 {
     /** @use HasFactory<TrackFactory> */
@@ -68,6 +69,7 @@ class Track extends Model
             'max_elevation_m' => 'float',
             'started_at' => 'datetime',
             'pois_searched_at' => 'datetime',
+            'pois_requested_at' => 'datetime',
         ];
     }
 
