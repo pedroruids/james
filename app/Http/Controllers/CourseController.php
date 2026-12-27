@@ -31,7 +31,7 @@ class CourseController extends Controller
         $model = Track::query()->withGeoJson()->findOrFail($track);
         Gate::authorize('view', $model);
 
-        return $this->file(new Course($model->name, $model->activity_type, self::coordinates($model)), $format);
+        return $this->file(new Course($model->name, $model->activity_type, $model->coordinates()), $format);
     }
 
     public function leg(Request $request, Itinerary $itinerary, int $leg, string $format, ShareLinkAccess $links): Response
@@ -41,7 +41,7 @@ class CourseController extends Controller
 
         $model = $itinerary->legs()->whereKey($leg)->firstOrFail();
         $track = Track::query()->withGeoJson()->findOrFail($model->track_id);
-        $coordinates = self::coordinates($track);
+        $coordinates = $track->coordinates();
 
         return $this->file(new Course(
             name: $model->name ?? $track->name,
@@ -66,19 +66,5 @@ class CourseController extends Controller
             'Content-Type' => $format === 'fit' ? 'application/vnd.ant.fit' : 'application/gpx+xml',
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ]);
-    }
-
-    /**
-     * @return list<list<float>>
-     */
-    private static function coordinates(Track $track): array
-    {
-        // Sem altitude no ficheiro original, o Z da base é 0: não é uma altitude.
-        $size = $track->min_elevation_m === null ? 2 : 3;
-
-        return array_map(
-            fn (array $point) => array_values(array_map('floatval', array_slice($point, 0, $size))),
-            array_values($track->geoJsonGeometry()['coordinates'] ?? []),
-        );
     }
 }

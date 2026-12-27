@@ -146,6 +146,27 @@ class Track extends Model
     }
 
     /**
+     * Pontos [lon, lat, altitude], disponíveis depois de withGeoJson(). Sem
+     * altitude no ficheiro de origem, a base guarda 0: aí vão só [lon, lat].
+     *
+     * @return list<list<float>>
+     */
+    public function coordinates(): array
+    {
+        $raw = $this->geoJsonGeometry()['coordinates'] ?? null;
+        $length = $this->max_elevation_m === null ? 2 : 3;
+
+        $coordinates = [];
+        foreach (is_array($raw) ? $raw : [] as $point) {
+            if (is_array($point) && count($point) >= 2) {
+                $coordinates[] = array_values(array_map('floatval', array_slice($point, 0, $length)));
+            }
+        }
+
+        return $coordinates;
+    }
+
+    /**
      * [oeste, sul, este, norte], disponível depois de withGeoJson().
      *
      * @return array{0: float, 1: float, 2: float, 3: float}|null

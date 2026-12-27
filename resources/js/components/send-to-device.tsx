@@ -41,10 +41,18 @@ type Props = {
     isPublic: boolean;
     /** Onde se juntam sítios, para quem o pode fazer. */
     addPlaces?: { href: string; text: string };
+    /** Botão pequeno, para listas: o nome do que se envia, para leitores de ecrã. */
+    compactFor?: string;
 };
 
 /** Escolher o aparelho e levar para lá o percurso, com os passos de cada marca. */
-export function SendToDevice({ courses, initial, isPublic, addPlaces }: Props) {
+export function SendToDevice({
+    courses,
+    initial,
+    isPublic,
+    addPlaces,
+    compactFor,
+}: Props) {
     const [open, setOpen] = useState(false);
     const [deviceKey, setDeviceKey] = useState(devices[0].key);
     const [methodKey, setMethodKey] = useState<string | null>(null);
@@ -94,9 +102,20 @@ export function SendToDevice({ courses, initial, isPublic, addPlaces }: Props) {
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline">
-                    <Watch /> Enviar para o dispositivo
-                </Button>
+                {compactFor ? (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0"
+                        aria-label={`Enviar ${compactFor} para o dispositivo`}
+                    >
+                        <Watch /> Enviar
+                    </Button>
+                ) : (
+                    <Button variant="outline">
+                        <Watch /> Enviar para o dispositivo
+                    </Button>
+                )}
             </DialogTrigger>
             <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto">
                 <DialogHeader className="text-left">

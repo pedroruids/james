@@ -13,6 +13,8 @@
   Filtros do endereço em `App\Tracks\TrackFilters` (nome, zona, atividade, distância, subida, os meus, sem etapas dos Caminhos).
   Ícone e cor de cada atividade em `lib/activity-icons.ts` (mapa e `components/activity-mark.tsx`). A escolha está em `lib/track-selection.ts` (sessão do browser,
   mantém-se entre páginas, filtros e login). "Criar rota" abre `/rotas/criar?trilhos=1,2`, e `ItineraryController::store` recebe `tracks[]`, um por dia, pela ordem.
+- Os meus trilhos e rotas (`/os-meus`, `?ver=rotas`, `MyLibraryController`, `pages/my-library.tsx`): os trilhos da pessoa, as rotas dela e as partilhadas com ela, com GPX da rota
+  e de cada dia. `tracks.gpx` (`/tracks/{id}/gpx`) dá sempre GPX (converte FIT e TCX); `tracks.download` dá o ficheiro original.
 - Design de referência (cores, letras): verde `forest` #1E4634, amarelo `caminho` #F2B705, laranja `variant` #B4501C; Inter + Space Grotesk (`font-display`).
 - Logo (Curvas de nível): símbolo em `components/app-logo-icon.tsx`, símbolo + nome em `app-logo.tsx`; cume `variant` em fundo claro e `caminho` em fundo escuro.
   `public/favicon.*` usa menos linhas para se ler a 16 px.
@@ -28,6 +30,9 @@
 - Plano dos dias (`/rotas/{slug}/plano`, `ItineraryPlanController`, `App\Itineraries\DayPlan`): paragens em `itinerary_stops` (`StopKind` sleep|eat|visit, com ou sem POI,
   `booking` todo|done, `remind_on`). Só o dono e os convidados as veem (`viewPlan`), por isso não vão em `ItineraryPresenter::full()`. Quem mexer nas etapas chama
   `StopPlacer::place()`. Lembretes: `james:lembretes` (agendado de hora a hora; precisa do cron `schedule:run`) e `.ics` (`PlanCalendar`).
+- Enviar para o dispositivo (`components/send-to-device.tsx`, passos de cada marca em `lib/devices.ts`): `CourseController` serve `/tracks/{id}/percurso.{gpx|fit}`
+  e `/rotas/{slug}/tracks/{leg}/percurso.{gpx|fit}` (`App\Courses`: `Course` prende os sítios à linha, `FitCourseWriter` escreve o FIT). Os sítios (`CoursePlaces`) são as
+  paragens do plano, só para quem tem `viewPlan`, e os POIs do feed. Links do Google Maps: `App\Pois\MapLink`; o `ftid` não dá o local, não o usar para isso.
 - Leitores GPX/FIT em `app/Tracks/Parsers`, sem dependências externas. Testes em `tests/Unit/Tracks`;
   `tests/Support/FitFileBuilder.php` gera ficheiros FIT para testes.
 - As helpers de rotas do frontend (`resources/js/routes`, `resources/js/actions`) são geradas pelo Wayfinder no build.

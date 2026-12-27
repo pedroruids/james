@@ -13,6 +13,7 @@ use App\Http\Controllers\ItineraryLegController;
 use App\Http\Controllers\ItineraryPlanController;
 use App\Http\Controllers\ItinerarySharingController;
 use App\Http\Controllers\ItineraryStagesController;
+use App\Http\Controllers\MyLibraryController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PoiController;
 use App\Http\Controllers\RatingController;
@@ -29,6 +30,7 @@ Route::get('/', fn () => redirect()->route(auth()->check() ? 'dashboard' : 'logi
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('feed', FeedController::class)->name('feed');
+    Route::get('os-meus', MyLibraryController::class)->name('library');
     Route::get('avisos', [NotificationController::class, 'index'])->name('notifications.index');
     Route::delete('avisos', [NotificationController::class, 'destroyAll'])->name('notifications.destroy');
 
@@ -165,6 +167,7 @@ Route::get('tracks', [TrackController::class, 'index'])->name('tracks.index');
 Route::get('tracks/{track}', [TrackController::class, 'show'])->whereNumber('track')->name('tracks.show');
 Route::get('tracks/{track}/resumo', [TrackController::class, 'summary'])->whereNumber('track')->name('tracks.summary');
 Route::get('tracks/{track}/download', [TrackController::class, 'download'])->whereNumber('track')->name('tracks.download');
+Route::get('tracks/{track}/gpx', [TrackController::class, 'gpx'])->whereNumber('track')->name('tracks.gpx');
 // Para aparelhos: só a linha (e os sítios), em GPX ou FIT.
 Route::get('tracks/{track}/percurso.{format}', [CourseController::class, 'track'])
     ->whereNumber('track')->whereIn('format', ['gpx', 'fit'])->name('tracks.course');

@@ -28,7 +28,7 @@ class CourseTest extends TestCase
         return Track::factory()->along(array_map(
             fn (int $k) => [-8.6, $from + $k * 0.001, 100.0 + $k],
             range(0, 100),
-        ))->create(['name' => 'Geira', 'min_elevation_m' => 100, 'visibility' => 'public', ...$attributes]);
+        ))->create(['name' => 'Geira', 'max_elevation_m' => 200, 'visibility' => 'public', ...$attributes]);
     }
 
     private function stop(Itinerary $itinerary, ?int $legId, string $name, float $lat, float $lon, StopKind $kind = StopKind::Visit): void
@@ -57,7 +57,7 @@ class CourseTest extends TestCase
 
     public function test_a_track_without_elevation_does_not_claim_to_be_at_sea_level(): void
     {
-        $track = $this->northbound(['min_elevation_m' => null]);
+        $track = $this->northbound(['max_elevation_m' => null]);
 
         $this->assertStringNotContainsString('<ele>', $this->get("/tracks/{$track->id}/percurso.gpx")->getContent());
         $this->assertNull((new FitParser)->parse($this->get("/tracks/{$track->id}/percurso.fit")->getContent())->points[0]->elevation);

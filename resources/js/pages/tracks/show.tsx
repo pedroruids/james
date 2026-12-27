@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { formatDistance } from '@/lib/format';
 import { legColors } from '@/lib/itinerary';
 import { create as createItinerary } from '@/routes/itineraries';
-import { course, download, index, show, split } from '@/routes/tracks';
+import { course, download, gpx, index, show, split } from '@/routes/tracks';
 import type { SealSummary, Track } from '@/types';
 
 type Segment = {
@@ -94,10 +94,18 @@ export default function TrackShow({
                             }
                         />
                         <Button variant="outline" asChild>
-                            <a href={download.url(track.id)}>
-                                <Download /> {track.source_format.toUpperCase()}
+                            <a href={gpx.url(track.id)}>
+                                <Download /> GPX
                             </a>
                         </Button>
+                        {track.source_format !== 'gpx' && (
+                            <Button variant="outline" asChild>
+                                <a href={download.url(track.id)}>
+                                    <Download /> Original (
+                                    {track.source_format.toUpperCase()})
+                                </a>
+                            </Button>
+                        )}
                         {canSplit && (
                             <Button variant="outline" asChild>
                                 <Link href={split(track.id)}>
