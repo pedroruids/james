@@ -118,6 +118,8 @@ class ItineraryPlanController extends Controller
             'name' => ['sometimes', 'required', 'string', 'max:200'],
             'leg_id' => ['sometimes', 'required', Rule::exists('itinerary_tracks', 'id')
                 ->where('itinerary_id', $itinerary->id)->where('kind', ItineraryTrack::KIND_STAGE)],
+            'lat' => ['required_with:lon', 'numeric', 'between:-90,90'],
+            'lon' => ['required_with:lat', 'numeric', 'between:-180,180'],
             ...$this->planning(),
         ], attributes: ['name' => 'nome', 'leg_id' => 'dia', 'remind_on' => 'data do lembrete', 'note' => 'nota']);
 
@@ -126,7 +128,13 @@ class ItineraryPlanController extends Controller
             unset($data['leg_id']);
         }
 
-        $stop->update($data);
+        // Um sítio da base fica onde a ficha diz; só se marca o local dos próprios.
+        if (isset($data['lat'], $data['lon']) && $stop->poi_id === null) {
+            $stop->setLocation((float) $data['lat'], (float) $data['lon']);
+        }
+        unset($data['lat'], $data['lon']);
+
+        $stop->fill($data)->save();
 
         return back();
     }

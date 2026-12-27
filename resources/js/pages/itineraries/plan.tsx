@@ -14,6 +14,7 @@ import {
     X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import ItineraryController from '@/actions/App/Http/Controllers/ItineraryController';
 import ItineraryPlanController from '@/actions/App/Http/Controllers/ItineraryPlanController';
 import InputError from '@/components/input-error';
@@ -79,6 +80,10 @@ export default function ItineraryPlan({
     const [group, setGroup] = useState<PoiGroup>('dormir');
     const [focus, setFocus] = useState<string | null>(null);
     const [own, setOwn] = useState<{ point: Point | null } | null>(null);
+    /** Sítio já no plano a que se está a marcar o local no mapa. */
+    const [locatingId, setLocatingId] = useState<number | null>(null);
+    const locating = stops.find((s) => s.id === locatingId) ?? null;
+    const mapRef = useRef<HTMLDivElement>(null);
     const [loadingDay, setLoadingDay] = useState<number | null>(null);
     /** Etapas que se estão a ver no mapa, por juntar. */
     const [adding, setAdding] = useState<ItineraryLeg | null>(null);
@@ -112,6 +117,7 @@ export default function ItineraryPlan({
                 onSuccess: () => {
                     setFocus(null);
                     setOwn(null);
+                    setLocatingId(null);
                 },
                 onFinish: () => setLoadingDay(null),
             },
@@ -132,6 +138,29 @@ export default function ItineraryPlan({
                 only: ['stops', 'errors'],
                 preserveScroll: true,
                 preserveState: true,
+            },
+        );
+
+    const startLocating = (stop: ItineraryStop) => {
+        setOwn(null);
+        setLocatingId(stop.id);
+        // No telemóvel o mapa está noutra parte da página.
+        mapRef.current?.scrollIntoView({ block: 'nearest' });
+    };
+
+    const locate = (stop: ItineraryStop, point: Point) =>
+        router.patch(
+            ItineraryPlanController.update.url({
+                itinerary: itinerary.slug,
+                stop: stop.id,
+            }),
+            point,
+            {
+                only: ['stops', 'errors'],
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: () => setLocatingId(null),
+                onError: () => toast.error('Não consegui guardar o local.'),
             },
         );
 
@@ -294,6 +323,15 @@ export default function ItineraryPlan({
                                                                 focus ===
                                                                 `s${stop.id}`
                                                             }
+                                                            locating={
+                                                                locatingId ===
+                                                                stop.id
+                                                            }
+                                                            onLocate={() =>
+                                                                startLocating(
+                                                                    stop,
+                                                                )
+                                                            }
                                                         />
                                                     )),
                                             )}
@@ -316,11 +354,12 @@ export default function ItineraryPlan({
                                                         variant="outline"
                                                         size="sm"
                                                         className="self-start"
-                                                        onClick={() =>
+                                                        onClick={() => {
+                                                            setLocatingId(null);
                                                             setOwn({
                                                                 point: null,
-                                                            })
-                                                        }
+                                                            });
+                                                        }}
                                                     >
                                                         <Plus /> Juntar um sítio
                                                         meu
@@ -375,13 +414,18 @@ export default function ItineraryPlan({
                                         isLastDay
                                         canEdit={canEdit}
                                         focused={false}
+                                        locating={locatingId === stop.id}
+                                        onLocate={() => startLocating(stop)}
                                     />
                                 ))}
                             </li>
                         )}
                     </ol>
 
-                    <div className="order-1 flex min-w-0 flex-1 flex-col gap-2 lg:sticky lg:top-4 lg:order-2">
+                    <div
+                        ref={mapRef}
+                        className="order-1 flex min-w-0 flex-1 flex-col gap-2 lg:sticky lg:top-4 lg:order-2"
+                    >
                         <ResizableMapFrame
                             storageKey="plan"
                             defaultHeight="max(300px, 70vh)"
@@ -408,7 +452,7 @@ export default function ItineraryPlan({
                                 }
                                 // A marcar um sítio meu, um clique num ponto também conta como local.
                                 onSelectEntry={
-                                    own
+                                    own || locating
                                         ? undefined
                                         : (i) => {
                                               const { place, stop } = dots[i];
@@ -426,17 +470,21 @@ export default function ItineraryPlan({
                                           }
                                 }
                                 onMapClick={
-                                    own
-                                        ? (point) => setOwn({ point })
-                                        : undefined
+                                    locating
+                                        ? (point) => locate(locating, point)
+                                        : own
+                                          ? (point) => setOwn({ point })
+                                          : undefined
                                 }
                                 className="h-full overflow-hidden rounded-xl border"
                             />
                         </ResizableMapFrame>
                         <p className="text-sm text-muted-foreground">
-                            {own
-                                ? 'Carrega no mapa para marcar onde fica o teu sítio.'
-                                : 'Os pontos pequenos são sugestões perto do trilho; os grandes, com contorno amarelo, são os teus.'}
+                            {locating
+                                ? `Carrega no mapa onde fica "${locating.name}".`
+                                : own
+                                  ? 'Carrega no mapa para marcar onde fica o teu sítio.'
+                                  : 'Os pontos pequenos são sugestões perto do trilho; os grandes, com contorno amarelo, são os teus.'}
                         </p>
                     </div>
                 </div>
@@ -523,6 +571,8 @@ function StopCard({
     isLastDay,
     canEdit,
     focused,
+    locating,
+    onLocate,
 }: {
     slug: string;
     stop: ItineraryStop;
@@ -532,6 +582,8 @@ function StopCard({
     isLastDay: boolean;
     canEdit: boolean;
     focused: boolean;
+    locating: boolean;
+    onLocate: () => void;
 }) {
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
     const [busy, setBusy] = useState(false);
@@ -626,6 +678,36 @@ function StopCard({
                     </span>
                 )}
             </div>
+
+            {canEdit && stop.poi === null && (
+                <div
+                    className={cn(
+                        'flex flex-wrap items-center gap-2',
+                        stop.lat === null && 'rounded-lg bg-caminho/10 p-2',
+                    )}
+                >
+                    {stop.lat === null && (
+                        <span className="flex-1">
+                            Sem local: não aparece no mapa nem vai para o
+                            aparelho.
+                        </span>
+                    )}
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant={stop.lat === null ? 'default' : 'outline'}
+                        aria-pressed={locating}
+                        onClick={onLocate}
+                    >
+                        <MapPin />{' '}
+                        {locating
+                            ? 'Carrega no mapa'
+                            : stop.lat === null
+                              ? 'Marcar no mapa'
+                              : 'Mudar local'}
+                    </Button>
+                </div>
+            )}
 
             {(stop.poi?.phone || website) && (
                 <div className="flex flex-wrap gap-x-4 gap-y-1">
@@ -913,13 +995,13 @@ function OwnPlaceForm({
             <p className="flex items-center gap-1.5 text-muted-foreground">
                 <MapPin className="size-4" />
                 {point
-                    ? 'Local marcado no mapa.'
+                    ? 'Local marcado no mapa. Carrega noutro ponto para o mudar.'
                     : link === 'no-place'
                       ? 'O link não diz o local exato: carrega no mapa para o marcar.'
-                      : 'Carrega no mapa para marcar o local (opcional).'}
+                      : 'Carrega no mapa para marcar o local. Sem ele, o sítio não aparece no mapa nem vai para o aparelho.'}
             </p>
             <Button size="sm" className="self-start">
-                Juntar ao dia
+                {point ? 'Juntar ao dia' : 'Juntar sem local'}
             </Button>
             <p className="text-xs text-muted-foreground">
                 Só fica no teu plano. Se achas que serve a todos,{' '}

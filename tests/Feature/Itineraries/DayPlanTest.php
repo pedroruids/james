@@ -122,6 +122,27 @@ class DayPlanTest extends TestCase
         $this->assertSame(2, $this->itinerary->stops()->count());
     }
 
+    public function test_a_place_without_a_location_can_be_put_on_the_map_later(): void
+    {
+        $own = $this->add(1, 'visit', null, ['name' => 'Parque de merendas']);
+        $poi = $this->add(1, 'eat', $this->poi('cafe', 41.04, 'Café'));
+        $gpx = "/rotas/{$this->itinerary->slug}/tracks/{$this->legs[0]->id}/percurso.gpx";
+        $this->assertStringNotContainsString('Parque de merendas', $this->get($gpx)->getContent());
+
+        foreach ([$own, $poi] as $stop) {
+            $this->patch(route('itineraries.stops.update', [$this->itinerary, $stop]), ['lat' => 41.06, 'lon' => -8.601])
+                ->assertSessionHasNoErrors();
+        }
+
+        // O sítio da base fica onde a ficha diz; o outro passa a ter local e a ir para o aparelho.
+        $this->get(route('itineraries.plan', $this->itinerary))->assertInertia(fn (Assert $page) => $page
+            ->where('stops.0.name', 'Café')->where('stops.0.lat', 41.04)
+            ->where('stops.1.name', 'Parque de merendas')->where('stops.1.lat', 41.06));
+        $this->assertStringContainsString('Parque de merendas', $this->get($gpx)->getContent());
+
+        $this->patch(route('itineraries.stops.update', [$this->itinerary, $own]), ['lat' => 41.06])->assertSessionHasErrors('lon');
+    }
+
     public function test_the_plan_is_only_for_the_owner_and_the_guests(): void
     {
         $stop = $this->add(1, 'sleep', $this->poi('albergue', 41.09));
