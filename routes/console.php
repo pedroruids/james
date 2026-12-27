@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Osm\OsmPoiSource;
 use App\Osm\OsmRoute;
 use App\Pois\OsmPoiImporter;
+use App\Pois\TrackSurroundings;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -131,6 +132,14 @@ Artisan::command('james:pois-osm {rota : Slug da rota}
 Artisan::command('james:lembretes', function (BookingReminders $reminders) {
     $this->info("Lembretes enviados: {$reminders->send()}.");
 })->purpose('Avisa quem pediu para ser lembrado de reservar onde dormir');
+
+Artisan::command('james:pois-trilhos', function (TrackSurroundings $surroundings) {
+    ['done' => $done, 'failed' => $failed] = $surroundings->retry();
+    $this->info("Trilhos com sítios novos: {$done}. Ainda sem resposta: {$failed}.");
+})->purpose('Repete as pesquisas de POIs à volta de trilhos a que o OpenStreetMap não respondeu');
+
+// O Overpass recusa pedidos muitas vezes, mas costuma responder passado algum tempo.
+Schedule::command('james:pois-trilhos')->everyFiveMinutes()->withoutOverlapping(10)->runInBackground();
 
 // De hora a hora: um lembrete marcado para hoje ainda chega hoje.
 Schedule::command('james:lembretes')->hourly()->between('8:00', '22:00')->timezone(BookingReminders::TIMEZONE)->withoutOverlapping();

@@ -3,6 +3,7 @@
 namespace App\Osm;
 
 use App\Models\Itinerary;
+use App\Models\Track;
 use Closure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
@@ -48,6 +49,18 @@ class OsmPoiSource
         'railway=station',
     ];
 
+    /** Pedido com a pessoa à espera: segundos por resposta. */
+    private const QUICK_TIMEOUT_S = 22;
+
+    /** Voltas aos servidores num pedido rápido: "ocupado" vem logo, e passados segundos já respondem. */
+    private const QUICK_ROUNDS = 4;
+
+    /** Passado este tempo (s), não se começa outra tentativa. */
+    private const QUICK_BUDGET_S = 30;
+
+    /** Num pedido rápido, o trilho vai em caixas deste comprimento (m), para não pedir o que fica longe. */
+    private const QUICK_PIECE_M = 10_000;
+
     /**
      * @param  non-empty-list<string>  $overpassUrls  Servidores do Overpass, por ordem de preferência.
      */
@@ -76,12 +89,7 @@ class OsmPoiSource
                 $response = $this->send(fn (int $attempt) => Http::timeout(180)->withUserAgent(self::USER_AGENT)->asForm()
                     ->post($this->overpassUrls[($attempt - 1) % count($this->overpassUrls)], ['data' => $query]), $progress);
                 $xml = $this->body($response, 'Overpass');
-
-                // Sem tempo ou memória, o Overpass responde 200 com os dados a meio e um aviso.
-                if (preg_match('~<remark>\s*(runtime error[^<]*)~', $xml, $m) === 1) {
-                    throw new RuntimeException('Overpass: '.trim($m[1]).'.');
-                }
-
+                $this->assertComplete($xml);
                 Storage::disk('local')->put($this->cachePath($query), $xml);
                 $this->pause();
             }
@@ -90,6 +98,76 @@ class OsmPoiSource
         }
 
         return $features;
+    }
+
+    /**
+     * O mesmo, num só pedido e a insistir pouco: é para quem está à espera na página.
+     *
+     * @return list<OsmFeature>
+     */
+    public function around(Track $track, float $marginM): array
+    {
+        $filters = '';
+        foreach ($this->pieceBoxes($track, $marginM) as $box) {
+            $area = sprintf('%.5F,%.5F,%.5F,%.5F', ...$box);
+            $filters .= implode('', array_map(fn (string $f) => "nwr[{$f}]({$area});", self::FILTERS));
+        }
+        $query = '[out:xml][timeout:'.(self::QUICK_TIMEOUT_S - 2)."];({$filters});out center tags;";
+        $problem = 'Overpass sem resposta.';
+
+        $deadline = microtime(true) + self::QUICK_BUDGET_S;
+
+        for ($round = 1; $round <= self::QUICK_ROUNDS; $round++) {
+            foreach ($this->overpassUrls as $url) {
+                if (microtime(true) > $deadline) {
+                    break 2;
+                }
+
+                try {
+                    $xml = $this->body(Http::connectTimeout(5)->timeout(self::QUICK_TIMEOUT_S)->withUserAgent(self::USER_AGENT)
+                        ->asForm()->post($url, ['data' => $query]), 'Overpass');
+                    $this->assertComplete($xml);
+
+                    return OsmFeature::fromXml($xml);
+                } catch (ConnectionException|RuntimeException $e) {
+                    $problem = $e->getMessage();
+                }
+            }
+
+            if ($this->pauseMs > 0 && $round < self::QUICK_ROUNDS) {
+                sleep(5);
+            }
+        }
+
+        throw new RuntimeException($problem);
+    }
+
+    /**
+     * Caixas [sul, oeste, norte, este] à volta de cada pedaço do trilho.
+     *
+     * @return list<array{0: float, 1: float, 2: float, 3: float}>
+     */
+    private function pieceBoxes(Track $track, float $marginM): array
+    {
+        $rows = DB::select(<<<'SQL'
+            SELECT ST_YMin(e) - m.lat AS s, ST_XMin(e) - m.lat / cos(radians(ST_YMax(e))) AS w,
+                ST_YMax(e) + m.lat AS n, ST_XMax(e) + m.lat / cos(radians(ST_YMax(e))) AS e
+            FROM (SELECT ST_Force2D(geom) AS line, GREATEST(1, ceil(distance_m / ?))::int AS parts FROM tracks WHERE id = ?) t
+            CROSS JOIN LATERAL generate_series(0, t.parts - 1) AS i
+            CROSS JOIN LATERAL (SELECT Box2D(ST_LineSubstring(t.line, i::float8 / t.parts, (i + 1)::float8 / t.parts)) AS e) b
+            CROSS JOIN (SELECT ?::float8 / 110000 AS lat) m
+            ORDER BY i
+            SQL, [self::QUICK_PIECE_M, $track->id, $marginM]);
+
+        return array_values(array_map(fn ($r) => [(float) $r->s, (float) $r->w, (float) $r->n, (float) $r->e], $rows));
+    }
+
+    /** Sem tempo ou memória, o Overpass responde 200 com os dados a meio e um aviso. */
+    private function assertComplete(string $xml): void
+    {
+        if (preg_match('~<remark>\s*(runtime error[^<]*)~', $xml, $m) === 1) {
+            throw new RuntimeException('Overpass: '.trim($m[1]).'.');
+        }
     }
 
     /** Apaga as respostas do Overpass guardadas para esta rota (já importadas). */

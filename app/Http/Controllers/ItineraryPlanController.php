@@ -7,6 +7,7 @@ use App\Itineraries\BookingReminders;
 use App\Itineraries\DayPlan;
 use App\Itineraries\ItineraryPresenter;
 use App\Itineraries\PlanCalendar;
+use App\Itineraries\StopPlacer;
 use App\Models\Itinerary;
 use App\Models\ItineraryStop;
 use App\Models\ItineraryTrack;
@@ -62,12 +63,13 @@ class ItineraryPlanController extends Controller
         ]);
     }
 
-    public function store(Request $request, Itinerary $itinerary): RedirectResponse
+    public function store(Request $request, Itinerary $itinerary, StopPlacer $placer): RedirectResponse
     {
         Gate::authorize('update', $itinerary);
 
         $data = $request->validate([
-            'leg_id' => ['required', 'integer'],
+            // Sem dia: fica no que passar mais perto.
+            'leg_id' => ['present', 'nullable', 'integer'],
             'kind' => ['required', Rule::enum(StopKind::class)],
             'poi_id' => ['nullable', 'integer'],
             'name' => ['required_without:poi_id', 'nullable', 'string', 'max:200'],
@@ -76,11 +78,11 @@ class ItineraryPlanController extends Controller
             ...$this->planning(),
         ], attributes: ['name' => 'nome', 'remind_on' => 'data do lembrete', 'note' => 'nota']);
 
-        $leg = $itinerary->stages()->whereKey((int) $data['leg_id'])->first()
-            ?? throw ValidationException::withMessages(['leg_id' => 'Escolhe um dia desta rota.']);
+        $leg = $data['leg_id'] === null ? null : ($itinerary->stages()->whereKey((int) $data['leg_id'])->first()
+            ?? throw ValidationException::withMessages(['leg_id' => 'Escolhe um dia desta rota.']));
         $kind = StopKind::from($data['kind']);
         $stop = new ItineraryStop([
-            'itinerary_track_id' => $leg->id,
+            'itinerary_track_id' => $leg?->id,
             'kind' => $kind,
             'name' => $data['name'] ?? '',
             'note' => $data['note'] ?? null,
@@ -95,7 +97,8 @@ class ItineraryPlanController extends Controller
             $poi = Poi::query()->visibleTo($request->user())->withCoordinates()->whereKey((int) $data['poi_id'])->first()
                 ?? throw ValidationException::withMessages(['poi_id' => 'Esse sítio já não existe.']);
 
-            if ($itinerary->stops()->where('itinerary_track_id', $leg->id)->where('kind', $kind)->where('poi_id', $poi->id)->exists()) {
+            if ($itinerary->stops()->where('kind', $kind)->where('poi_id', $poi->id)
+                ->when($leg, fn ($q) => $q->where('itinerary_track_id', $leg?->id))->exists()) {
                 return back();
             }
 
@@ -106,6 +109,10 @@ class ItineraryPlanController extends Controller
         }
 
         $itinerary->stops()->save($stop);
+
+        if ($leg === null) {
+            $placer->place($itinerary, $stop);
+        }
 
         return back();
     }

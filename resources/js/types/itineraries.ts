@@ -183,3 +183,15 @@ export type NearbyPlace = {
     at_m: number;
     away_m: number;
 };
+
+/** Sítio que a pessoa juntou a um trilho. */
+export type TrackPlace = {
+    id: number;
+    kind: StopKind;
+    name: string;
+    lat: number;
+    lon: number;
+    at_m: number;
+    away_m: number;
+    poi: { id: number; category: string } | null;
+};

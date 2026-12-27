@@ -10,6 +10,7 @@ use App\Models\ItineraryTrack;
 use App\Models\Track;
 use App\Tracks\TrackImporter;
 use App\Tracks\TrackParseException;
+use App\Tracks\TrackPlaces;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -21,7 +22,7 @@ use Illuminate\Validation\ValidationException;
  */
 class ItineraryLegController extends Controller
 {
-    public function store(Request $request, Itinerary $itinerary, TrackImporter $importer): RedirectResponse
+    public function store(Request $request, Itinerary $itinerary, TrackImporter $importer, TrackPlaces $places): RedirectResponse
     {
         Gate::authorize('update', $itinerary);
 
@@ -47,12 +48,13 @@ class ItineraryLegController extends Controller
                 ?? throw ValidationException::withMessages(['track_id' => 'Esse track não existe ou é privado.']);
         }
 
-        $itinerary->addLeg(
+        $leg = $itinerary->addLeg(
             $track,
             $data['kind'],
             $this->stageOf($itinerary, $data['alternative_to_id'] ?? null),
             $data['name'] ?? null,
         );
+        $places->copyTo($itinerary, $track, $request->user(), $leg);
 
         return back();
     }

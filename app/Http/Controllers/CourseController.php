@@ -9,6 +9,7 @@ use App\Itineraries\GpxWriter;
 use App\Itineraries\ShareLinkAccess;
 use App\Models\Itinerary;
 use App\Models\Track;
+use App\Tracks\TrackPlaces;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -24,14 +25,20 @@ class CourseController extends Controller
         private readonly GpxWriter $gpx,
         private readonly FitCourseWriter $fit,
         private readonly CoursePlaces $places,
+        private readonly TrackPlaces $trackPlaces,
     ) {}
 
-    public function track(int $track, string $format): Response
+    public function track(Request $request, int $track, string $format): Response
     {
         $model = Track::query()->withGeoJson()->findOrFail($track);
         Gate::authorize('view', $model);
 
-        return $this->file(new Course($model->name, $model->activity_type, $model->coordinates()), $format);
+        return $this->file(new Course(
+            $model->name,
+            $model->activity_type,
+            $model->coordinates(),
+            $this->trackPlaces->forCourse($model, $request->user()),
+        ), $format);
     }
 
     public function leg(Request $request, Itinerary $itinerary, int $leg, string $format, ShareLinkAccess $links): Response

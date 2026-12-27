@@ -15,6 +15,7 @@ use App\Support\Memory;
 use App\Tracks\TrackFilters;
 use App\Tracks\TrackImporter;
 use App\Tracks\TrackParseException;
+use App\Tracks\TrackPlaces;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -96,14 +97,17 @@ class TrackController extends Controller
         return to_route($request->boolean('split') ? 'tracks.split' : 'tracks.show', $track);
     }
 
-    public function show(Request $request, int $track): Response
+    public function show(Request $request, int $track, TrackPlaces $places): Response
     {
         $model = Track::query()->withGeoJson()->with('user:id,name')->findOrFail($track);
 
         Gate::authorize('view', $model);
+        $user = $request->user();
 
         return Inertia::render('tracks/show', [
-            'track' => (new TrackResource($model))->resolve($request),
+            'track' => fn () => (new TrackResource($model))->resolve($request),
+            // Os sítios que quem está a ver juntou a este trilho.
+            'places' => fn () => $user ? $places->list($model, $user) : [],
             'canUpdate' => $request->user()?->can('update', $model) ?? false,
             'canDelete' => $request->user()?->can('delete', $model) ?? false,
             'segments' => $this->segments($request, $model),

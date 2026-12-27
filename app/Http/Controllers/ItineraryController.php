@@ -13,6 +13,7 @@ use App\Itineraries\ShareLinkAccess;
 use App\Models\Itinerary;
 use App\Models\PoiCategory;
 use App\Models\Track;
+use App\Tracks\TrackPlaces;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -64,7 +65,7 @@ class ItineraryController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, TrackPlaces $places): RedirectResponse
     {
         $data = $this->validated($request);
         $request->validate([
@@ -79,9 +80,9 @@ class ItineraryController extends Controller
             throw ValidationException::withMessages(['tracks' => 'Um dos trilhos já não existe ou é privado. Volta à lista e escolhe outra vez.']);
         }
 
-        $itinerary = DB::transaction(function () use ($request, $data, $tracks) {
+        $itinerary = DB::transaction(function () use ($request, $data, $tracks, $places) {
             $itinerary = $request->user()->itineraries()->create($data);
-            $tracks->each(fn (Track $track) => $itinerary->addLeg($track));
+            $tracks->each(fn (Track $track) => $places->copyTo($itinerary, $track, $request->user(), $itinerary->addLeg($track)));
 
             return $itinerary;
         });

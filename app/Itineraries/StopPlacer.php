@@ -4,6 +4,7 @@ namespace App\Itineraries;
 
 use App\Enums\StopKind;
 use App\Models\Itinerary;
+use App\Models\ItineraryStop;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,7 +23,8 @@ class StopPlacer
     /** Uma paragem sem dia só entra num dia que passe a menos do que isto (m). */
     private const REACH_M = 5000;
 
-    public function place(Itinerary $itinerary): void
+    /** Com `$only`, só essa paragem: as outras ficam onde estão. */
+    public function place(Itinerary $itinerary, ?ItineraryStop $only = null): void
     {
         // Em 3857 as distâncias vêm esticadas por 1/cos(latitude).
         $rows = DB::select(<<<'SQL'
@@ -35,9 +37,9 @@ class StopPlacer
                 cos(radians(ST_Y(s.location))) * ST_Distance(g.line, ST_Transform(s.location, 3857)) AS from_line,
                 cos(radians(ST_Y(s.location))) * ST_Distance(ST_EndPoint(g.line), ST_Transform(s.location, 3857)) AS from_end
             FROM itinerary_stops s CROSS JOIN stages g
-            WHERE s.itinerary_id = ? AND s.location IS NOT NULL
+            WHERE s.itinerary_id = ? AND s.location IS NOT NULL AND (?::bigint IS NULL OR s.id = ?)
             ORDER BY s.id, g.day
-            SQL, [$itinerary->id, $itinerary->id]);
+            SQL, [$itinerary->id, $itinerary->id, $only?->id, $only?->id]);
 
         foreach (collect($rows)->groupBy('stop_id') as $stopId => $options) {
             $atNight = $options->first()->kind === StopKind::Sleep->value && $options->min('from_end') <= self::NIGHT_M;

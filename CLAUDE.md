@@ -30,9 +30,12 @@
 - Plano dos dias (`/rotas/{slug}/plano`, `ItineraryPlanController`, `App\Itineraries\DayPlan`): paragens em `itinerary_stops` (`StopKind` sleep|eat|visit, com ou sem POI,
   `booking` todo|done, `remind_on`). Só o dono e os convidados as veem (`viewPlan`), por isso não vão em `ItineraryPresenter::full()`. Quem mexer nas etapas chama
   `StopPlacer::place()`. Lembretes: `james:lembretes` (agendado de hora a hora; precisa do cron `schedule:run`) e `.ics` (`PlanCalendar`).
+- POIs nas páginas do trilho e da rota (`components/places-panel.tsx`, estado partilhado com o mapa em `hooks/use-place-finder.ts`, pontos em `hooks/use-place-dots.ts`):
+  no trilho ficam em `track_places` (uma lista por pessoa, só ela a vê; `App\Tracks\TrackPlaces`), na rota são as paragens do plano. Quem mete um trilho numa rota chama
+  `TrackPlaces::copyTo()`. Sugestões: `App\Pois\NearbyPlaces`; o que falta vem do OSM a pedido (`TrackSurroundings`, uma vez por trilho em `tracks.pois_searched_at`; sem resposta, repete `james:pois-trilhos`, agendado).
 - Enviar para o dispositivo (`components/send-to-device.tsx`, passos de cada marca em `lib/devices.ts`): `CourseController` serve `/tracks/{id}/percurso.{gpx|fit}`
   e `/rotas/{slug}/tracks/{leg}/percurso.{gpx|fit}` (`App\Courses`: `Course` prende os sítios à linha, `FitCourseWriter` escreve o FIT). Os sítios (`CoursePlaces`) são as
-  paragens do plano, só para quem tem `viewPlan`, e os POIs do feed. Links do Google Maps: `App\Pois\MapLink`; o `ftid` não dá o local, não o usar para isso.
+  paragens do plano, só para quem tem `viewPlan`, e os POIs do feed; num trilho solto, os `track_places` de quem pede. Links do Google Maps: `App\Pois\MapLink`; o `ftid` não dá o local, não o usar para isso.
 - Leitores GPX/FIT em `app/Tracks/Parsers`, sem dependências externas. Testes em `tests/Unit/Tracks`;
   `tests/Support/FitFileBuilder.php` gera ficheiros FIT para testes.
 - As helpers de rotas do frontend (`resources/js/routes`, `resources/js/actions`) são geradas pelo Wayfinder no build.
