@@ -43,7 +43,9 @@ return [
 
     // OpenStreetMap: traçados dos Caminhos e POIs à volta deles.
     'osm' => [
-        'overpass_url' => env('OSM_OVERPASS_URL', 'https://overpass-api.de/api/interpreter'),
+        // Por ordem, separados por vírgulas. O overpass-api.de pede que as aplicações não o usem
+        // como fonte regular: fica só para quando o primeiro falha.
+        'overpass_urls' => explode(',', (string) env('OSM_OVERPASS_URL', 'https://overpass.private.coffee/api/interpreter,https://overpass-api.de/api/interpreter')),
         'api_url' => env('OSM_API_URL', 'https://api.openstreetmap.org/api/0.6'),
     ],
 

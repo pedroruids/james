@@ -48,8 +48,11 @@ class OsmPoiSource
         'railway=station',
     ];
 
+    /**
+     * @param  non-empty-list<string>  $overpassUrls  Servidores do Overpass, por ordem de preferência.
+     */
     public function __construct(
-        private readonly string $overpassUrl = 'https://overpass-api.de/api/interpreter',
+        private readonly array $overpassUrls = ['https://overpass.private.coffee/api/interpreter', 'https://overpass-api.de/api/interpreter'],
         private readonly string $apiUrl = 'https://api.openstreetmap.org/api/0.6',
         private readonly int $pauseMs = 1000,
     ) {}
@@ -70,8 +73,8 @@ class OsmPoiSource
             $xml = $this->cached($query);
 
             if ($xml === null) {
-                $response = $this->send(fn () => Http::timeout(180)->withUserAgent(self::USER_AGENT)->asForm()
-                    ->post($this->overpassUrl, ['data' => $query]), $progress);
+                $response = $this->send(fn (int $attempt) => Http::timeout(180)->withUserAgent(self::USER_AGENT)->asForm()
+                    ->post($this->overpassUrls[($attempt - 1) % count($this->overpassUrls)], ['data' => $query]), $progress);
                 $xml = $this->body($response, 'Overpass');
 
                 // Sem tempo ou memória, o Overpass responde 200 com os dados a meio e um aviso.
@@ -253,18 +256,19 @@ class OsmPoiSource
 
     /**
      * Faz o pedido e repete-o, com espera crescente, enquanto o serviço disser que está
-     * ocupado (429 com Retry-After, 502–504) ou a ligação falhar.
+     * ocupado (429 com Retry-After, 502–504), o recusar (403, 406) ou a ligação falhar.
+     * O pedido recebe o número da tentativa, para poder mudar de servidor.
      *
-     * @param  Closure(): Response  $request
+     * @param  Closure(int): Response  $request
      * @param  (Closure(string): void)|null  $progress
      */
     private function send(Closure $request, ?Closure $progress = null): Response
     {
         for ($attempt = 1; ; $attempt++) {
             try {
-                $response = $request();
+                $response = $request($attempt);
 
-                if (! in_array($response->status(), [429, 502, 503, 504], true) || $attempt >= self::ATTEMPTS) {
+                if (! in_array($response->status(), [403, 406, 429, 502, 503, 504], true) || $attempt >= self::ATTEMPTS) {
                     return $response;
                 }
 

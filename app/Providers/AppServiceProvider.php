@@ -34,7 +34,7 @@ class AppServiceProvider extends ServiceProvider
             : new NullElevationProvider);
 
         $this->app->bind(OsmPoiSource::class, fn () => new OsmPoiSource(
-            (string) config('services.osm.overpass_url'),
+            config('services.osm.overpass_urls'),
             (string) config('services.osm.api_url'),
             $this->app->runningUnitTests() ? 0 : 1000,
         ));

@@ -162,7 +162,7 @@ class OsmPoiImportTest extends TestCase
     public function test_the_command_can_use_overpass(): void
     {
         $itinerary = $this->itinerary();
-        Http::fake(['overpass-api.de/*' => Http::response($this->xml())]);
+        Http::fake(['overpass.private.coffee/*' => Http::response($this->xml())]);
 
         $this->artisan('james:pois-osm', ['rota' => $itinerary->slug])->assertSuccessful();
 
@@ -195,6 +195,19 @@ class OsmPoiImportTest extends TestCase
         $this->assertSame(8, $calls); // só a etapa que faltava
         $this->assertSame(4, Poi::query()->count());
         $this->assertCount(0, Storage::disk('local')->allFiles());
+    }
+
+    public function test_the_next_overpass_server_is_tried_when_the_first_refuses(): void
+    {
+        $itinerary = $this->itinerary();
+        Http::fake([
+            'overpass.private.coffee/*' => Http::response('Forbidden', 403),
+            'overpass-api.de/*' => Http::response($this->xml()),
+        ]);
+
+        $this->artisan('james:pois-osm', ['rota' => $itinerary->slug])->assertSuccessful();
+        Http::assertSentCount(2);
+        $this->assertSame(4, Poi::query()->count());
     }
 
     public function test_an_incomplete_overpass_answer_is_not_imported(): void
