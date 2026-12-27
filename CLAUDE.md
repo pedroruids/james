@@ -9,6 +9,8 @@
   Props das páginas e da API saem de `App\Itineraries\ItineraryPresenter`.
 - Editor de trilhos em `app/Tracks/Editor` (TrackSlicer corta troços, TrackComposer junta e grava GPX).
   Os troços ficam em `track_segments` (drawn|reused, `source_track_id`, frações): mantém o crédito ao autor de origem.
+- Explorar trilhos (`/tracks`): o mapa começa vazio e mostra só os trilhos escolhidos na lista. A escolha está em `lib/track-selection.ts` (sessão do browser,
+  mantém-se entre páginas, filtros e login). "Criar rota" abre `/rotas/criar?trilhos=1,2`, e `ItineraryController::store` recebe `tracks[]`, um por dia, pela ordem.
 - Design de referência (cores, letras): verde `forest` #1E4634, amarelo `caminho` #F2B705, laranja `variant` #B4501C; Inter + Space Grotesk (`font-display`).
 - Logo (Curvas de nível): símbolo em `components/app-logo-icon.tsx`, símbolo + nome em `app-logo.tsx`; cume `variant` em fundo claro e `caminho` em fundo escuro.
   `public/favicon.*` usa menos linhas para se ler a 16 px.

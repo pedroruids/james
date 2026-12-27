@@ -31,6 +31,37 @@ class ItineraryPlanningTest extends TestCase
         $response->assertRedirect(route('itineraries.edit', $itinerary));
     }
 
+    public function test_an_itinerary_starts_with_the_tracks_chosen_in_the_list(): void
+    {
+        $user = User::factory()->create();
+        $first = Track::factory()->create();
+        $second = Track::factory()->for($user)->private()->create();
+        $foreign = Track::factory()->private()->create();
+
+        // Pela ordem em que foram escolhidos, sem os que a pessoa não pode ver.
+        $this->actingAs($user)
+            ->get(route('itineraries.create', ['trilhos' => "{$second->id},{$foreign->id},{$first->id},x"]))
+            ->assertInertia(fn ($page) => $page
+                ->has('tracks', 2)
+                ->where('tracks.0.id', $second->id)
+                ->where('tracks.0.visibility', 'private')
+                ->where('tracks.1.id', $first->id));
+
+        $data = ['name' => 'Fim de semana', 'activity_type' => 'mtb', 'visibility' => 'private'];
+
+        $this->post(route('itineraries.store'), [...$data, 'tracks' => [$first->id, $foreign->id]])
+            ->assertSessionHasErrors('tracks');
+        $this->assertSame(0, Itinerary::count());
+
+        $this->post(route('itineraries.store'), [...$data, 'tracks' => [$second->id, $first->id]])
+            ->assertSessionHasNoErrors();
+
+        $legs = Itinerary::sole()->legs()->get();
+        $this->assertSame([$second->id, $first->id], $legs->pluck('track_id')->all());
+        $this->assertSame([1, 2], $legs->pluck('day')->all());
+        $this->assertSame(['stage', 'stage'], $legs->pluck('kind')->all());
+    }
+
     public function test_slugs_are_unique_and_avoid_reserved_words(): void
     {
         $user = User::factory()->create();

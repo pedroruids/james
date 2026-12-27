@@ -15,13 +15,19 @@ use App\Models\Track;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ItineraryController extends Controller
 {
+    /** Trilhos com que uma rota pode ser criada de uma vez. */
+    private const MAX_TRACKS = 100;
+
     public function __construct(private ItineraryPresenter $presenter) {}
 
     public function index(Request $request): Response
@@ -40,16 +46,44 @@ class ItineraryController extends Controller
         ]);
     }
 
-    public function create(): Response
+    /**
+     * Com `?trilhos=3,7,9` (escolhidos em "Explorar trilhos"), a rota nasce já com eles.
+     */
+    public function create(Request $request): Response
     {
+        $ids = $request->string('trilhos')->explode(',')
+            ->filter(fn (string $id) => ctype_digit($id) && strlen($id) <= 18)
+            ->map(fn (string $id) => (int) $id)
+            ->unique();
+
         return Inertia::render('itineraries/create', [
             'activityTypes' => ActivityType::options(),
+            'tracks' => $this->visibleTracks($request, $ids)
+                ->map(fn (Track $t) => $t->only(['id', 'name', 'distance_m', 'activity_type', 'visibility'])),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $itinerary = $request->user()->itineraries()->create($this->validated($request));
+        $data = $this->validated($request);
+        $request->validate([
+            'tracks' => ['sometimes', 'array', 'max:'.self::MAX_TRACKS],
+            'tracks.*' => ['integer'],
+        ], ['tracks.max' => 'Uma rota pode começar com :max trilhos, no máximo.']);
+        $ids = $request->collect('tracks')->map(fn (mixed $id) => (int) $id)->values()->unique();
+
+        $tracks = $this->visibleTracks($request, $ids);
+
+        if ($tracks->count() !== $ids->count()) {
+            throw ValidationException::withMessages(['tracks' => 'Um dos trilhos já não existe ou é privado. Volta à lista e escolhe outra vez.']);
+        }
+
+        $itinerary = DB::transaction(function () use ($request, $data, $tracks) {
+            $itinerary = $request->user()->itineraries()->create($data);
+            $tracks->each(fn (Track $track) => $itinerary->addLeg($track));
+
+            return $itinerary;
+        });
 
         return to_route('itineraries.edit', $itinerary);
     }
@@ -166,6 +200,19 @@ class ItineraryController extends Controller
             'Content-Type' => 'application/gpx+xml',
             'Content-Disposition' => 'attachment; filename="'.$itinerary->slug.'.gpx"',
         ]);
+    }
+
+    /**
+     * Os trilhos que a pessoa pode ver, pela ordem pedida.
+     *
+     * @param  Collection<int, int>  $ids
+     * @return Collection<int, Track>
+     */
+    private function visibleTracks(Request $request, Collection $ids): Collection
+    {
+        $tracks = Track::query()->visibleTo($request->user())->whereKey($ids->all())->get()->keyBy('id');
+
+        return $ids->map(fn (int $id) => $tracks->get($id))->filter()->values();
     }
 
     /**
