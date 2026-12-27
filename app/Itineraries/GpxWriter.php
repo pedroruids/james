@@ -2,18 +2,20 @@
 
 namespace App\Itineraries;
 
+use App\Courses\CoursePlace;
 use XMLWriter;
 
 /**
- * Escreve um GPX 1.1 com um <trk> por track da rota.
+ * Escreve um GPX 1.1 com um <trk> por track da rota e um <wpt> por sítio.
  */
 class GpxWriter
 {
     /**
      * @param  list<array{name: string, type: string, coordinates: list<list<float>>}>  $tracks
      * @param  bool  $creditOsm  traçado do OpenStreetMap: a ODbL pede atribuição e licença
+     * @param  list<CoursePlace>  $places
      */
-    public function write(string $name, array $tracks, bool $creditOsm = false): string
+    public function write(string $name, array $tracks, bool $creditOsm = false, array $places = []): string
     {
         $xml = new XMLWriter;
         $xml->openMemory();
@@ -34,6 +36,19 @@ class GpxWriter
             $xml->endElement();
         }
         $xml->endElement();
+
+        // O esquema do GPX pede os waypoints antes dos tracks.
+        foreach ($places as $place) {
+            $xml->startElement('wpt');
+            $xml->writeAttribute('lat', sprintf('%.7F', $place->lat));
+            $xml->writeAttribute('lon', sprintf('%.7F', $place->lon));
+            $xml->writeElement('name', $place->name);
+            if ($place->note !== null && $place->note !== '') {
+                $xml->writeElement('desc', $place->note);
+            }
+            $xml->writeElement('sym', $place->symbol());
+            $xml->endElement();
+        }
 
         foreach ($tracks as $track) {
             $xml->startElement('trk');

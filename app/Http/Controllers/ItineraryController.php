@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Courses\CoursePlaces;
 use App\Enums\ActivityType;
 use App\Enums\FeedVisibility;
 use App\Enums\ItineraryVisibility;
@@ -169,9 +170,9 @@ class ItineraryController extends Controller
     }
 
     /**
-     * GPX da rota completa: um <trk> por dia e por variante.
+     * GPX da rota completa: um <trk> por dia e por variante, e os sítios do plano.
      */
-    public function download(Itinerary $itinerary, GpxWriter $writer, ShareLinkAccess $links): HttpResponse
+    public function download(Request $request, Itinerary $itinerary, GpxWriter $writer, ShareLinkAccess $links, CoursePlaces $places): HttpResponse
     {
         $links->grantFromRequest($itinerary);
         Gate::authorize('view', $itinerary);
@@ -194,7 +195,7 @@ class ItineraryController extends Controller
         }
 
         $fromOsm = $itinerary->caminho_id !== null || $itinerary->source_itinerary_id !== null;
-        $gpx = $writer->write($itinerary->name, $tracks, creditOsm: $fromOsm);
+        $gpx = $writer->write($itinerary->name, $tracks, creditOsm: $fromOsm, places: array_column($places->all($itinerary, $request->user()), 'place'));
 
         return response($gpx, 200, [
             'Content-Type' => 'application/gpx+xml',

@@ -12,6 +12,7 @@ import { DayStops } from '@/components/day-stops';
 import { ItinerarySharingPanel } from '@/components/itinerary-sharing';
 import { LegsMap } from '@/components/legs-map';
 import { RatingsSection } from '@/components/ratings-section';
+import { SendToDevice } from '@/components/send-to-device';
 import { SealButton } from '@/components/seal-button';
 import SealController from '@/actions/App/Http/Controllers/SealController';
 import { Button } from '@/components/ui/button';
@@ -24,6 +25,7 @@ import {
 } from '@/lib/itinerary';
 import { cn } from '@/lib/utils';
 import { download, edit, index, plan, show } from '@/routes/itineraries';
+import { course } from '@/routes/itineraries/legs';
 import { index as poisIndex } from '@/routes/pois';
 import type {
     Itinerary,
@@ -165,6 +167,33 @@ export default function ItineraryShow({
                                     </Link>
                                 </Button>
                             )}
+                            <SendToDevice
+                                courses={itinerary.legs.map((leg) => ({
+                                    key: leg.id,
+                                    label: `${leg.label}: ${leg.name}`,
+                                    places: placesOn(
+                                        leg.id,
+                                        stops ?? [],
+                                        itinerary.entries,
+                                    ),
+                                    url: (format) =>
+                                        course.url([
+                                            itinerary.slug,
+                                            leg.id,
+                                            format,
+                                        ]),
+                                }))}
+                                initial={selectedId}
+                                isPublic={itinerary.visibility === 'public'}
+                                addPlaces={
+                                    canEdit
+                                        ? {
+                                              href: plan.url(itinerary.slug),
+                                              text: 'Juntar sítios onde comer, dormir ou parar',
+                                          }
+                                        : undefined
+                                }
+                            />
                             {itinerary.legs.length > 0 && (
                                 <Button variant="outline" asChild>
                                     <a
@@ -460,6 +489,27 @@ ItineraryShow.layout = (props: Props) => ({
         { title: props.itinerary.name, href: show(props.itinerary.slug) },
     ],
 });
+
+/** Sítios com local, do plano e do feed, que vão no ficheiro deste dia. */
+function placesOn(
+    legId: number,
+    stops: ItineraryStop[],
+    entries: Itinerary['entries'],
+): number {
+    const planned = stops.filter((s) => s.leg_id === legId && s.lat !== null);
+    const known = new Set(planned.map((s) => s.poi?.id).filter(Boolean));
+
+    return (
+        planned.length +
+        entries.filter(
+            (e) =>
+                e.type === 'poi' &&
+                e.leg_id === legId &&
+                e.lat !== null &&
+                !(e.poi && known.has(e.poi.id)),
+        ).length
+    );
+}
 
 function StageButton({
     leg,
