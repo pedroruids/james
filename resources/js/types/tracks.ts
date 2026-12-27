@@ -29,6 +29,31 @@ export type Track = {
     geometry?: LineStringGeometry;
 };
 
+/** Onde começa um trilho (ícones do mapa em "Explorar trilhos"). */
+export type TrackStart = {
+    id: number;
+    name: string;
+    distance_m: number;
+    activity_type: string;
+    lon: number;
+    lat: number;
+};
+
+export type TrackFilters = {
+    q: string | null;
+    activity: string | null;
+    /** Em km: "10-25", "100-". */
+    distance: string | null;
+    /** Em metros. */
+    climb: string | null;
+    /** "lat,lon" de um sítio, com o nome em `place`. */
+    near: string | null;
+    place: string | null;
+    mine: boolean;
+    /** Falso: esconde as etapas dos Caminhos de Santiago. */
+    caminhos: boolean;
+};
+
 export type SelectOption = { value: string; label: string };
 
 export type Paginated<T> = {

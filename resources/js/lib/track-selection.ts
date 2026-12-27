@@ -32,23 +32,28 @@ const listeners = new Set<() => void>();
  */
 export function useTrackSelection(userId: number | null) {
     const selection = useSyncExternalStore(subscribe, read, () => EMPTY);
-    // Os trilhos privados de uma conta não passam para quem entrar a seguir.
-    const tracks =
-        selection.userId === null || selection.userId === userId
-            ? selection.tracks
-            : NO_TRACKS;
 
     return {
-        tracks,
-        toggle: (track: Track) =>
+        tracks: tracksFor(selection, userId),
+        // Parte do que está guardado agora: o pedido de um trilho pode acabar depois de outra escolha.
+        toggle: (track: Track) => {
+            const tracks = tracksFor(read(), userId);
             write({
                 userId,
                 tracks: tracks.some((t) => t.id === track.id)
                     ? tracks.filter((t) => t.id !== track.id)
                     : [...tracks, track],
-            }),
+            });
+        },
         clear: clearTrackSelection,
     };
+}
+
+/** Os trilhos privados de uma conta não passam para quem entrar a seguir. */
+function tracksFor(selection: Selection, userId: number | null): Track[] {
+    return selection.userId === null || selection.userId === userId
+        ? selection.tracks
+        : NO_TRACKS;
 }
 
 export function clearTrackSelection(): void {
@@ -57,6 +62,11 @@ export function clearTrackSelection(): void {
 
 export function selectionColor(index: number): string {
     return COLORS[index % COLORS.length];
+}
+
+/** Letra que se lê em cima da cor da escolha. */
+export function selectionTextColor(index: number): string {
+    return selectionColor(index) === '#f2b705' ? '#17211b' : '#ffffff';
 }
 
 function subscribe(listener: () => void): () => void {
