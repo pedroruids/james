@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Poi;
 use App\Models\PoiCategory;
 use App\Models\PoiClaim;
+use App\Pois\MapLink;
 use App\Pois\PoiPresenter;
 use App\Support\Bbox;
 use Illuminate\Http\JsonResponse;
@@ -217,5 +218,13 @@ class PoiController extends Controller
                 'icon' => $c->icon,
             ])
             ->all());
+    }
+
+    /** Nome e local de um link do Google Maps ou do Apple Maps. */
+    public function mapLink(Request $request, MapLink $links): JsonResponse
+    {
+        $data = $request->validate(['url' => ['required', 'string', 'max:2000']]);
+
+        return response()->json($links->read($data['url']) ?? abort(422, 'Não é um link de mapa.'));
     }
 }

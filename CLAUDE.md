@@ -30,6 +30,9 @@
 - Plano dos dias (`/rotas/{slug}/plano`, `ItineraryPlanController`, `App\Itineraries\DayPlan`): paragens em `itinerary_stops` (`StopKind` sleep|eat|visit, com ou sem POI,
   `booking` todo|done, `remind_on`). Só o dono e os convidados as veem (`viewPlan`), por isso não vão em `ItineraryPresenter::full()`. Quem mexer nas etapas chama
   `StopPlacer::place()`. Lembretes: `james:lembretes` (agendado de hora a hora; precisa do cron `schedule:run`) e `.ics` (`PlanCalendar`).
+- Enviar para o dispositivo (`components/send-to-device.tsx`, passos de cada marca em `lib/devices.ts`): `CourseController` serve `/tracks/{id}/percurso.{gpx|fit}`
+  e `/rotas/{slug}/tracks/{leg}/percurso.{gpx|fit}` (`App\Courses`: `Course` prende os sítios à linha, `FitCourseWriter` escreve o FIT). Os sítios (`CoursePlaces`) são as
+  paragens do plano, só para quem tem `viewPlan`, e os POIs do feed. Links do Google Maps: `App\Pois\MapLink`; o `ftid` não dá o local, não o usar para isso.
 - Leitores GPX/FIT em `app/Tracks/Parsers`, sem dependências externas. Testes em `tests/Unit/Tracks`;
   `tests/Support/FitFileBuilder.php` gera ficheiros FIT para testes.
 - As helpers de rotas do frontend (`resources/js/routes`, `resources/js/actions`) são geradas pelo Wayfinder no build.

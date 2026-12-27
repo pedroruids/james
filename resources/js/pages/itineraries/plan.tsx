@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatDistance, formatElevation } from '@/lib/format';
 import { poiGroups, stageDate } from '@/lib/itinerary';
+import { readMapLink } from '@/lib/map-link';
 import {
     addDays,
     bookingLabel,
@@ -302,6 +303,9 @@ export default function ItineraryPlan({
                                                         slug={itinerary.slug}
                                                         legId={l.id}
                                                         point={own.point}
+                                                        onPoint={(point) =>
+                                                            setOwn({ point })
+                                                        }
                                                         onClose={() =>
                                                             setOwn(null)
                                                         }
@@ -807,16 +811,40 @@ function OwnPlaceForm({
     slug,
     legId,
     point,
+    onPoint,
     onClose,
 }: {
     slug: string;
     legId: number;
     point: Point | null;
+    onPoint: (point: Point) => void;
     onClose: () => void;
 }) {
     const [name, setName] = useState('');
     const [kind, setKind] = useState<StopKind>('sleep');
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const [link, setLink] = useState<'reading' | 'no-place' | 'failed' | null>(
+        null,
+    );
+
+    /** Um link do Google Maps colado no nome: tira de lá o nome e o local. */
+    const readLink = (url: string) => {
+        setName('');
+        setLink('reading');
+        readMapLink(url)
+            .then((place) => {
+                setName(place.name ?? '');
+                setKind('visit');
+
+                if (place.lat !== null && place.lon !== null) {
+                    onPoint({ lat: place.lat, lon: place.lon });
+                    setLink(null);
+                } else {
+                    setLink('no-place');
+                }
+            })
+            .catch(() => setLink('failed'));
+    };
 
     return (
         <form
@@ -849,12 +877,26 @@ function OwnPlaceForm({
             </div>
             <Input
                 aria-label="Nome do sítio"
-                placeholder="Nome do sítio"
+                placeholder={
+                    link === 'reading'
+                        ? 'A ler o link…'
+                        : 'Nome, ou um link do Google Maps'
+                }
                 required
-                maxLength={200}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                    const url = e.target.value.match(/https:\/\/\S+/)?.[0];
+
+                    if (url) {
+                        readLink(url);
+                    } else {
+                        setName(e.target.value);
+                    }
+                }}
             />
+            {link === 'failed' && (
+                <InputError message="Não consegui ler esse link. Escreve o nome e marca o local no mapa." />
+            )}
             <InputError message={errors.name} />
             <select
                 aria-label="Para quê"
@@ -872,7 +914,9 @@ function OwnPlaceForm({
                 <MapPin className="size-4" />
                 {point
                     ? 'Local marcado no mapa.'
-                    : 'Carrega no mapa para marcar o local (opcional).'}
+                    : link === 'no-place'
+                      ? 'O link não diz o local exato: carrega no mapa para o marcar.'
+                      : 'Carrega no mapa para marcar o local (opcional).'}
             </p>
             <Button size="sm" className="self-start">
                 Juntar ao dia

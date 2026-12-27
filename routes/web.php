@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\PoiModerationController;
 use App\Http\Controllers\CaminhoController;
+use App\Http\Controllers\CourseController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FeedController;
 use App\Http\Controllers\FeedInteractionController;
@@ -129,6 +130,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // POIs: propostas da comunidade, avaliações e moderação.
     Route::get('pois/propor', [PoiController::class, 'create'])->name('pois.create');
+    Route::get('pois/link-do-mapa', [PoiController::class, 'mapLink'])->middleware('throttle:30,1')->name('pois.map-link');
     Route::post('pois', [PoiController::class, 'store'])->name('pois.store');
     Route::delete('pois/{poi}', [PoiController::class, 'destroy'])->name('pois.destroy');
     Route::post('pois/{poi}/gerir', [PoiController::class, 'claim'])->name('pois.claim');
@@ -152,6 +154,8 @@ Route::get('caminhos/{caminho}/etapas/{day}', [CaminhoController::class, 'stage'
 Route::get('rotas', [ItineraryController::class, 'index'])->name('itineraries.index');
 Route::get('rotas/{itinerary}', [ItineraryController::class, 'show'])->name('itineraries.show');
 Route::get('rotas/{itinerary}/gpx', [ItineraryController::class, 'download'])->name('itineraries.download');
+Route::get('rotas/{itinerary}/tracks/{leg}/percurso.{format}', [CourseController::class, 'leg'])
+    ->whereNumber('leg')->whereIn('format', ['gpx', 'fit'])->name('itineraries.legs.course');
 Route::get('feed/{entry}/foto', [ItineraryEntryController::class, 'photo'])->name('itinerary-entries.photo');
 
 Route::get('pois', [PoiController::class, 'index'])->name('pois.index');
@@ -164,5 +168,8 @@ Route::get('tracks/{track}', [TrackController::class, 'show'])->whereNumber('tra
 Route::get('tracks/{track}/resumo', [TrackController::class, 'summary'])->whereNumber('track')->name('tracks.summary');
 Route::get('tracks/{track}/download', [TrackController::class, 'download'])->whereNumber('track')->name('tracks.download');
 Route::get('tracks/{track}/gpx', [TrackController::class, 'gpx'])->whereNumber('track')->name('tracks.gpx');
+// Para aparelhos: só a linha (e os sítios), em GPX ou FIT.
+Route::get('tracks/{track}/percurso.{format}', [CourseController::class, 'track'])
+    ->whereNumber('track')->whereIn('format', ['gpx', 'fit'])->name('tracks.course');
 
 require __DIR__.'/settings.php';

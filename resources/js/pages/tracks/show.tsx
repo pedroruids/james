@@ -3,6 +3,7 @@ import { Download, Eye, EyeOff, Scissors, Trash2 } from 'lucide-react';
 import SealController from '@/actions/App/Http/Controllers/SealController';
 import TrackController from '@/actions/App/Http/Controllers/TrackController';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
+import { SendToDevice } from '@/components/send-to-device';
 import { SealButton } from '@/components/seal-button';
 import { ElevationProfile } from '@/components/elevation-profile';
 import { TrackMap } from '@/components/track-map';
@@ -11,7 +12,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatDistance } from '@/lib/format';
 import { legColors } from '@/lib/itinerary';
-import { download, gpx, index, show, split } from '@/routes/tracks';
+import { create as createItinerary } from '@/routes/itineraries';
+import { course, download, gpx, index, show, split } from '@/routes/tracks';
 import type { SealSummary, Track } from '@/types';
 
 type Segment = {
@@ -69,6 +71,28 @@ export default function TrackShow({
                     </div>
 
                     <div className="flex flex-wrap gap-2">
+                        <SendToDevice
+                            courses={[
+                                {
+                                    key: track.id,
+                                    label: track.name,
+                                    places: 0,
+                                    url: (format) =>
+                                        course.url([track.id, format]),
+                                },
+                            ]}
+                            isPublic={track.visibility === 'public'}
+                            addPlaces={
+                                auth.user
+                                    ? {
+                                          href: createItinerary.url({
+                                              query: { trilhos: track.id },
+                                          }),
+                                          text: 'Para levar sítios onde comer, dormir ou parar, cria uma rota com este trilho',
+                                      }
+                                    : undefined
+                            }
+                        />
                         <Button variant="outline" asChild>
                             <a href={gpx.url(track.id)}>
                                 <Download /> GPX

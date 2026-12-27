@@ -3,6 +3,7 @@ import { Download, PenLine, Plus, Search, Upload } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useRef } from 'react';
 import { ActivityMark } from '@/components/activity-mark';
+import { SendToDevice } from '@/components/send-to-device';
 import { TrackShape } from '@/components/track-shape';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,11 +17,13 @@ import {
     edit as planItinerary,
     show as showItinerary,
 } from '@/routes/itineraries';
+import { course as legCourse } from '@/routes/itineraries/legs';
 import {
     create as uploadTrack,
     editor as drawTrack,
     gpx as trackGpx,
     show as showTrack,
+    course as trackCourse,
 } from '@/routes/tracks';
 import type { ItineraryListItem, Track } from '@/types';
 
@@ -299,10 +302,25 @@ function TrackRow({ track }: { track: MyTrack }) {
                     </p>
                 )}
             </div>
-            <GpxButton
-                href={trackGpx.url(track.id)}
-                label={`Descarregar o GPX de ${track.name}`}
-            />
+            <div className="flex flex-col gap-2">
+                <SendToDevice
+                    compactFor={track.name}
+                    courses={[
+                        {
+                            key: track.id,
+                            label: track.name,
+                            places: 0,
+                            url: (format) =>
+                                trackCourse.url([track.id, format]),
+                        },
+                    ]}
+                    isPublic={track.visibility === 'public'}
+                />
+                <GpxButton
+                    href={trackGpx.url(track.id)}
+                    label={`Descarregar o GPX de ${track.name}`}
+                />
+            </div>
         </li>
     );
 }
@@ -346,10 +364,27 @@ function ItineraryCard({ itinerary }: { itinerary: MyItinerary }) {
                     </div>
                 </div>
                 {itinerary.legs.length > 0 && (
-                    <GpxButton
-                        href={itineraryGpx.url(itinerary.slug)}
-                        label={`Descarregar o GPX de ${itinerary.name}`}
-                    />
+                    <div className="flex flex-col gap-2">
+                        <SendToDevice
+                            compactFor={itinerary.name}
+                            courses={itinerary.legs.map((leg) => ({
+                                key: leg.id,
+                                label: `${leg.label}: ${leg.name}`,
+                                places: 0,
+                                url: (format) =>
+                                    legCourse.url([
+                                        itinerary.slug,
+                                        leg.id,
+                                        format,
+                                    ]),
+                            }))}
+                            isPublic={itinerary.visibility === 'public'}
+                        />
+                        <GpxButton
+                            href={itineraryGpx.url(itinerary.slug)}
+                            label={`Descarregar o GPX de ${itinerary.name}`}
+                        />
+                    </div>
                 )}
             </div>
 
