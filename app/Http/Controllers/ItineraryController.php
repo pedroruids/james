@@ -185,11 +185,10 @@ class ItineraryController extends Controller
 
         $tracks = [];
         foreach ($itinerary->legs()->with('track')->get() as $leg) {
-            $geometry = $geometries[$leg->track_id]->geoJsonGeometry();
             $tracks[] = [
                 'name' => $labels[$leg->id].' · '.($leg->name ?? $leg->track->name),
                 'type' => $leg->kind,
-                'coordinates' => $this->coordinates($geometry['coordinates'] ?? []),
+                'coordinates' => $geometries[$leg->track_id]->coordinates(),
             ];
         }
 
@@ -213,25 +212,6 @@ class ItineraryController extends Controller
         $tracks = Track::query()->visibleTo($request->user())->whereKey($ids->all())->get()->keyBy('id');
 
         return $ids->map(fn (int $id) => $tracks->get($id))->filter()->values();
-    }
-
-    /**
-     * @return list<list<float>>
-     */
-    private function coordinates(mixed $raw): array
-    {
-        if (! is_array($raw)) {
-            return [];
-        }
-
-        $coordinates = [];
-        foreach ($raw as $point) {
-            if (is_array($point) && count($point) >= 2) {
-                $coordinates[] = array_values(array_map('floatval', $point));
-            }
-        }
-
-        return $coordinates;
     }
 
     /**

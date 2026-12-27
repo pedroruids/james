@@ -18,11 +18,6 @@ final readonly class TrackFilters
     /** "Perto de": o trilho passa a menos disto do sítio. */
     public const NEAR_M = 10_000;
 
-    /** Letras com acentos e as mesmas sem eles, para "geres" encontrar "Gerês". */
-    private const ACCENTS = 'áàâãäéèêëíìîïóòôõöúùûüçñ';
-
-    private const PLAIN = 'aaaaaeeeeiiiiooooouuuucn';
-
     /**
      * @param  array{0: float, 1: float}|null  $near  [lat, lon]
      */
@@ -64,9 +59,7 @@ final readonly class TrackFilters
     public function apply(Builder $query, ?User $user): Builder
     {
         if ($this->text !== null) {
-            $query->whereRaw('translate(lower(tracks.name), ?, ?) LIKE translate(lower(?), ?, ?)', [
-                self::ACCENTS, self::PLAIN, Search::contains($this->text), self::ACCENTS, self::PLAIN,
-            ]);
+            Search::whereContains($query, 'tracks.name', $this->text);
         }
 
         if ($this->activity !== null) {
