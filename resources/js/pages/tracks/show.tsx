@@ -1,7 +1,9 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { Download, Eye, EyeOff, Scissors, Trash2 } from 'lucide-react';
 import SealController from '@/actions/App/Http/Controllers/SealController';
 import TrackController from '@/actions/App/Http/Controllers/TrackController';
+import { useMemo } from 'react';
+import { PlacesPanel, placeDistance } from '@/components/places-panel';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
 import { SendToDevice } from '@/components/send-to-device';
 import { SealButton } from '@/components/seal-button';
@@ -10,11 +12,21 @@ import { TrackMap } from '@/components/track-map';
 import { TrackStats } from '@/components/track-stats';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { usePlaceFinder } from '@/hooks/use-place-finder';
+import type { ListedPlace } from '@/hooks/use-place-finder';
 import { formatDistance } from '@/lib/format';
 import { legColors } from '@/lib/itinerary';
-import { create as createItinerary } from '@/routes/itineraries';
+import { stopKinds } from '@/lib/stops';
+import { login } from '@/routes';
+import { show as showPoi } from '@/routes/pois';
 import { course, download, gpx, index, show, split } from '@/routes/tracks';
-import type { SealSummary, Track } from '@/types';
+import {
+    destroy as removePlace,
+    nearby as nearbyPlaces,
+    search as searchPlaces,
+    store as storePlace,
+} from '@/routes/tracks/places';
+import type { SealSummary, Track, TrackPlace } from '@/types';
 
 type Segment = {
     position: number;
@@ -25,6 +37,8 @@ type Segment = {
 
 type Props = {
     track: Track;
+    /** Só os que a própria pessoa juntou. */
+    places: TrackPlace[];
     canUpdate: boolean;
     canDelete: boolean;
     segments: Segment[];
@@ -35,6 +49,7 @@ type Props = {
 
 export default function TrackShow({
     track,
+    places,
     canUpdate,
     canDelete,
     segments,
@@ -43,6 +58,40 @@ export default function TrackShow({
     canSplit,
 }: Props) {
     const { auth } = usePage().props;
+    const listed = useMemo(
+        () =>
+            places.map((place): ListedPlace => {
+                const kind = stopKinds.find((k) => k.kind === place.kind)!;
+
+                return {
+                    key: `t${place.id}`,
+                    name: place.name,
+                    detail: [
+                        place.poi?.category ?? kind.title,
+                        placeDistance(place.at_m, place.away_m),
+                    ].join(' · '),
+                    color: kind.color,
+                    lat: place.lat,
+                    lon: place.lon,
+                    poiId: place.poi?.id ?? null,
+                    href: place.poi ? showPoi.url(place.poi.id) : undefined,
+                    remove: () =>
+                        router.delete(removePlace.url([track.id, place.id]), {
+                            only: ['places'],
+                            preserveScroll: true,
+                            preserveState: true,
+                        }),
+                };
+            }),
+        [places, track.id],
+    );
+    const finder = usePlaceFinder(listed, {
+        key: track.id,
+        nearbyUrl: nearbyPlaces.url(track.id),
+        searchUrl: searchPlaces.url(track.id),
+    });
+    const [west, south, east, north] = track.bbox ?? [-8.6, 41, -8.6, 41];
+    const mapTracks = useMemo(() => [track], [track]);
 
     return (
         <>
@@ -76,7 +125,7 @@ export default function TrackShow({
                                 {
                                     key: track.id,
                                     label: track.name,
-                                    places: 0,
+                                    places: places.length,
                                     url: (format) =>
                                         course.url([track.id, format]),
                                 },
@@ -85,10 +134,9 @@ export default function TrackShow({
                             addPlaces={
                                 auth.user
                                     ? {
-                                          href: createItinerary.url({
-                                              query: { trilhos: track.id },
-                                          }),
-                                          text: 'Para levar sítios onde comer, dormir ou parar, cria uma rota com este trilho',
+                                          onClick: () =>
+                                              finder.setMode('search'),
+                                          text: 'Juntar sítios onde comer, dormir ou parar',
                                       }
                                     : undefined
                             }
@@ -186,12 +234,53 @@ export default function TrackShow({
 
                 <TrackStats track={track} />
 
-                <ResizableMapFrame storageKey="track" defaultHeight="55vh">
-                    <TrackMap
-                        tracks={[track]}
-                        className="h-full overflow-hidden rounded-xl border"
-                    />
-                </ResizableMapFrame>
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+                    <ResizableMapFrame
+                        storageKey="track"
+                        defaultHeight="55vh"
+                        className="lg:min-w-0 lg:flex-1"
+                    >
+                        <TrackMap
+                            tracks={mapTracks}
+                            places={finder.layer}
+                            className="h-full overflow-hidden rounded-xl border"
+                        />
+                    </ResizableMapFrame>
+                    {auth.user ? (
+                        <PlacesPanel
+                            className="lg:w-96 lg:shrink-0"
+                            listed={listed}
+                            finder={finder}
+                            near={{
+                                lat: (south + north) / 2,
+                                lon: (west + east) / 2,
+                            }}
+                            where="deste trilho"
+                            empty="Junta cafés, fontes, miradouros ou sítios teus. Vão contigo no ficheiro para o aparelho."
+                            note="Só tu vês esta lista. Vai no ficheiro para o aparelho e nas rotas que criares com este trilho."
+                            onAdd={(place, onDone) =>
+                                router.post(storePlace.url(track.id), place, {
+                                    only: ['places', 'errors'],
+                                    preserveScroll: true,
+                                    preserveState: true,
+                                    onError: (errors) =>
+                                        onDone(Object.values(errors)[0]),
+                                    onSuccess: () => onDone(null),
+                                })
+                            }
+                        />
+                    ) : (
+                        <p className="rounded-2xl border bg-card p-4 text-sm lg:w-96 lg:shrink-0">
+                            <Link
+                                href={login()}
+                                className="font-semibold text-forest hover:underline"
+                            >
+                                Entra
+                            </Link>{' '}
+                            para juntar pontos de interesse a este trilho.
+                        </p>
+                    )}
+                </div>
 
                 {track.geometry && (
                     <section className="rounded-xl border p-4">

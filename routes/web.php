@@ -14,6 +14,7 @@ use App\Http\Controllers\ItineraryPlanController;
 use App\Http\Controllers\ItinerarySharingController;
 use App\Http\Controllers\ItineraryStagesController;
 use App\Http\Controllers\MyLibraryController;
+use App\Http\Controllers\NearbyPlacesController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PoiController;
 use App\Http\Controllers\RatingController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\SealController;
 use App\Http\Controllers\StravaImportController;
 use App\Http\Controllers\TrackController;
 use App\Http\Controllers\TrackEditorController;
+use App\Http\Controllers\TrackPlaceController;
 use App\Http\Controllers\TrackSplitController;
 use Illuminate\Support\Facades\Route;
 
@@ -49,6 +51,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->whereNumber('track')
         ->middleware('throttle:20,1')
         ->name('tracks.split.store');
+
+    // Sítios num trilho: o que há perto, procurar no OpenStreetMap e a lista de cada pessoa.
+    Route::whereNumber('track')->group(function () {
+        Route::get('tracks/{track}/sitios', [NearbyPlacesController::class, 'track'])->name('tracks.places.nearby');
+        Route::post('tracks/{track}/sitios/procurar', [NearbyPlacesController::class, 'searchTrack'])
+            ->middleware('throttle:10,1')
+            ->name('tracks.places.search');
+        Route::post('tracks/{track}/sitios', [TrackPlaceController::class, 'store'])->name('tracks.places.store');
+        Route::delete('tracks/{track}/sitios/{place}', [TrackPlaceController::class, 'destroy'])->name('tracks.places.destroy');
+    });
 
     // Editor: desenhar e reutilizar troços de outros trilhos.
     Route::get('tracks/editor', [TrackEditorController::class, 'create'])->name('tracks.editor');
@@ -96,6 +108,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('rotas/{itinerary}', [ItineraryController::class, 'update'])->name('itineraries.update');
     Route::delete('rotas/{itinerary}', [ItineraryController::class, 'destroy'])->name('itineraries.destroy');
 
+    Route::get('rotas/{itinerary}/tracks/{leg}/sitios', [NearbyPlacesController::class, 'leg'])
+        ->whereNumber('leg')->name('itineraries.legs.places.nearby');
+    Route::post('rotas/{itinerary}/tracks/{leg}/sitios/procurar', [NearbyPlacesController::class, 'searchLeg'])
+        ->whereNumber('leg')
+        ->middleware('throttle:10,1')
+        ->name('itineraries.legs.places.search');
     Route::post('rotas/{itinerary}/tracks', [ItineraryLegController::class, 'store'])->name('itineraries.legs.store');
     Route::patch('rotas/{itinerary}/tracks/{leg}', [ItineraryLegController::class, 'update'])->name('itineraries.legs.update');
     Route::delete('rotas/{itinerary}/tracks/{leg}', [ItineraryLegController::class, 'destroy'])->name('itineraries.legs.destroy');

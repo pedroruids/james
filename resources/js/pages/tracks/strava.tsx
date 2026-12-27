@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { readStravaArchive } from '@/lib/strava-archive';
 import type { StravaActivity, StravaArchive } from '@/lib/strava-archive';
+import { xsrfToken } from '@/lib/xsrf';
 import { readZipEntry } from '@/lib/zip';
 import { create, index, strava } from '@/routes/tracks';
 
@@ -17,14 +18,6 @@ type Failure = { name: string; message: string };
 
 const emptyResult: Result = { created: 0, duplicate: 0, skipped: 0 };
 const PARALLEL_UPLOADS = 3;
-
-function xsrfToken(): string {
-    const cookie = document.cookie
-        .split('; ')
-        .find((value) => value.startsWith('XSRF-TOKEN='));
-
-    return cookie ? decodeURIComponent(cookie.slice('XSRF-TOKEN='.length)) : '';
-}
 
 /** Envia uma atividade e diz o que lhe aconteceu. */
 async function upload(

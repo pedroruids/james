@@ -9,6 +9,7 @@ use App\Support\Memory;
 use App\Tracks\Editor\TrackComposer;
 use App\Tracks\Editor\TrackSlicer;
 use App\Tracks\TrackParseException;
+use App\Tracks\TrackPlaces;
 use App\Tracks\TrackProfile;
 use Illuminate\Support\Facades\DB;
 
@@ -21,6 +22,7 @@ class TrackSplitter
     public function __construct(
         private readonly TrackSlicer $slicer,
         private readonly TrackComposer $composer,
+        private readonly TrackPlaces $places,
     ) {}
 
     public function profile(Track $track): TrackProfile
@@ -85,6 +87,8 @@ class TrackSplitter
                 $from = $to;
                 $fromName = $end['name'];
             }
+
+            $this->places->copyTo($itinerary, $track, $user);
 
             return $itinerary;
         });

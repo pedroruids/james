@@ -11,22 +11,35 @@ import RatingController from '@/actions/App/Http/Controllers/RatingController';
 import { DayStops } from '@/components/day-stops';
 import { ItinerarySharingPanel } from '@/components/itinerary-sharing';
 import { LegsMap } from '@/components/legs-map';
+import { PlacesPanel, placeDistance } from '@/components/places-panel';
 import { RatingsSection } from '@/components/ratings-section';
 import { SendToDevice } from '@/components/send-to-device';
 import { SealButton } from '@/components/seal-button';
 import SealController from '@/actions/App/Http/Controllers/SealController';
 import { Button } from '@/components/ui/button';
+import { usePlaceFinder } from '@/hooks/use-place-finder';
+import type { ListedPlace } from '@/hooks/use-place-finder';
 import { formatDistance, formatElevation } from '@/lib/format';
 import {
+    entryStyles,
     estimateTimes,
     legColors,
     poiGroups,
     stageDate,
 } from '@/lib/itinerary';
+import { stopKinds } from '@/lib/stops';
 import { cn } from '@/lib/utils';
 import { download, edit, index, plan, show } from '@/routes/itineraries';
 import { course } from '@/routes/itineraries/legs';
-import { index as poisIndex } from '@/routes/pois';
+import {
+    nearby as nearbyPlaces,
+    search as searchPlaces,
+} from '@/routes/itineraries/legs/places';
+import {
+    destroy as removeStop,
+    store as storeStop,
+} from '@/routes/itineraries/stops';
+import { index as poisIndex, show as showPoi } from '@/routes/pois';
 import type {
     Itinerary,
     ItineraryLeg,
@@ -97,6 +110,29 @@ export default function ItineraryShow({
             (leg.alternative_to_id === null ||
                 !stages.some((s) => s.id === leg.alternative_to_id)),
     );
+
+    const listed = useMemo(
+        () => listPlaces(itinerary, stops, canEdit),
+        [itinerary, stops, canEdit],
+    );
+    // Procura-se à volta do dia aberto; uma variante conta para o dia que substitui.
+    const day =
+        selected?.kind === 'optional'
+            ? (selected.alternative_to_id ?? null)
+            : (selected?.id ?? null);
+    const finder = usePlaceFinder(
+        listed,
+        canEdit && selected
+            ? {
+                  key: selected.id,
+                  nearbyUrl: nearbyPlaces.url([itinerary.slug, selected.id]),
+                  searchUrl: searchPlaces.url([itinerary.slug, selected.id]),
+              }
+            : null,
+    );
+    const [west, south, east, north] = selected?.track.bbox ?? [
+        -8.6, 41, -8.6, 41,
+    ];
 
     const { totals } = itinerary;
     const tabs: { key: Tab; label: string }[] = [
@@ -244,6 +280,55 @@ export default function ItineraryShow({
 
                 <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
                     <main className="order-2 flex min-w-0 flex-col gap-5 lg:order-1 lg:w-88 lg:shrink-0 xl:w-md">
+                        {(listed.length > 0 ||
+                            (canEdit && selected !== null)) && (
+                            <PlacesPanel
+                                listed={listed}
+                                finder={finder}
+                                near={{
+                                    lat: (south + north) / 2,
+                                    lon: (west + east) / 2,
+                                }}
+                                where={`do ${selected?.label ?? 'trilho'}`}
+                                empty="Junta cafés, fontes, miradouros ou sítios teus. Vão contigo no ficheiro para o aparelho."
+                                note={
+                                    stops !== null
+                                        ? 'Os sítios do plano só os veem tu e os convidados; os do feed, quem vê o feed.'
+                                        : undefined
+                                }
+                                onAdd={
+                                    canEdit && selected
+                                        ? (place, onDone) =>
+                                              router.post(
+                                                  storeStop.url(itinerary.slug),
+                                                  {
+                                                      ...place,
+                                                      // Marcado à mão pode ser de outro dia: vai para o mais perto.
+                                                      leg_id:
+                                                          finder.mode ===
+                                                          'search'
+                                                              ? day
+                                                              : null,
+                                                  },
+                                                  {
+                                                      only: ['stops', 'errors'],
+                                                      preserveScroll: true,
+                                                      preserveState: true,
+                                                      onError: (errors) =>
+                                                          onDone(
+                                                              Object.values(
+                                                                  errors,
+                                                              )[0],
+                                                          ),
+                                                      onSuccess: () =>
+                                                          onDone(null),
+                                                  },
+                                              )
+                                        : undefined
+                                }
+                            />
+                        )}
+
                         <div role="tablist" className="flex gap-1 border-b">
                             {tabs.map((t) => (
                                 <button
@@ -459,6 +544,7 @@ export default function ItineraryShow({
                                 legs={mapLegs}
                                 selectedId={selectedId}
                                 entries={itinerary.entries}
+                                places={finder.layer}
                                 onSelectLeg={setSelectedId}
                                 draftPoint={canPost ? draftPoint : null}
                                 onMapClick={
@@ -489,6 +575,69 @@ ItineraryShow.layout = (props: Props) => ({
         { title: props.itinerary.name, href: show(props.itinerary.slug) },
     ],
 });
+
+/** Os sítios do plano, pelos dias, e os POIs do feed. */
+function listPlaces(
+    itinerary: Itinerary,
+    stops: ItineraryStop[] | null,
+    canEdit: boolean,
+): ListedPlace[] {
+    const days = itinerary.legs.filter((leg) => leg.kind === 'stage');
+    const planned = (stops ?? []).map((stop): ListedPlace => {
+        const kind = stopKinds.find((k) => k.kind === stop.kind)!;
+        const leg = days.find((l) => l.id === stop.leg_id);
+
+        return {
+            key: `s${stop.id}`,
+            name: stop.name,
+            detail: [
+                stop.poi?.category ?? kind.title,
+                placeDistance(stop.at_m, stop.away_m),
+            ]
+                .filter(Boolean)
+                .join(' · '),
+            color: kind.color,
+            lat: stop.lat,
+            lon: stop.lon,
+            poiId: stop.poi?.id ?? null,
+            section:
+                leg === undefined
+                    ? 'Sem dia'
+                    : days.length > 1
+                      ? leg.label
+                      : undefined,
+            href: stop.poi ? showPoi.url(stop.poi.id) : undefined,
+            remove: canEdit
+                ? () =>
+                      router.delete(removeStop.url([itinerary.slug, stop.id]), {
+                          only: ['stops'],
+                          preserveScroll: true,
+                          preserveState: true,
+                      })
+                : undefined,
+        };
+    });
+    const known = new Set(planned.map((p) => p.poiId).filter(Boolean));
+
+    return [
+        ...planned,
+        ...itinerary.entries
+            .filter((e) => e.type === 'poi' && !(e.poi && known.has(e.poi.id)))
+            .map((entry): ListedPlace => ({
+                key: `e${entry.id}`,
+                name: entry.title ?? entry.poi?.name ?? 'POI',
+                detail: [entry.poi?.category, entry.leg_label]
+                    .filter(Boolean)
+                    .join(' · '),
+                color: entryStyles.poi.fg,
+                lat: entry.lat,
+                lon: entry.lon,
+                poiId: entry.poi?.id ?? null,
+                section: 'Do feed',
+                href: entry.poi ? showPoi.url(entry.poi.id) : undefined,
+            })),
+    ];
+}
 
 /** Sítios com local, do plano e do feed, que vão no ficheiro deste dia. */
 function placesOn(

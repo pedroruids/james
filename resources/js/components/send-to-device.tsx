@@ -40,7 +40,7 @@ type Props = {
     /** Aberto a quem não tem conta: só assim outro site consegue ler o link. */
     isPublic: boolean;
     /** Onde se juntam sítios, para quem o pode fazer. */
-    addPlaces?: { href: string; text: string };
+    addPlaces?: { text: string } & ({ href: string } | { onClick: () => void });
     /** Botão pequeno, para listas: o nome do que se envia, para leitores de ecrã. */
     compactFor?: string;
 };
@@ -230,14 +230,26 @@ export function SendToDevice({
                                     {method.places}
                                 </>
                             ) : (
-                                addPlaces && (
+                                addPlaces &&
+                                ('onClick' in addPlaces ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setOpen(false);
+                                            addPlaces.onClick();
+                                        }}
+                                        className="font-semibold text-forest hover:underline"
+                                    >
+                                        {addPlaces.text}
+                                    </button>
+                                ) : (
                                     <Link
                                         href={addPlaces.href}
                                         className="font-semibold text-forest hover:underline"
                                     >
                                         {addPlaces.text}
                                     </Link>
-                                )
+                                ))
                             )}
                         </span>
                     </p>

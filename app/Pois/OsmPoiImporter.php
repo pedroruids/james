@@ -5,13 +5,14 @@ namespace App\Pois;
 use App\Models\Itinerary;
 use App\Models\Poi;
 use App\Models\PoiCategory;
+use App\Models\Track;
 use App\Osm\OsmFeature;
 use App\Terrain\ElevationProvider;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Guarda como POIs aprovados os elementos do OpenStreetMap que ficam perto
- * do traçado de uma rota (albergues, fontes, igrejas, cafés...).
+ * do traçado de uma rota ou de um trilho (albergues, fontes, igrejas, cafés...).
  * Reimportar atualiza os que já existem (pelo `source_ref`), sem duplicar.
  */
 class OsmPoiImporter
@@ -20,9 +21,10 @@ class OsmPoiImporter
 
     /**
      * @param  list<OsmFeature>  $features
+     * @param  bool  $withElevation  ler a altitude de cada sítio demora: não se faz com a pessoa à espera
      * @return array{created: int, updated: int, far: int, ignored: int}
      */
-    public function import(array $features, Itinerary $itinerary, float $maxDistanceM = 300.0): array
+    public function import(array $features, Itinerary|Track $route, float $maxDistanceM = 300.0, bool $withElevation = true): array
     {
         $stats = ['created' => 0, 'updated' => 0, 'far' => 0, 'ignored' => 0];
 
@@ -39,11 +41,11 @@ class OsmPoiImporter
             $candidates[$feature->ref()] = ['feature' => $feature, 'poi' => $mapped];
         }
 
-        $near = $this->nearRoute(array_values($candidates), $itinerary, $maxDistanceM);
+        $near = $this->nearRoute(array_values($candidates), $route, $maxDistanceM);
         $stats['far'] = count($candidates) - count($near);
 
         $categories = PoiCategory::query()->pluck('id', 'slug');
-        $elevations = $this->elevations->elevations(array_map(
+        $elevations = ! $withElevation ? [] : $this->elevations->elevations(array_map(
             fn (array $c) => [$c['feature']->lon, $c['feature']->lat],
             $near,
         ));
@@ -72,7 +74,7 @@ class OsmPoiImporter
                     'phone' => $data['phone'],
                     'opening_hours' => $data['opening_hours'],
                     'stamps' => $data['stamps'],
-                    'elevation_m' => $elevations[$i] ?? null,
+                    'elevation_m' => $elevations[$i] ?? $poi->elevation_m,
                 ]);
                 $poi->forceFill([
                     'source' => Poi::SOURCE_OSM,
@@ -89,14 +91,14 @@ class OsmPoiImporter
     }
 
     /**
-     * Os candidatos a menos de `$maxDistanceM` de algum track da rota.
+     * Os candidatos a menos de `$maxDistanceM` de algum track.
      *
      * @template T of array{feature: OsmFeature, poi: mixed}
      *
      * @param  list<T>  $candidates
      * @return list<T>
      */
-    private function nearRoute(array $candidates, Itinerary $itinerary, float $maxDistanceM): array
+    private function nearRoute(array $candidates, Itinerary|Track $route, float $maxDistanceM): array
     {
         if ($candidates === []) {
             return [];
@@ -105,17 +107,25 @@ class OsmPoiImporter
         $lons = '{'.implode(',', array_map(fn (array $c) => sprintf('%.7F', $c['feature']->lon), $candidates)).'}';
         $lats = '{'.implode(',', array_map(fn (array $c) => sprintf('%.7F', $c['feature']->lat), $candidates)).'}';
 
+        $trackIds = $route instanceof Track ? [$route->id] : $route->legs()->pluck('track_id')->all();
+
+        // Linha em pedaços curtos: contra a linha inteira, cada sítio demorava muito.
         $rows = DB::select(<<<'SQL'
-            SELECT p.idx
-            FROM unnest(?::float8[], ?::float8[]) WITH ORDINALITY AS p(lon, lat, idx)
-            WHERE EXISTS (
-                SELECT 1 FROM tracks t
-                JOIN itinerary_tracks it ON it.track_id = t.id
-                WHERE it.itinerary_id = ?
-                  AND ST_DWithin(t.geom::geography, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography, ?)
+            WITH pieces AS MATERIALIZED (
+                SELECT ST_Subdivide(ST_Force2D(geom), 64) AS geom FROM tracks WHERE id = ANY(?::bigint[])
+            ), candidates AS MATERIALIZED (
+                SELECT idx, ST_SetSRID(ST_MakePoint(lon, lat), 4326) AS location
+                FROM unnest(?::float8[], ?::float8[]) WITH ORDINALITY AS p(lon, lat, idx)
             )
-            ORDER BY p.idx
-            SQL, [$lons, $lats, $itinerary->id, $maxDistanceM]);
+            SELECT c.idx
+            FROM candidates c
+            WHERE EXISTS (
+                SELECT 1 FROM pieces a
+                WHERE c.location && ST_Expand(a.geom, ? / 50000.0)
+                  AND ST_DWithin(a.geom::geography, c.location::geography, ?)
+            )
+            ORDER BY c.idx
+            SQL, ['{'.implode(',', $trackIds).'}', $lons, $lats, $maxDistanceM, $maxDistanceM]);
 
         return array_values(array_map(fn ($row) => $candidates[(int) $row->idx - 1], $rows));
     }

@@ -2,6 +2,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
+import { PLACE_LAYER, usePlaceDots } from '@/hooks/use-place-dots';
+import type { PlaceLayer } from '@/hooks/use-place-dots';
 import { entryStyles, legColors } from '@/lib/itinerary';
 import { attachHoverMarker } from '@/lib/map-hover';
 import { createMap, hideBasemapRoutes, mapStyle } from '@/lib/map-style';
@@ -34,6 +36,8 @@ type Props = {
     draftPoint?: { lat: number; lon: number } | null;
     /** Sítio que se está a ver antes de escolher: aparece com o nome, com a rota toda à vista. */
     preview?: MapPlace | null;
+    /** Lista de sítios da página, com o que está em foco. Tem prioridade nos cliques. */
+    places?: PlaceLayer;
     onSelectLeg?: (id: number) => void;
     onMapClick?: (point: { lat: number; lon: number }) => void;
     /** Carregar num ponto; tem prioridade sobre `onMapClick`. */
@@ -55,6 +59,7 @@ export function LegsMap({
     entries = [],
     draftPoint = null,
     preview = null,
+    places,
     onSelectLeg,
     onMapClick,
     onSelectEntry,
@@ -64,8 +69,14 @@ export function LegsMap({
     const container = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
     const [loaded, setLoaded] = useState(false);
-    const callbacks = useRef({ onSelectLeg, onMapClick, onSelectEntry });
-    callbacks.current = { onSelectLeg, onMapClick, onSelectEntry };
+    const picksPoint = places?.onPoint !== undefined;
+    const callbacks = useRef({
+        onSelectLeg,
+        onMapClick,
+        onSelectEntry,
+        picksPoint,
+    });
+    callbacks.current = { onSelectLeg, onMapClick, onSelectEntry, picksPoint };
 
     // Cria o mapa uma vez.
     useEffect(() => {
@@ -185,6 +196,16 @@ export function LegsMap({
             });
 
             map.on('click', (event) => {
+                if (
+                    callbacks.current.picksPoint ||
+                    (map.getLayer(PLACE_LAYER) &&
+                        map.queryRenderedFeatures(event.point, {
+                            layers: [PLACE_LAYER],
+                        }).length > 0)
+                ) {
+                    return;
+                }
+
                 const dot = map.queryRenderedFeatures(event.point, {
                     layers: ['entries-dot'],
                 })[0]?.properties?.id as number | undefined;
@@ -413,6 +434,8 @@ export function LegsMap({
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selectedId, loaded]);
+
+    usePlaceDots(mapRef, loaded, places);
 
     // O MapLibre põe `position: relative` no contentor, por isso o
     // posicionamento (ex.: absolute) fica num div à volta.

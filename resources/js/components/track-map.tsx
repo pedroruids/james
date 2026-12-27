@@ -2,6 +2,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
+import { usePlaceDots } from '@/hooks/use-place-dots';
+import type { PlaceLayer } from '@/hooks/use-place-dots';
 import { PIN_LAYERS, useStartPins } from '@/hooks/use-start-pins';
 import { attachHoverMarker } from '@/lib/map-hover';
 import { createMap, hideBasemapRoutes, mapStyle } from '@/lib/map-style';
@@ -26,6 +28,8 @@ type Props = {
     startsKey?: string;
     onPickStart?: (id: number) => void;
     onPickGroup?: (ids: number[]) => void;
+    /** Lista de sítios da página, com o que está em foco. */
+    places?: PlaceLayer;
     className?: string;
 };
 
@@ -37,6 +41,7 @@ export function TrackMap({
     startsKey,
     onPickStart,
     onPickGroup,
+    places,
     className,
 }: Props) {
     const container = useRef<HTMLDivElement>(null);
@@ -199,6 +204,8 @@ export function TrackMap({
             onPickGroup?.(ids);
         },
     });
+
+    usePlaceDots(mapRef, loaded, places);
 
     const shownKey = useRef(startsKey);
     useEffect(() => {

@@ -11,11 +11,15 @@ export type FoundPlace = {
 /** A pesquisa de terras usa o MapTiler, como o mapa: sem chave, não há. */
 export const canSearchPlaces = Boolean(maptilerKey);
 
-/** Terras e moradas em Portugal, Espanha e França, as mais perto primeiro. */
+/**
+ * Terras e moradas em Portugal, Espanha e França, as mais perto primeiro.
+ * Com `pois`, também sítios (cafés, capelas, parques), que a API não dá por omissão.
+ */
 export async function searchPlaces(
     text: string,
     near: { lat: number; lon: number },
     signal: AbortSignal,
+    { pois = false }: { pois?: boolean } = {},
 ): Promise<FoundPlace[]> {
     const query = new URLSearchParams({
         key: maptilerKey ?? '',
@@ -23,6 +27,8 @@ export async function searchPlaces(
         country: 'pt,es,fr',
         proximity: `${near.lon.toFixed(4)},${near.lat.toFixed(4)}`,
         limit: '6',
+        // Todos os tipos menos os países: é assim que os sítios também vêm.
+        ...(pois ? { types: 'country', excludeTypes: 'true' } : {}),
     });
     const response = await fetch(
         `https://api.maptiler.com/geocoding/${encodeURIComponent(text)}.json?${query}`,
