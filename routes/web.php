@@ -159,6 +159,7 @@ Route::get('pois/{poi}', [PoiController::class, 'show'])->whereNumber('poi')->na
 // Explorar trilhos não exige conta.
 Route::get('tracks', [TrackController::class, 'index'])->name('tracks.index');
 Route::get('tracks/{track}', [TrackController::class, 'show'])->whereNumber('track')->name('tracks.show');
+Route::get('tracks/{track}/resumo', [TrackController::class, 'summary'])->whereNumber('track')->name('tracks.summary');
 Route::get('tracks/{track}/download', [TrackController::class, 'download'])->whereNumber('track')->name('tracks.download');
 
 require __DIR__.'/settings.php';

@@ -1,23 +1,43 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { useRef, useState } from 'react';
 import { ArrowUpRight, Check, Mountain, Route, Upload, X } from 'lucide-react';
+import { ActivityMark } from '@/components/activity-mark';
 import { SealMark } from '@/components/seal-button';
+import { NO_FILTERS, TrackFiltersForm } from '@/components/track-filters';
 import { TrackMap } from '@/components/track-map';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatDistance, formatElevation } from '@/lib/format';
-import { selectionColor, useTrackSelection } from '@/lib/track-selection';
+import {
+    selectionColor,
+    selectionTextColor,
+    useTrackSelection,
+} from '@/lib/track-selection';
 import { cn } from '@/lib/utils';
 import { create as createItinerary } from '@/routes/itineraries';
-import { create, index, show } from '@/routes/tracks';
-import type { Paginated, SelectOption, Track } from '@/types';
+import { create, index, show, summary } from '@/routes/tracks';
+import type {
+    Paginated,
+    SelectOption,
+    Track,
+    TrackFilters,
+    TrackStart,
+} from '@/types';
 
 type Props = {
     tracks: Paginated<Track>;
     activityTypes: SelectOption[];
-    filters: { activity: string | null };
+    /** Onde começam todos os trilhos dos filtros, não só os desta página. */
+    starts: TrackStart[];
+    filters: TrackFilters;
 };
 
-export default function TracksIndex({ tracks, activityTypes, filters }: Props) {
+export default function TracksIndex({
+    tracks,
+    starts,
+    activityTypes,
+    filters,
+}: Props) {
     const { auth } = usePage().props;
     const {
         tracks: selected,
@@ -25,12 +45,68 @@ export default function TracksIndex({ tracks, activityTypes, filters }: Props) {
         clear,
     } = useTrackSelection(auth.user?.id ?? null);
 
-    const filterBy = (activity: string) =>
+    const filtersKey = JSON.stringify(filters);
+    const isFiltered = filtersKey !== JSON.stringify(NO_FILTERS);
+    const applyFilters = (changes: Partial<TrackFilters>) => {
+        const next = { ...filters, ...changes };
+        setGroup([]);
         router.get(
-            index.url({ query: { activity: activity || undefined } }),
+            index.url({
+                query: {
+                    q: next.q ?? undefined,
+                    activity: next.activity ?? undefined,
+                    distance: next.distance ?? undefined,
+                    climb: next.climb ?? undefined,
+                    near: next.near ?? undefined,
+                    place: next.place ?? undefined,
+                    mine: next.mine ? 1 : undefined,
+                    caminhos: next.caminhos ? undefined : 0,
+                },
+            }),
             {},
             { preserveScroll: true, preserveState: true },
         );
+    };
+
+    // Trilhos que começam no sítio em que se carregou no mapa.
+    const [group, setGroup] = useState<number[]>([]);
+    const groupStarts = starts.filter((s) => group.includes(s.id));
+    const [failed, setFailed] = useState(false);
+    const loading = useRef(new Set<number>());
+
+    // No mapa estão trilhos de todas as páginas: os que não estão nesta são pedidos.
+    const pick = async (id: number) => {
+        const known = [...selected, ...tracks.data].find((t) => t.id === id);
+
+        if (known) {
+            toggle(known);
+
+            return;
+        }
+
+        if (loading.current.has(id)) {
+            return;
+        }
+
+        loading.current.add(id);
+        setFailed(false);
+
+        try {
+            const response = await fetch(summary.url(id), {
+                headers: { Accept: 'application/json' },
+            });
+
+            if (!response.ok) {
+                throw new Error(`Trilho ${id}: ${response.status}`);
+            }
+
+            toggle((await response.json()) as Track);
+        } catch {
+            setFailed(true);
+        } finally {
+            loading.current.delete(id);
+        }
+    };
 
     return (
         <>
@@ -39,7 +115,21 @@ export default function TracksIndex({ tracks, activityTypes, filters }: Props) {
             <div className="flex flex-1 flex-col gap-4 p-4 lg:h-[calc(100svh-5rem)] lg:flex-none lg:flex-row">
                 <section className="flex flex-col gap-3 lg:min-h-0 lg:w-96 lg:shrink-0">
                     <div className="flex items-center justify-between gap-2">
-                        <h1 className="text-xl font-semibold">Trilhos</h1>
+                        <h1 className="text-xl font-semibold">
+                            Trilhos{' '}
+                            <span className="text-base font-normal text-muted-foreground">
+                                {tracks.meta.total}
+                            </span>
+                        </h1>
+                        {isFiltered && (
+                            <button
+                                type="button"
+                                onClick={() => applyFilters(NO_FILTERS)}
+                                className="mr-auto cursor-pointer text-sm text-muted-foreground underline underline-offset-4"
+                            >
+                                Limpar filtros
+                            </button>
+                        )}
                         {auth.user && (
                             <Button asChild size="sm">
                                 <Link href={create()}>
@@ -49,32 +139,33 @@ export default function TracksIndex({ tracks, activityTypes, filters }: Props) {
                         )}
                     </div>
 
-                    <select
-                        aria-label="Filtrar por atividade"
-                        className="h-9 shrink-0 rounded-md border bg-transparent px-3 text-sm"
-                        value={filters.activity ?? ''}
-                        onChange={(e) => filterBy(e.target.value)}
-                    >
-                        <option value="">Todas as atividades</option>
-                        {activityTypes.map((type) => (
-                            <option key={type.value} value={type.value}>
-                                {type.label}
-                            </option>
-                        ))}
-                    </select>
+                    <TrackFiltersForm
+                        filters={filters}
+                        activityTypes={activityTypes}
+                        canFilterMine={auth.user !== null}
+                        onChange={applyFilters}
+                    />
+
+                    {selected.length === 0 && tracks.data.length > 0 && (
+                        <p className="text-sm text-muted-foreground">
+                            Carrega num trilho da lista ou num ícone do mapa
+                            para ver o percurso.
+                        </p>
+                    )}
 
                     {tracks.data.length === 0 && (
                         <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-                            Ainda não há trilhos.{' '}
-                            {auth.user
-                                ? 'Carrega o primeiro GPX ou FIT.'
-                                : 'Entra para carregar o primeiro.'}
+                            {isFiltered
+                                ? 'Nenhum trilho com estes filtros.'
+                                : auth.user
+                                  ? 'Ainda não há trilhos. Carrega o primeiro GPX ou FIT.'
+                                  : 'Ainda não há trilhos. Entra para carregar o primeiro.'}
                         </p>
                     )}
 
                     <ul
                         // Página ou filtro novos: a lista volta ao topo.
-                        key={`${filters.activity}-${tracks.meta.current_page}`}
+                        key={`${filtersKey}-${tracks.meta.current_page}`}
                         className="flex min-h-0 flex-col gap-2 overflow-y-auto"
                     >
                         {tracks.data.map((track) => (
@@ -101,6 +192,7 @@ export default function TracksIndex({ tracks, activityTypes, filters }: Props) {
                                     <Link
                                         href={tracks.links.prev}
                                         preserveState
+                                        only={['tracks']}
                                     >
                                         Anteriores
                                     </Link>
@@ -118,6 +210,7 @@ export default function TracksIndex({ tracks, activityTypes, filters }: Props) {
                                     <Link
                                         href={tracks.links.next}
                                         preserveState
+                                        only={['tracks']}
                                     >
                                         Seguintes
                                     </Link>
@@ -143,16 +236,95 @@ export default function TracksIndex({ tracks, activityTypes, filters }: Props) {
                         tracks={selected}
                         colorOf={selectionColor}
                         onSelect={(track) => router.visit(show(track.id))}
+                        starts={starts}
+                        startsKey={filtersKey}
+                        onPickStart={(id) => {
+                            setGroup([]);
+                            void pick(id);
+                        }}
+                        onPickGroup={setGroup}
                         className="h-full overflow-hidden rounded-xl border"
                     />
-                    {selected.length === 0 && (
-                        <p className="pointer-events-none absolute inset-x-0 top-4 mx-auto w-fit max-w-[70%] rounded-full bg-card px-4 py-2 text-center text-sm shadow-md">
-                            Escolhe trilhos na lista para os veres aqui
+                    {groupStarts.length > 0 && (
+                        <StartGroup
+                            starts={groupStarts}
+                            selectedIds={selected.map((t) => t.id)}
+                            onToggle={(id) => void pick(id)}
+                            onClose={() => setGroup([])}
+                        />
+                    )}
+                    {failed && (
+                        <p
+                            role="alert"
+                            className="pointer-events-none absolute inset-x-0 bottom-10 mx-auto w-fit max-w-[80%] rounded-xl bg-card px-4 py-2 text-center text-sm shadow-md"
+                        >
+                            Não foi possível abrir esse trilho. Tenta outra vez.
                         </p>
                     )}
                 </div>
             </div>
         </>
+    );
+}
+
+/** Vários trilhos começam no mesmo sítio (ex.: a etapa a pé e a de bicicleta): qual deles? */
+function StartGroup({
+    starts,
+    selectedIds,
+    onToggle,
+    onClose,
+}: {
+    starts: TrackStart[];
+    selectedIds: number[];
+    onToggle: (id: number) => void;
+    onClose: () => void;
+}) {
+    return (
+        <div className="absolute top-3 left-3 flex max-h-[calc(100%-1.5rem)] w-72 max-w-[calc(100%-4.5rem)] flex-col rounded-xl border bg-card p-2 text-sm shadow-lg">
+            <div className="flex items-center justify-between gap-2 px-1 pb-1">
+                <span className="font-medium">
+                    {starts.length === 1
+                        ? '1 trilho começa aqui'
+                        : `${starts.length} trilhos começam aqui`}
+                </span>
+                <button
+                    type="button"
+                    aria-label="Fechar"
+                    onClick={onClose}
+                    className="cursor-pointer p-1 text-muted-foreground hover:text-foreground"
+                >
+                    <X className="size-4" />
+                </button>
+            </div>
+            <ul className="min-h-0 overflow-y-auto">
+                {starts.map((start) => {
+                    const position = selectedIds.indexOf(start.id);
+
+                    return (
+                        <li key={start.id}>
+                            <button
+                                type="button"
+                                aria-pressed={position >= 0}
+                                onClick={() => onToggle(start.id)}
+                                className="flex w-full cursor-pointer gap-2 rounded-lg p-1.5 text-left hover:bg-accent"
+                            >
+                                <SelectionMark position={position} />
+                                <ActivityMark
+                                    type={start.activity_type}
+                                    className="mt-0.5"
+                                />
+                                <span className="min-w-0">
+                                    {start.name}{' '}
+                                    <span className="text-muted-foreground">
+                                        {formatDistance(start.distance_m)}
+                                    </span>
+                                </span>
+                            </button>
+                        </li>
+                    );
+                })}
+            </ul>
+        </div>
     );
 }
 
@@ -182,15 +354,12 @@ function TrackRow({
                 onClick={onToggle}
                 className="flex min-w-0 flex-1 cursor-pointer gap-3 rounded-lg p-3 text-left"
             >
-                {isSelected ? (
-                    <SelectionNumber index={position} />
-                ) : (
-                    <span className="mt-0.5 size-5 shrink-0 rounded-full border" />
-                )}
+                <SelectionMark position={position} />
                 <span className="min-w-0 flex-1">
                     <span className="flex items-start justify-between gap-2">
                         <span className="font-medium">{track.name}</span>
-                        <Badge variant="secondary">
+                        <Badge variant="secondary" className="gap-1.5 pl-1">
+                            <ActivityMark type={track.activity_type} />
                             {track.activity_label}
                         </Badge>
                     </span>
@@ -290,15 +459,22 @@ function SelectionPanel({
     );
 }
 
-function SelectionNumber({ index }: { index: number }) {
-    const color = selectionColor(index);
+/** O número da escolha, ou um círculo vazio (-1). */
+function SelectionMark({ position }: { position: number }) {
+    return position >= 0 ? (
+        <SelectionNumber index={position} />
+    ) : (
+        <span className="mt-0.5 size-5 shrink-0 rounded-full border" />
+    );
+}
 
+function SelectionNumber({ index }: { index: number }) {
     return (
         <span
             className="mt-0.5 flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-xs font-semibold"
             style={{
-                backgroundColor: color,
-                color: color === '#f2b705' ? '#17211b' : '#ffffff',
+                backgroundColor: selectionColor(index),
+                color: selectionTextColor(index),
             }}
         >
             {index + 1}

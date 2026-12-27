@@ -10,8 +10,11 @@ use App\Itineraries\StagePlanner;
 use App\Models\ItineraryEntry;
 use App\Models\Track;
 use App\Models\TrackSegment;
+use App\Tracks\TrackFilters;
 use App\Tracks\TrackImporter;
 use App\Tracks\TrackParseException;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -28,21 +31,40 @@ class TrackController extends Controller
 
     public function index(Request $request): Response
     {
-        $tracks = Track::query()
-            ->visibleTo($request->user())
-            ->when($request->query('activity'), fn ($q, $type) => $q->where('activity_type', $type))
+        $user = $request->user();
+        $filters = TrackFilters::fromRequest($request);
+        $query = fn () => $filters->apply(Track::query()->visibleTo($user), $user);
+
+        // Em funções: ao mudar de página da lista, os inícios no mapa não voltam a ser pedidos.
+        return Inertia::render('tracks/index', [
+            'tracks' => fn () => TrackResource::collection($query()
+                ->withGeoJson(self::LIST_TOLERANCE)
+                ->with('user:id,name')
+                ->withCount('seals')
+                ->latest()
+                ->latest('id')
+                ->paginate(50)
+                ->withQueryString()),
+            'starts' => fn () => $this->starts($query()),
+            'activityTypes' => ActivityType::options(),
+            'filters' => $filters->toArray(),
+        ]);
+    }
+
+    /**
+     * Um trilho como vem na lista, para o juntar aos escolhidos a partir do mapa.
+     */
+    public function summary(Request $request, int $track): JsonResponse
+    {
+        $model = Track::query()
             ->withGeoJson(self::LIST_TOLERANCE)
             ->with('user:id,name')
             ->withCount('seals')
-            ->latest()
-            ->paginate(50)
-            ->withQueryString();
+            ->findOrFail($track);
 
-        return Inertia::render('tracks/index', [
-            'tracks' => TrackResource::collection($tracks),
-            'activityTypes' => ActivityType::options(),
-            'filters' => ['activity' => $request->query('activity')],
-        ]);
+        Gate::authorize('view', $model);
+
+        return response()->json((new TrackResource($model))->resolve($request));
     }
 
     public function create(): Response
@@ -124,6 +146,30 @@ class TrackController extends Controller
         $track->delete();
 
         return to_route('tracks.index');
+    }
+
+    /**
+     * Onde começa cada trilho, para os ícones do mapa.
+     *
+     * @param  Builder<Track>  $query
+     * @return list<array<string, mixed>>
+     */
+    private function starts(Builder $query): array
+    {
+        return array_values($query
+            ->select(['id', 'name', 'activity_type', 'distance_m'])
+            ->selectRaw('ST_X(ST_StartPoint(geom)) AS start_lon, ST_Y(ST_StartPoint(geom)) AS start_lat')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Track $track) => [
+                'id' => $track->id,
+                'name' => $track->name,
+                'distance_m' => round($track->distance_m),
+                'activity_type' => $track->activity_type->value,
+                'lon' => round((float) $track->getAttribute('start_lon'), 5),
+                'lat' => round((float) $track->getAttribute('start_lat'), 5),
+            ])
+            ->all());
     }
 
     /**
