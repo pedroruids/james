@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StartItineraryRequest;
+use App\Itineraries\FeedActions;
 use App\Itineraries\ItineraryPresenter;
 use App\Models\Itinerary;
 use App\Models\ItineraryMember;
@@ -51,13 +53,41 @@ class ItineraryController extends Controller
 
         $user = $request->user();
 
+        $data = $presenter->full($itinerary, $user);
+
         return response()->json([
-            'data' => $presenter->full($itinerary, $user),
+            'data' => [...$data, 'entries' => array_map(ItineraryPresenter::forApp(...), $data['entries'])],
             'meta' => [
                 'seals' => $itinerary->sealSummary($user, withNames: true),
                 'can_seal' => $user?->can('seal', $itinerary) ?? false,
                 'can_post' => $user?->can('post', $itinerary) ?? false,
+                'can_start' => $user?->can('start', $itinerary) ?? false,
+                // Quem faz a rota e quando começou; null para quem não foi convidado.
+                'crew' => $presenter->crew($itinerary, $user),
             ],
         ]);
+    }
+
+    /**
+     * POST /api/itineraries/{slug}/start: comecei a rota, agora ou em `started_at` (ISO 8601).
+     * Repetir acerta a hora. Devolve quem faz a rota.
+     */
+    public function start(StartItineraryRequest $request, Itinerary $itinerary, FeedActions $actions, ItineraryPresenter $presenter): JsonResponse
+    {
+        $actions->start($request->user(), $itinerary, $request->startedAt());
+
+        return response()->json(['data' => $presenter->crew($itinerary, $request->user())]);
+    }
+
+    /**
+     * DELETE /api/itineraries/{slug}/start: afinal não comecei.
+     */
+    public function undoStart(Request $request, Itinerary $itinerary, ItineraryPresenter $presenter): JsonResponse
+    {
+        Gate::authorize('start', $itinerary);
+
+        $itinerary->startOf($request->user())?->delete();
+
+        return response()->json(['data' => $presenter->crew($itinerary, $request->user())]);
     }
 }

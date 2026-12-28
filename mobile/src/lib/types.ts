@@ -84,8 +84,18 @@ export type ItineraryDetail = {
         /** Vem como lista vazia quando não há POIs. */
         poi_groups: Record<string, Partial<Record<PoiGroup, number>>> | [];
     };
-    meta: { seals: Seals; can_seal: boolean; can_post: boolean };
+    meta: {
+        seals: Seals;
+        can_seal: boolean;
+        can_post: boolean;
+        can_start: boolean;
+        /** Quem faz a rota; null para quem não foi convidado. */
+        crew: CrewMember[] | null;
+    };
 };
+
+/** O dono ou um companheiro, e quando começou a rota. */
+export type CrewMember = { user: Person; owner: boolean; entry_id: number | null; started_at: string | null };
 
 export type Comment = {
     id: number;
@@ -102,6 +112,8 @@ export type Entry = {
     type: 'note' | 'poi' | 'photo' | 'track';
     title: string | null;
     body: string | null;
+    /** Preenchido quando a publicação diz que a pessoa começou a rota (vem com o tipo `note`). */
+    started_at: string | null;
     leg_id: number | null;
     leg_label: string | null;
     lat: number | null;
@@ -132,13 +144,14 @@ export type Page<T> = { data: T[]; next_page: number | null };
 
 export type Notification = {
     id: string;
-    kind: 'entry' | 'comment' | 'invite' | 'joined' | 'seal' | 'booking';
+    kind: 'entry' | 'comment' | 'invite' | 'companion' | 'joined' | 'start' | 'seal' | 'booking';
     target?: 'entry' | 'comment' | 'itinerary' | 'track';
     actor: Person;
     itinerary: { slug: string; name: string } | null;
     track: { id: number; name: string } | null;
     title: string | null;
     excerpt: string | null;
+    started_at?: string;
     read: boolean;
     created_at: string | null;
 };

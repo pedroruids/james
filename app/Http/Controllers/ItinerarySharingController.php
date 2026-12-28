@@ -43,21 +43,31 @@ class ItinerarySharingController extends Controller
 
         $member = $itinerary->addMember($user, MemberRole::from($data['role']), $request->user(), downgrade: true);
 
-        if ($member?->wasRecentlyCreated) {
+        if ($member?->wasRecentlyCreated || $this->becameCompanion($member)) {
             $notifier->memberAdded($member, $request->user());
         }
 
         return back();
     }
 
-    public function updateMember(Request $request, Itinerary $itinerary, ItineraryMember $member): RedirectResponse
+    public function updateMember(Request $request, Itinerary $itinerary, ItineraryMember $member, FeedNotifier $notifier): RedirectResponse
     {
         Gate::authorize('update', $itinerary);
 
         $data = $request->validate(['role' => ['required', Rule::enum(MemberRole::class)]]);
         $member->update(['role' => $data['role']]);
 
+        if ($this->becameCompanion($member)) {
+            $notifier->memberAdded($member, $request->user());
+        }
+
         return back();
+    }
+
+    /** Quem só acompanhava passou a fazer a rota: também é um convite. */
+    private function becameCompanion(?ItineraryMember $member): bool
+    {
+        return $member !== null && $member->wasChanged('role') && $member->role === MemberRole::Companion;
     }
 
     /** O dono tira um convidado, ou o convidado sai da rota. */

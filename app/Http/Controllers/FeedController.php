@@ -43,16 +43,18 @@ class FeedController extends Controller
 
         $memberIds = $this->feed->memberIds($user);
 
+        $seen = fn ($q) => $q->seenBy($user);
+
         // As públicas só aparecem na lista se tiverem alguma coisa no feed.
         $itineraries = $this->feed->itineraries($user, $source)
             ->where(fn (Builder $q) => $q
                 ->where('itineraries.user_id', $user->id)
                 ->orWhereIn('itineraries.id', $memberIds)
-                ->orWhereHas('entries'))
+                ->orWhereHas('entries', $seen))
             ->withTotals()
             ->with('user:id,name')
-            ->withCount('entries')
-            ->withMax('entries', 'created_at')
+            ->withCount(['entries' => $seen])
+            ->withMax(['entries' => $seen], 'created_at')
             ->orderByRaw('entries_max_created_at DESC NULLS LAST')
             ->latest('updated_at')
             ->limit(60)

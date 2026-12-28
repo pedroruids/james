@@ -235,8 +235,8 @@ class Itinerary extends Model
     }
 
     /**
-     * Junta (ou promove) um convidado. Nunca baixa um editor a leitor por um
-     * convite de leitura, e o dono não passa a convidado.
+     * Junta (ou promove) um convidado. Um convite nunca tira o que a pessoa já
+     * tinha (salvo `downgrade`), e o dono não passa a convidado.
      */
     public function addMember(User $user, MemberRole $role, ?User $invitedBy = null, bool $downgrade = false): ?ItineraryMember
     {
@@ -248,13 +248,22 @@ class Itinerary extends Model
         if (! $member->exists) {
             $member->invited_by_id = $invitedBy?->id;
         }
-        if (! $member->exists || $downgrade || $role === MemberRole::Editor) {
+        if (! $member->exists || $downgrade || $role->isAbove($member->role)) {
             $member->role = $role;
         }
         $member->save();
         unset($this->roles[$user->id]);
 
         return $member;
+    }
+
+    /** O início da rota de uma pessoa, se já começou. */
+    public function startOf(User $user): ?ItineraryEntry
+    {
+        return $this->entries()
+            ->where('type', ItineraryEntry::TYPE_START)
+            ->where('user_id', $user->id)
+            ->first();
     }
 
     public function regenerateShareToken(): void

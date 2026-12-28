@@ -73,6 +73,13 @@ export function ago(iso: string | null, now = new Date()): string {
     return `${date.getDate()} ${MONTHS[date.getMonth()]}${year}`;
 }
 
+/** Dia e hora: "28 dez às 08:05". */
+export function moment(iso: string): string {
+    const date = new Date(iso);
+
+    return `${date.getDate()} ${MONTHS[date.getMonth()]} às ${hour(date)}`;
+}
+
 export function plural(count: number, one: string, many: string): string {
     return `${count} ${count === 1 ? one : many}`;
 }

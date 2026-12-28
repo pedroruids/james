@@ -111,6 +111,9 @@ class ItineraryController extends Controller
             // Onde se dorme e come: só para o dono e os convidados.
             'stops' => $user?->can('viewPlan', $itinerary) ? $plan->stops($itinerary) : null,
             'membership' => $user ? $itinerary->members()->where('user_id', $user->id)->first(['id', 'role']) : null,
+            // Quem faz a rota e quem já começou.
+            'crew' => $this->presenter->crew($itinerary, $user),
+            'canStart' => $user?->can('start', $itinerary) ?? false,
             'sharing' => $canEdit ? $this->presenter->sharing($itinerary) : null,
             'poiCategories' => $canPost ? PoiCategory::query()->orderBy('group')->orderBy('name')
                 ->get(['id', 'name', 'group']) : [],

@@ -1,5 +1,5 @@
 import { Form, Link, router } from '@inertiajs/react';
-import { Lock, MapPin, MessageCircle, Send, Trash2 } from 'lucide-react';
+import { Flag, Lock, MapPin, MessageCircle, Send, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import FeedInteractionController from '@/actions/App/Http/Controllers/FeedInteractionController';
 import InputError from '@/components/input-error';
@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import ItineraryEntryController from '@/actions/App/Http/Controllers/ItineraryEntryController';
 import SealController from '@/actions/App/Http/Controllers/SealController';
 import { formatDistance, formatDuration, formatElevation } from '@/lib/format';
-import { entryStyles, formatDate } from '@/lib/itinerary';
+import { entryStyles, formatDate, formatDateTime } from '@/lib/itinerary';
 import { cn } from '@/lib/utils';
 import { show } from '@/routes/itineraries';
 import { show as showTrack } from '@/routes/tracks';
@@ -107,6 +107,13 @@ export function FeedEntry({
                         </button>
                     )}
                 </div>
+            )}
+
+            {entry.started_at && (
+                <p className="flex items-center gap-1.5 text-sm">
+                    <Flag className="size-4 text-forest" />
+                    Partiu a {formatDateTime(entry.started_at)}
+                </p>
             )}
 
             {entry.body && (

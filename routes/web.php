@@ -13,6 +13,7 @@ use App\Http\Controllers\ItineraryLegController;
 use App\Http\Controllers\ItineraryPlanController;
 use App\Http\Controllers\ItinerarySharingController;
 use App\Http\Controllers\ItineraryStagesController;
+use App\Http\Controllers\ItineraryStartController;
 use App\Http\Controllers\MyLibraryController;
 use App\Http\Controllers\NearbyPlacesController;
 use App\Http\Controllers\NotificationController;
@@ -134,6 +135,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('rotas/{itinerary}/carimbo', [SealController::class, 'itinerary'])->name('itineraries.seal');
         Route::post('tracks/{track}/carimbo', [SealController::class, 'track'])->whereNumber('track')->name('tracks.seal');
     });
+
+    // Começar a rota (e acertar a hora). Anula-se apagando a entrada do feed.
+    Route::post('rotas/{itinerary}/comecar', [ItineraryStartController::class, 'store'])
+        ->middleware('throttle:30,1')
+        ->name('itineraries.start');
 
     // Partilha: convidados, links de convite e chave do link.
     Route::scopeBindings()->group(function () {

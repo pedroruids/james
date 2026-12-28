@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Itineraries\FeedActions;
+use App\Itineraries\ItineraryPresenter;
 use App\Itineraries\RoutesFeed;
 use App\Models\Itinerary;
 use App\Models\ItineraryEntry;
@@ -49,7 +50,7 @@ class FeedController extends Controller
 
         return response()->json([
             'data' => array_map(
-                fn (ItineraryEntry $e) => $this->feed->present($e, $user, $memberIds),
+                fn (ItineraryEntry $e) => ItineraryPresenter::forApp($this->feed->present($e, $user, $memberIds)),
                 $entries->items(),
             ),
             'next_page' => $entries->hasMorePages() ? $entries->currentPage() + 1 : null,
@@ -67,7 +68,7 @@ class FeedController extends Controller
         $full = $this->feed->entries($user, $entry->itinerary)->whereKey($entry->id)->firstOrFail();
 
         return response()->json(['data' => [
-            ...$this->feed->present($full, $user, $this->feed->memberIds($user)),
+            ...ItineraryPresenter::forApp($this->feed->present($full, $user, $this->feed->memberIds($user))),
             'seals' => ($full->track ?? $full)->sealSummary($user, withNames: true),
         ]]);
     }

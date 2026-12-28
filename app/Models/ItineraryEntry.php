@@ -9,17 +9,21 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Entrada do feed: nota, POI ou foto de uma rota (opcionalmente com local), ou
- * um trilho carregado (`track`, sem rota, ligado ao trilho).
+ * um trilho carregado (`track`, sem rota, ligado ao trilho). Uma entrada `start`
+ * diz que a pessoa começou a rota, e quando: é o único registo disso, por isso
+ * apagá-la é anular o início.
  *
  * @property int $id
  * @property int|null $itinerary_id
  * @property int|null $track_id
  * @property int $user_id
  * @property string $type
+ * @property Carbon|null $started_at
  * @property int|null $itinerary_track_id
  * @property string|null $title
  * @property string|null $body
@@ -48,6 +52,13 @@ class ItineraryEntry extends Model
     public const TYPE_PHOTO = 'photo';
 
     public const TYPE_TRACK = 'track';
+
+    public const TYPE_START = 'start';
+
+    protected function casts(): array
+    {
+        return ['started_at' => 'datetime'];
+    }
 
     /** Publica no feed um trilho acabado de carregar. */
     public static function forTrack(Track $track): self
@@ -133,6 +144,22 @@ class ItineraryEntry extends Model
                 'comments.user:id,name',
             ])
             ->withSeals($user);
+    }
+
+    /**
+     * Deixa de fora os inícios de rotas em que a pessoa não entra: dizem que ela
+     * está fora de casa, por isso são só para o dono e os convidados, mesmo numa
+     * rota pública (como o plano dos dias).
+     *
+     * @param  Builder<ItineraryEntry>  $query
+     */
+    public function scopeSeenBy(Builder $query, ?User $user): void
+    {
+        $query->where(fn (Builder $q) => $q
+            ->where('itinerary_entries.type', '!=', self::TYPE_START)
+            ->when($user, fn (Builder $q, User $user) => $q
+                ->orWhereIn('itinerary_entries.itinerary_id', Itinerary::query()->select('id')->where('user_id', $user->id))
+                ->orWhereIn('itinerary_entries.itinerary_id', ItineraryMember::query()->select('itinerary_id')->where('user_id', $user->id))));
     }
 
     /**

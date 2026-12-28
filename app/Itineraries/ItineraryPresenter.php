@@ -2,6 +2,7 @@
 
 namespace App\Itineraries;
 
+use App\Enums\MemberRole;
 use App\Models\Itinerary;
 use App\Models\ItineraryEntry;
 use App\Models\ItineraryEntryComment;
@@ -184,6 +185,53 @@ class ItineraryPresenter
     }
 
     /**
+     * Quem faz a rota (o dono e os companheiros) e quando cada um começou. Só
+     * para o dono e os convidados; `null` para os outros.
+     *
+     * @return list<array{user: array{id: int, name: string}, owner: bool, entry_id: int|null, started_at: string|null}>|null
+     */
+    public function crew(Itinerary $itinerary, ?User $viewer): ?array
+    {
+        if ($itinerary->caminho_id !== null || ! Gate::forUser($viewer)->allows('viewPlan', $itinerary)) {
+            return null;
+        }
+
+        $itinerary->loadMissing('user:id,name');
+        $starts = $itinerary->entries()->where('type', ItineraryEntry::TYPE_START)->get()->keyBy('user_id');
+
+        $row = fn (User $user, bool $owner) => [
+            'user' => ['id' => $user->id, 'name' => $user->name],
+            'owner' => $owner,
+            'entry_id' => $starts->get($user->id)?->id,
+            'started_at' => $starts->get($user->id)?->started_at?->toIso8601String(),
+        ];
+
+        return [
+            $row($itinerary->user, true),
+            ...array_values($itinerary->members()
+                ->where('role', MemberRole::Companion->value)
+                ->with('user:id,name')
+                ->oldest()
+                ->oldest('id')
+                ->get()
+                ->map(fn (ItineraryMember $m) => $row($m->user, false))
+                ->all()),
+        ];
+    }
+
+    /**
+     * Entrada para a app móvel. As versões já instaladas não conhecem o tipo
+     * `start` e parariam: recebem uma nota, e as novas olham para `started_at`.
+     *
+     * @param  array<string, mixed>  $entry
+     * @return array<string, mixed>
+     */
+    public static function forApp(array $entry): array
+    {
+        return $entry['type'] === ItineraryEntry::TYPE_START ? [...$entry, 'type' => ItineraryEntry::TYPE_NOTE] : $entry;
+    }
+
+    /**
      * Uma entrada do feed. `$label` é o dia ou variante, quando se sabe.
      *
      * @return array<string, mixed>
@@ -198,6 +246,7 @@ class ItineraryPresenter
             'type' => $entry->type,
             'title' => $entry->title,
             'body' => $entry->body,
+            'started_at' => $entry->started_at?->toIso8601String(),
             'leg_id' => $entry->itinerary_track_id,
             'leg_label' => $label,
             'lat' => $entry->getAttribute('lat') !== null ? (float) $entry->getAttribute('lat') : null,
@@ -266,6 +315,7 @@ class ItineraryPresenter
             ->where('itinerary_id', $itinerary->id)
             ->withCoordinates()
             ->withInteractions($viewer)
+            ->seenBy($viewer)
             ->with(['user:id,name', 'poi.category'])
             ->latest()
             ->latest('id')

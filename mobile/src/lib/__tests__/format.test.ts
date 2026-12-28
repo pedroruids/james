@@ -1,4 +1,4 @@
-import { ago, clock, duration, km, shortDistance, thousands } from '../format';
+import { ago, clock, duration, km, moment, shortDistance, thousands } from '../format';
 import { buildGpx } from '../gpx';
 import { boundsOf, distance, elevationGain, growBounds } from '../geo';
 
@@ -23,6 +23,7 @@ it('diz há quanto tempo foi', () => {
     expect(ago(before(16 * 60), now)).toBe('ontem');
     expect(ago(new Date(2026, 11, 14, 9).toISOString(), now)).toBe('14 dez');
     expect(ago(new Date(2025, 4, 2, 9).toISOString(), now)).toBe('2 mai 2025');
+    expect(moment(new Date(2026, 11, 28, 8, 5).toISOString())).toBe('28 dez às 08:05');
 });
 
 it('escreve um GPX com um troço por pausa e o nome escapado', () => {
