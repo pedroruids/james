@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreEntryRequest;
 use App\Itineraries\FeedActions;
 use App\Itineraries\ItineraryPresenter;
 use App\Itineraries\RoutesFeed;
@@ -55,6 +56,16 @@ class FeedController extends Controller
             ),
             'next_page' => $entries->hasMorePages() ? $entries->currentPage() + 1 : null,
         ]);
+    }
+
+    /**
+     * POST /api/itineraries/{slug}/entries: publicar uma nota, uma foto ou um sítio.
+     */
+    public function store(StoreEntryRequest $request, Itinerary $itinerary): JsonResponse
+    {
+        $entry = $this->actions->post($request->user(), $itinerary, $request->validated(), $request->file('photo'));
+
+        return response()->json(['data' => ['id' => $entry->id]], $entry->wasRecentlyCreated ? 201 : 200);
     }
 
     /**

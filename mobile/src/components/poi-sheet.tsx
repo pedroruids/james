@@ -13,8 +13,8 @@ export type NearbyPoi = {
     lngLat: [number, number]; along: number; detour: number;
 };
 
-/** Ficha de um sítio. O nome e a categoria já se sabem; o resto vem da API. */
-export function PoiSheet({ poi, onRoute, onClose }: { poi: NearbyPoi; onRoute: boolean; onClose: () => void }) {
+/** Ficha de um sítio. `onRoute` null: sem distâncias, por não se saber de onde. O nome e a categoria já se sabem; o resto vem da API. */
+export function PoiSheet({ poi, onRoute, onClose }: { poi: NearbyPoi; onRoute: boolean | null; onClose: () => void }) {
     const { data, loading, error } = useApi<PoiDetail>(`pois/${poi.id}`);
     const detail = data?.data;
     const [lon, lat] = poi.lngLat;
@@ -35,7 +35,7 @@ export function PoiSheet({ poi, onRoute, onClose }: { poi: NearbyPoi; onRoute: b
                     <Label color={poiColor(poi.group, poi.category)}>{poi.categoryName}</Label>
                     <Title size={21}>{poi.name}</Title>
                     <Text size={13} color={colors.muted}>
-                        {onRoute
+                        {onRoute === null ? '' : onRoute
                             ? `${shortDistance(poi.along)} pelo trilho${poi.detour > 50 ? `, a ${shortDistance(poi.detour)} dele` : ''}`
                             : `a ${shortDistance(poi.along)} em linha reta`}
                         {detail && detail.ratings.count > 0 && detail.ratings.average !== null

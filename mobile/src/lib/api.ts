@@ -31,7 +31,7 @@ export function authHeaders(): Record<string, string> {
     return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-type Options = { method?: 'GET' | 'POST' | 'DELETE'; body?: Record<string, unknown> };
+type Options = { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: Record<string, unknown> };
 
 export async function api<T>(path: string, { method = 'GET', body }: Options = {}): Promise<T> {
     let response: Response;

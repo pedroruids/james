@@ -6,6 +6,7 @@ import { authHeaders } from '@/lib/api';
 import { API_URL } from '@/lib/config';
 import { entryKind } from '@/lib/entry';
 import { ago, climb, km, moment } from '@/lib/format';
+import { useSession } from '@/lib/session';
 import { colors } from '@/lib/theme';
 import type { Entry, Seals } from '@/lib/types';
 
@@ -19,7 +20,8 @@ export function EntryCard({ entry, onSeals, inItinerary = false }: {
     entry: Entry; onSeals: (seals: Seals) => void; inItinerary?: boolean;
 }) {
     const router = useRouter();
-    const open = () => router.push({ pathname: '/publicacao/[id]', params: { id: entry.id } });
+    const { user } = useSession();
+    const open = () => router.push(user ? { pathname: '/publicacao/[id]', params: { id: entry.id } } : '/entrar');
 
     return (
         <Card>
@@ -63,6 +65,13 @@ export function EntryHeader({ entry, inItinerary = false }: { entry: Entry; inIt
     );
 }
 
+/** Sem conta, a foto de uma rota pública vem do site. */
+function photoSource(id: number, url: string) {
+    const headers = authHeaders();
+
+    return headers.Authorization ? { uri: `${API_URL}/api/entries/${id}/photo`, headers } : { uri: url };
+}
+
 export function EntryBody({ entry, large = false }: { entry: Entry; large?: boolean }) {
     const { track } = entry;
 
@@ -83,7 +92,7 @@ export function EntryBody({ entry, large = false }: { entry: Entry; large?: bool
     return (
         <>
             {entry.photo_url && (
-                <Image source={{ uri: `${API_URL}/api/entries/${entry.id}/photo`, headers: authHeaders() }}
+                <Image source={photoSource(entry.id, entry.photo_url)}
                     accessibilityLabel={entry.title ?? 'Foto'} contentFit="cover" transition={150}
                     style={{ width: '100%', aspectRatio: large ? 4 / 3 : 16 / 9, backgroundColor: colors.mapGround }} />
             )}

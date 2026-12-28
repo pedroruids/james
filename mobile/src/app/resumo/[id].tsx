@@ -1,57 +1,99 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DayPicker, dayTitle, type DayOption } from '@/components/day-picker';
+import { DaySaved, DayStory } from '@/components/day-story';
+import { isReady } from '@/components/entry-fields';
+import { TrackFields, type TrackInfo } from '@/components/track-fields';
 import { TrackShape } from '@/components/track-shape';
-import { Button, Chip, ErrorText, Segmented, Text, Title } from '@/components/ui';
+import { Button, ErrorText, Text, Title } from '@/components/ui';
+import { EMPTY_DRAFT, type Draft } from '@/lib/draft';
 import { getFollow, setFollow } from '@/lib/follow';
 import { duration, km, thousands } from '@/lib/format';
 import { cumulative } from '@/lib/geo';
 import { useSession } from '@/lib/session';
-import { activities, colors, fonts } from '@/lib/theme';
+import { useSettings } from '@/lib/settings';
+import { colors } from '@/lib/theme';
+import { useNextRoute } from '@/lib/use-next-route';
 import { activeSeconds } from '@/recording/accumulate';
 import { recordings } from '@/recording/db';
+import { queueEntry } from '@/recording/outbox';
 import { reopen, useRecorder } from '@/recording/recorder';
-import { discard, saveForSending, syncPending } from '@/recording/sync';
+import { discard, isMine, saveForSending, syncPending, useUnsent } from '@/recording/sync';
+import type { RouteDay } from '@/recording/types';
 
-export default function Summary() {
+/** Cheguei: o que se fez e onde fica. */
+export default function Arrived() {
     const { id } = useLocalSearchParams<{ id: string }>();
     const router = useRouter();
     const insets = useSafeAreaInsets();
     const { user, refresh } = useSession();
+    const { autoPause } = useSettings();
     const busyRecorder = useRecorder().activity !== null;
+    const unsent = useUnsent();
+    const next = useNextRoute().data?.data ?? null;
     const [activity] = useState(() => recordings.find(id));
     const [line] = useState(() => recordings.points(id).map((p): [number, number] => [p.lon, p.lat]));
-    const [name, setName] = useState(activity?.name ?? '');
-    const [type, setType] = useState(activity?.activityType ?? 'hiking');
-    const [visibility, setVisibility] = useState(activity?.visibility ?? 'public');
+    const [day, setDay] = useState<RouteDay | null>(activity?.day ?? null);
+    const [changing, setChanging] = useState(false);
+    const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+    const [info, setInfo] = useState<TrackInfo>({
+        name: activity?.name ?? '', activityType: activity?.activityType ?? 'hiking', visibility: activity?.visibility ?? 'private',
+    });
     const [confirming, setConfirming] = useState(false);
-    const [error, setError] = useState<string | null>(activity?.error ?? null);
+    const [saved, setSaved] = useState<{ day: RouteDay; published: boolean } | null>(null);
 
-    if (!activity || !user) {
-        return <Redirect href="/eu" />;
+    if (!activity || !isMine(activity, user?.id)) {
+        return <Redirect href="/meus" />;
+    }
+    if (saved) {
+        return <DaySaved {...saved} waiting={unsent.some((a) => a.id === activity.id)} />;
     }
 
     const tooShort = line.length < 2;
     const follow = activity.following ? getFollow() : null;
     // Só se larga o trilho quando se chegou ao fim; a meio pode-se continuar amanhã.
     const arrived = follow !== null && (activity.along ?? 0) > (cumulative(follow.line).at(-1) ?? 0) * 0.95;
+    const seconds = activeSeconds(activity, activity.last?.time, autoPause);
 
-    const leave = () => router.dismissTo('/eu');
+    const options: DayOption[] = [];
+    if (activity.day) {
+        options.push({ ...activity.day, detail: activity.day.name });
+    } else if (next?.phase === 'ongoing') {
+        options.push({
+            slug: next.itinerary.slug, route: next.itinerary.name, legId: next.leg.id, day: next.day, name: next.leg.name,
+            detail: `${next.leg.name}, ${km(next.leg.distance_m)}`,
+        });
+    }
 
-    const save = () => {
-        saveForSending({ ...activity, name: name.trim() || activity.name, activityType: type, visibility });
+    const save = (publish: boolean) => {
+        if (!user) {
+            return;
+        }
+        saveForSending({
+            ...activity, ...(day ? { visibility: 'private' as const } : info), day, userId: user.id,
+            name: day ? day.name : info.name.trim() || activity.name,
+        });
+        if (day && publish) {
+            queueEntry({ userId: user.id, slug: day.slug, route: day.route, legId: day.legId, at: null }, draft,
+                `${day.day === null ? day.name : `Dia ${day.day}`} feito: ${km(activity.distance)}`, draft.text.trim() === '');
+        }
         if (arrived && !busyRecorder) {
             setFollow(null);
         }
         void syncPending(user.id).then(refresh);
-        leave();
+        if (day) {
+            setSaved({ day, published: publish });
+        } else {
+            router.dismissTo('/meus');
+        }
     };
 
     const keepGoing = async () => {
-        // Se o GPS não ligar fica reaberta, em pausa: o co-piloto deixa tentar outra vez.
+        // Se o GPS não ligar fica reaberta, em pausa: o ecrã da gravação deixa tentar outra vez.
         await reopen(activity.id).catch(() => undefined);
         router.replace('/copiloto');
     };
@@ -61,45 +103,43 @@ export default function Summary() {
             <StatusBar style="light" />
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 20 }}>
                 <View style={{ backgroundColor: colors.forest, paddingTop: insets.top + 22, paddingHorizontal: 16, paddingBottom: 20, flexDirection: 'row', gap: 12 }}>
-                    <View style={{ flex: 1, gap: 12 }}>
-                        <Title size={28} color="#FFFFFF">Percurso gravado</Title>
-                        <Text size={44} weight="display" color="#FFFFFF">{km(activity.distance)}</Text>
+                    <View style={{ flex: 1, gap: 10 }}>
+                        <Title size={26} color="#FFFFFF">{arrived ? 'Chegaste!' : 'Saída gravada'}</Title>
+                        <Text size={42} weight="display" color="#FFFFFF">{km(activity.distance)}</Text>
                         <View style={{ flexDirection: 'row', gap: 22 }}>
-                            <Fact value={duration(activeSeconds(activity))} label="em andamento" />
+                            <Fact value={duration(seconds)} label="a andar" />
                             <Fact value={`↑ ${thousands(Math.round(activity.gain))} m`} label="subida" />
                         </View>
                     </View>
-                    {!tooShort && <TrackShape line={line} width={116} height={150} radius={16} />}
+                    {!tooShort && <TrackShape line={line} width={110} height={140} radius={16} />}
                 </View>
-
-                <View style={{ padding: 16, gap: 14 }}>
-                    <ErrorText>{error}</ErrorText>
+                <View style={{ padding: 16, gap: 18 }}>
+                    <ErrorText>{activity.error}</ErrorText>
                     {tooShort ? (
                         <Text color={colors.muted} style={{ lineHeight: 22 }}>
-                            Este percurso é curto demais para guardar: o GPS ainda não tinha dado posições suficientes. Podes continuar a gravar ou descartar.
+                            Esta saída é curta demais para guardar: o GPS ainda não tinha dado posições suficientes. Podes continuar a gravar ou apagar.
+                        </Text>
+                    ) : !user ? (
+                        <Text style={{ lineHeight: 22 }}>
+                            Está guardada neste telemóvel. Entra na tua conta para a guardares no james e a juntares a uma rota.
                         </Text>
                     ) : (
                         <>
-                            <View style={{ gap: 6 }}>
-                                <Text size={13} weight="bold" color={colors.muted}>Nome</Text>
-                                <TextInput accessibilityLabel="Nome" value={name} onChangeText={setName} maxLength={255} style={styles.input} />
-                            </View>
-                            <View style={{ gap: 6 }}>
-                                <Text size={13} weight="bold" color={colors.muted}>Atividade</Text>
-                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                                    {activities.map((a) => <Chip key={a.value} label={a.label} selected={type === a.value} onPress={() => setType(a.value)} />)}
+                            {day ? <DayStory key={day.slug} day={day} draft={draft} onChange={setDraft} /> : <TrackFields value={info} onChange={setInfo} />}
+                            {day && !changing ? (
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                                    <View style={{ flex: 1 }}>
+                                        <Text size={13} color={colors.muted}>Fica em</Text>
+                                        <Text weight="semibold" style={{ lineHeight: 20 }}>{dayTitle(day)}</Text>
+                                    </View>
+                                    <Button title="Mudar" kind="outline" small onPress={() => setChanging(true)} />
                                 </View>
-                            </View>
-                            <View style={{ gap: 6 }}>
-                                <Text size={13} weight="bold" color={colors.muted}>Quem vê o trilho</Text>
-                                <Segmented label="Quem vê o trilho" value={visibility} onChange={setVisibility}
-                                    options={[{ value: 'public', label: 'Todos' }, { value: 'private', label: 'Só eu' }]} />
-                                <Text size={13} color={colors.muted} style={{ lineHeight: 18 }}>
-                                    {visibility === 'public'
-                                        ? 'Aparece no feed e em Explorar, com o início e o fim à vista de todos.'
-                                        : 'Só tu vês este trilho.'}
-                                </Text>
-                            </View>
+                            ) : (
+                                <View style={{ gap: 8 }}>
+                                    <Title size={19}>Faz parte de uma rota?</Title>
+                                    <DayPicker options={options} value={day} onChange={setDay} />
+                                </View>
+                            )}
                         </>
                     )}
                 </View>
@@ -107,24 +147,28 @@ export default function Summary() {
             <View style={[styles.bottom, { paddingBottom: insets.bottom + 8 }]}>
                 {confirming ? (
                     <>
-                        <Text weight="semibold" style={{ textAlign: 'center' }}>Apagar este percurso de vez?</Text>
+                        <Text weight="semibold" style={{ textAlign: 'center' }}>Apagar esta saída de vez?</Text>
                         <View style={{ flexDirection: 'row', gap: 10 }}>
                             <Button title="Não, manter" kind="outline" style={{ flex: 1 }} onPress={() => setConfirming(false)} />
                             <Button title="Apagar" style={{ flex: 1, backgroundColor: colors.danger }} onPress={() => {
                                 discard(activity.id);
-                                leave();
+                                router.dismissTo('/');
                             }} />
                         </View>
                     </>
                 ) : (
                     <>
-                        {!tooShort && <Button title="Guardar" onPress={() => {
-                            setError(null);
-                            save();
-                        }} />}
+                        {!tooShort && !user && <Button title="Entrar para guardar" onPress={() => router.push('/entrar')} />}
+                        {!tooShort && user && (day ? (
+                            <>
+                                <Button title="Publicar no feed" disabled={!isReady(draft)} onPress={() => save(true)} />
+                                <Button title="Guardar sem publicar" kind="outline" onPress={() => save(false)} />
+                            </>
+                        ) : <Button title="Guardar" onPress={() => save(false)} />)}
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                            {busyRecorder ? <View /> : <Button title="Continuar a gravar" kind="plain" small onPress={() => void keepGoing()} />}
-                            <Button title="Descartar" kind="danger" small onPress={() => setConfirming(true)} />
+                            {busyRecorder || activity.status !== 'finished' ? <Button title="Voltar" kind="plain" small onPress={() => router.dismissTo('/')} />
+                                : <Button title="Continuar a gravar" kind="plain" small onPress={() => void keepGoing()} />}
+                            <Button title="Apagar" kind="danger" small onPress={() => setConfirming(true)} />
                         </View>
                     </>
                 )}
@@ -143,9 +187,5 @@ function Fact({ value, label }: { value: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
-    input: {
-        borderWidth: 1, borderColor: colors.border, borderRadius: 14, backgroundColor: colors.surface, minHeight: 48,
-        paddingHorizontal: 14, fontFamily: fonts.semibold, fontSize: 16, color: colors.ink,
-    },
-    bottom: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line, paddingHorizontal: 16, paddingTop: 12, gap: 6 },
+    bottom: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line, paddingHorizontal: 16, paddingTop: 12, gap: 8 },
 });

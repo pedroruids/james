@@ -40,11 +40,14 @@ function Navigation() {
     }, [ready]);
 
     useEffect(() => {
+        void recover();
+    }, []);
+
+    useEffect(() => {
         if (userId === undefined) {
             return;
         }
 
-        void recover();
         void syncPending(userId).then(refresh);
         const subscription = AppState.addEventListener('change', (state) => {
             if (state === 'active') {
@@ -63,16 +66,21 @@ function Navigation() {
         <>
             <StatusBar style="dark" />
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+                {/* Ver, seguir e gravar não pedem conta: só guardar e partilhar. */}
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="comecar" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
+                <Stack.Screen name="perto" />
+                <Stack.Screen name="trilho/[id]" />
+                <Stack.Screen name="rota/[slug]" />
+                <Stack.Screen name="sitio/[id]" />
+                <Stack.Screen name="preparar" />
+                <Stack.Screen name="copiloto" options={{ gestureEnabled: false, animation: 'fade' }} />
+                <Stack.Screen name="resumo/[id]" options={{ gestureEnabled: false }} />
+                <Stack.Screen name="juntar" />
                 <Stack.Protected guard={user !== null}>
-                    <Stack.Screen name="(tabs)" />
-                    <Stack.Screen name="trilho/[id]" />
-                    <Stack.Screen name="rota/[slug]" />
                     <Stack.Screen name="publicacao/[id]" />
-                    <Stack.Screen name="preparar" />
-                    <Stack.Screen name="copiloto" options={{ gestureEnabled: false, animation: 'fade' }} />
-                    <Stack.Screen name="resumo/[id]" options={{ gestureEnabled: false }} />
                     <Stack.Screen name="avisos" />
-                    <Stack.Screen name="definicoes" />
+                    <Stack.Screen name="conta" />
                 </Stack.Protected>
                 <Stack.Protected guard={user === null}>
                     <Stack.Screen name="entrar" />

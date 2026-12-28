@@ -2,33 +2,55 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { EntryFields, isReady } from '@/components/entry-fields';
+import { Facts } from '@/components/facts';
 import { Icon, type IconName } from '@/components/icon';
+import { Map } from '@/components/map';
+import type { MapTarget } from '@/components/map-types';
 import { ElevationProfile } from '@/components/profile';
-import { Text, Touch } from '@/components/ui';
+import { Sheet } from '@/components/sheet';
+import { Button, Card, ErrorText, IconButton, Text, Touch } from '@/components/ui';
 import { turnText, type Guidance } from '@/lib/copilot';
-import { clock, hour, km, shortDistance, thousands } from '@/lib/format';
+import { EMPTY_DRAFT, isEmpty, type Draft } from '@/lib/draft';
+import { climb, duration, hour, km, shortDistance, thousands } from '@/lib/format';
+import { useSession } from '@/lib/session';
 import { updateSettings, useSettings } from '@/lib/settings';
 import { colors, poiColor } from '@/lib/theme';
+import type { LngLat } from '@/lib/types';
 import { activeSeconds } from '@/recording/accumulate';
+import { queueEntry } from '@/recording/outbox';
 import { dismissAlert, finish, followedRoute, pause, resume, useRecorder } from '@/recording/recorder';
-import { unsentChanged } from '@/recording/sync';
+import { syncPending, unsentChanged } from '@/recording/sync';
+import type { RouteDay } from '@/recording/types';
 
-export default function Copilot() {
+export default function Recording() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
-    const { activity, guidance, alert, position } = useRecorder();
+    const { activity, guidance, alert, position, trail } = useRecorder();
     const settings = useSettings();
+    const { user } = useSession();
     const [now, setNow] = useState(() => Date.now());
     const [error, setError] = useState<string | null>(null);
-    const [hint, setHint] = useState(false);
     const [ending, setEnding] = useState(false);
+    const [expanded, setExpanded] = useState(false);
+    const [telling, setTelling] = useState(false);
     const recording = activity?.status === 'recording';
     const activityId = activity?.id;
     const route = useMemo(() => (activityId ? followedRoute() : null), [activityId]);
     const line = route?.line;
+    // O mapa acompanha quem anda, mas só se move de vez em quando para não gastar bateria.
+    const last: LngLat | null = position ?? trail[trail.length - 1] ?? null;
+    const spot = last && ([Number(last[0].toFixed(3)), Number(last[1].toFixed(3))] as const);
+    const spotKey = spot?.join(',');
+    const start = line?.[0];
+    const target = useMemo<MapTarget | null>(() => {
+        const center = spotKey ? spotKey.split(',').map(Number) as LngLat : start ? [start[0], start[1]] as LngLat : null;
+
+        return center && { key: `at-${center.join()}`, center, zoom: 14.5 };
+    }, [spotKey, start]);
 
     useEffect(() => {
         const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -41,8 +63,9 @@ export default function Copilot() {
         return ending ? null : <Redirect href="/" />;
     }
 
-    const seconds = activeSeconds(activity, now);
+    const seconds = activeSeconds(activity, now, settings.autoPause);
     const speed = seconds > 30 ? (activity.distance / seconds) * 3.6 : null;
+    const day = activity.day ?? null;
 
     const toggle = async () => {
         setError(null);
@@ -63,92 +86,105 @@ export default function Copilot() {
     };
 
     return (
-        <View style={{ flex: 1, backgroundColor: colors.night, paddingTop: insets.top + 6 }}>
-            <StatusBar style="light" />
+        <View style={{ flex: 1, backgroundColor: colors.mapGround }}>
+            <StatusBar style="dark" />
             {settings.keepAwake && <KeepAwake />}
-            <View style={styles.header}>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: recording ? colors.recording : colors.nightMuted }} />
-                <Text size={14} weight="semibold" color={colors.nightText}>{recording ? 'A gravar' : 'Em pausa'}</Text>
-                <Touch onPress={() => router.dismissTo('/')} style={{ marginLeft: 'auto', minHeight: 44, justifyContent: 'center' }}>
-                    <Text size={14} weight="semibold" color={colors.caminho}>Mapa e à minha volta</Text>
-                </Touch>
-            </View>
-
-            <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16, gap: 10 }}>
-                {route && <Instruction guidance={guidance} waiting={position === null} recording={recording} />}
-                {!route && position === null && recording && (
-                    <Banner icon="target" big="À procura do GPS" small="Fica uns segundos a céu aberto." quiet />
-                )}
-
-                <View style={styles.row}>
-                    <Metric label="Distância" value={km(activity.distance)} />
-                    <Metric label="Tempo" value={clock(seconds)} />
-                </View>
-                <View style={styles.row}>
-                    {route ? (
-                        <>
-                            <Metric label="Falta · chegada" small value={guidance
-                                ? `${km(guidance.remaining)} · ${hour(new Date(now + guidance.eta * 1000))}` : km(route.length)} />
-                            <Metric label="Subida que falta" small value={guidance ? `↑ ${thousands(Math.round(guidance.climbLeft))} m` : '…'} />
-                        </>
-                    ) : (
-                        <>
-                            <Metric label="Velocidade média" small value={speed === null ? '…' : `${speed.toFixed(1).replace('.', ',')} km/h`} />
-                            <Metric label="Subida" small value={`↑ ${thousands(Math.round(activity.gain))} m`} />
-                        </>
+            <View style={{ flex: 1 }}>
+                <Map target={target} position={last} padding={{ top: insets.top + 130, right: 20, bottom: 30, left: 20 }} lines={[
+                    ...(line ? [{ id: 'route', coordinates: line, color: colors.forest, width: 6 }] : []),
+                    ...(trail.length > 1 ? [{ id: 'trail', coordinates: trail, color: colors.position, width: 4 }] : []),
+                ]} />
+                <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 8, left: 12, right: 12, gap: 8 }}>
+                    <Instruction guidance={guidance} following={route !== null} waiting={position === null} recording={recording} />
+                    {alert && (alert.kind === 'climb' || alert.kind === 'back' || alert.kind === 'end') && (
+                        <View accessibilityRole="alert" style={styles.alert}>
+                            <Icon name={alert.kind === 'climb' ? 'warning' : 'flag'} color={colors.forest} />
+                            <Text style={{ flex: 1, lineHeight: 21 }}>{alert.text}</Text>
+                            <IconButton icon="close" label="Fechar aviso" onPress={dismissAlert} />
+                        </View>
                     )}
                 </View>
+                <View style={{ position: 'absolute', right: 12, bottom: 26, gap: 10 }}>
+                    {route && (
+                        <IconButton icon={settings.voice ? 'voice' : 'mute'} label={settings.voice ? 'Desligar a voz' : 'Ligar a voz'} floating
+                            onPress={() => updateSettings({ voice: !settings.voice })} />
+                    )}
+                    <IconButton icon="pin" label="Ver os sítios à minha volta" floating onPress={() => router.push('/perto')} />
+                    {day && user && <IconButton icon="camera" label="Contar a quem acompanha" floating onPress={() => setTelling(true)} />}
+                </View>
+            </View>
 
-                {line && (
-                    <View style={[styles.card, { gap: 6 }]}>
-                        <Text size={13} color={colors.nightMuted}>Perfil até ao fim</Text>
-                        <ElevationProfile line={line} height={80} along={guidance?.along ?? activity.along} dark />
-                    </View>
-                )}
-
-                {alert && (alert.kind === 'climb' || alert.kind === 'back' || alert.kind === 'end') && (
-                    <View accessibilityRole="alert" style={styles.alert}>
-                        <Icon name={alert.kind === 'climb' ? 'warning' : 'flag'} color={colors.caminho} />
-                        <Text color={colors.nightText} style={{ flex: 1, lineHeight: 21 }}>{alert.text}</Text>
-                        <Touch accessibilityLabel="Fechar aviso" onPress={dismissAlert} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', margin: -10 }}>
-                            <Icon name="close" size={18} color={colors.caminho} />
-                        </Touch>
-                    </View>
-                )}
-
+            <View style={[styles.panel, { paddingBottom: insets.bottom + 12 }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: recording ? '#D63A2A' : colors.muted }} />
+                    <Text size={14} weight="semibold" numberOfLines={1} style={{ flex: 1 }}>
+                        {recording ? 'A gravar' : 'Em pausa. Nada se perde.'}{recording && day ? ` · dia ${day.day}, ${day.name}` : recording && route ? ` · ${activity.name}` : ''}
+                    </Text>
+                </View>
+                <Facts size={27} items={route ? [
+                    { value: km(activity.distance), label: 'feitos' },
+                    { value: km(guidance?.remaining ?? route.length), label: 'faltam' },
+                    { value: duration(seconds), label: 'a andar' },
+                ] : [
+                    { value: km(activity.distance), label: 'feitos' },
+                    { value: duration(seconds), label: 'a andar' },
+                    { value: climb(activity.gain), label: 'subida' },
+                ]} />
                 {guidance?.nextPoi && !guidance.offRoute && (
-                    <View style={[styles.card, { flexDirection: 'row', gap: 12, alignItems: 'center' }]}>
+                    <View style={styles.next}>
                         <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: poiColor(guidance.nextPoi.group, guidance.nextPoi.category) }} />
                         <View style={{ flex: 1 }}>
-                            <Text size={12} color={colors.nightMuted}>A seguir no caminho · {guidance.nextPoi.categoryName}</Text>
-                            <Text weight="semibold" color={colors.nightText} numberOfLines={1}>{guidance.nextPoi.name}</Text>
+                            <Text size={14} weight="semibold" numberOfLines={1}>{guidance.nextPoi.name}</Text>
+                            <Text size={12} color={colors.muted}>{guidance.nextPoi.categoryName}, daqui a {shortDistance(guidance.nextPoi.distance)}</Text>
                         </View>
-                        <Text weight="bold" color={colors.nightText}>{shortDistance(guidance.nextPoi.distance)}</Text>
                     </View>
                 )}
-            </ScrollView>
-
-            <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12, gap: 10 }}>
-                {error && <Text accessibilityRole="alert" size={14} color={colors.recording} style={{ textAlign: 'center' }}>{error}</Text>}
-                <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-                    {route && (
-                        <Touch accessibilityLabel={settings.voice ? 'Desligar a voz' : 'Ligar a voz'} onPress={() => updateSettings({ voice: !settings.voice })} style={styles.round}>
-                            <Icon name={settings.voice ? 'voice' : 'mute'} color={colors.nightText} />
-                        </Touch>
-                    )}
-                    <Touch onPress={() => void toggle()} style={[styles.pause, !recording && { backgroundColor: colors.caminho }]}>
-                        <Text size={18} weight="bold">{recording ? 'Pausa' : 'Retomar'}</Text>
+                {expanded && line && (
+                    <View style={{ gap: 8 }}>
+                        <Facts size={18} items={[
+                            { value: guidance ? hour(new Date(now + guidance.eta * 1000)) : '…', label: 'chegada' },
+                            { value: guidance ? `↑ ${thousands(Math.round(guidance.climbLeft))} m` : '…', label: 'ainda a subir' },
+                            { value: speed === null ? '…' : `${speed.toFixed(1).replace('.', ',')} km/h`, label: 'média' },
+                        ]} />
+                        <ElevationProfile line={line} height={64} along={guidance?.along ?? activity.along} />
+                    </View>
+                )}
+                {route && (
+                    <Touch onPress={() => setExpanded(!expanded)} accessibilityState={{ expanded }} style={{ minHeight: 40, justifyContent: 'center', alignItems: 'center' }}>
+                        <Text size={14} weight="semibold" color={colors.forest}>{expanded ? 'Ver menos' : 'Ver altitude e chegada'}</Text>
                     </Touch>
-                    <Touch accessibilityLabel="Terminar: manter premido" delayLongPress={800} disabled={ending} onPress={() => setHint(true)} onLongPress={() => void end()}
-                        style={[styles.round, { backgroundColor: '#3A1812', borderColor: '#7A3326' }]}>
-                        <View style={{ width: 18, height: 18, borderRadius: 3, backgroundColor: colors.recording }} />
-                    </Touch>
-                </View>
-                <Text size={13} weight={hint ? 'bold' : 'regular'} color={hint ? colors.caminho : colors.nightMuted} style={{ textAlign: 'center' }}>
-                    Mantém premido o botão vermelho para terminar
-                </Text>
+                )}
+                <ErrorText>{error}</ErrorText>
+                {recording ? <Button title="Pausa" icon="pause" kind="outline" onPress={() => void toggle()} /> : (
+                    <View style={{ flexDirection: 'row', gap: 10 }}>
+                        <Button title="Continuar" kind="go" style={{ flex: 1 }} disabled={ending} onPress={() => void toggle()} />
+                        <Button title="Terminar" style={{ flex: 1 }} loading={ending} onPress={() => void end()} />
+                    </View>
+                )}
             </View>
+            {day && user && <Tell open={telling} onClose={() => setTelling(false)} day={day} userId={user.id} at={last} />}
         </View>
+    );
+}
+
+/** Contar no feed a meio do caminho. A gravação continua. */
+function Tell({ open, onClose, day, userId, at }: { open: boolean; onClose: () => void; day: RouteDay; userId: number; at: LngLat | null }) {
+    const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+
+    const publish = () => {
+        queueEntry({ userId, slug: day.slug, route: day.route, legId: day.legId, at }, draft, `Dia ${day.day}, a caminho`);
+        void syncPending(userId);
+        setDraft(EMPTY_DRAFT);
+        onClose();
+    };
+
+    return (
+        <Sheet open={open} title="Contar a quem acompanha" onClose={onClose}>
+            <Text size={14} color={colors.muted}>Vai para o feed do dia {day.day}. A gravação continua.</Text>
+            <EntryFields value={draft} onChange={setDraft} placeholder="Como está a correr?" canPlace={at !== null} />
+            <Button title="Publicar" disabled={isEmpty(draft) || !isReady(draft)} onPress={publish} />
+            <Text size={13} color={colors.muted} style={{ textAlign: 'center' }}>Sem rede, segue assim que houver.</Text>
+        </Sheet>
     );
 }
 
@@ -159,18 +195,21 @@ function KeepAwake() {
 }
 
 /** O que fazer agora: a única coisa a ler de relance. */
-function Instruction({ guidance, waiting, recording }: { guidance: Guidance | null; waiting: boolean; recording: boolean }): ReactNode {
+function Instruction({ guidance, following, waiting, recording }: { guidance: Guidance | null; following: boolean; waiting: boolean; recording: boolean }): ReactNode {
     if (!recording) {
-        return <Banner icon="straight" big="Em pausa" small="O co-piloto volta quando retomares." quiet />;
+        return null;
+    }
+    if (!following) {
+        return waiting ? <Banner icon="target" big="À procura do GPS" small="Fica uns segundos a céu aberto." quiet /> : null;
     }
     if (!guidance) {
         return <Banner icon="target" big={waiting ? 'À procura do GPS' : 'À procura do trilho'} small="Fica uns segundos a céu aberto." quiet />;
     }
     if (guidance.offRoute) {
-        return <Banner icon="warning" big={shortDistance(guidance.offset)} small="Estás fora do trilho. Vê o mapa para voltar." danger />;
+        return <Banner icon="warning" big={shortDistance(guidance.offset)} small="Estás fora do trilho. Vê no mapa como voltar." danger />;
     }
     if (guidance.finished) {
-        return <Banner icon="flag" big="Chegaste!" small="Mantém premido o botão vermelho para terminar." />;
+        return <Banner icon="flag" big="Chegaste!" small="Carrega em Pausa e depois em Terminar." />;
     }
 
     const { nextTurn } = guidance;
@@ -182,34 +221,27 @@ function Instruction({ guidance, waiting, recording }: { guidance: Guidance | nu
 }
 
 function Banner({ icon, big, small, quiet = false, danger = false }: { icon: IconName; big: string; small: string; quiet?: boolean; danger?: boolean }) {
-    const background = danger ? colors.recording : quiet ? colors.nightCard : colors.caminho;
-    const color = quiet ? colors.nightText : colors.ink;
+    const background = danger ? '#B3261E' : quiet ? colors.surface : colors.forest;
+    const color = quiet ? colors.ink : '#FFFFFF';
 
     return (
-        <View accessibilityLiveRegion="polite" style={{ backgroundColor: background, borderRadius: 20, padding: 16, flexDirection: 'row', gap: 16, alignItems: 'center' }}>
-            <Icon name={icon} size={46} color={color} strokeWidth={2.6} />
-            <View style={{ flex: 1 }}>
-                <Text size={quiet ? 22 : 30} weight="display" color={color}>{big}</Text>
-                <Text size={16} weight="semibold" color={color} style={{ lineHeight: 21 }}>{small}</Text>
+        <Card style={{ borderRadius: 20 }}>
+            <View accessibilityLiveRegion="polite" style={{ backgroundColor: background, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+                <Icon name={icon} size={42} color={color} strokeWidth={2.6} />
+                <View style={{ flex: 1 }}>
+                    <Text size={quiet ? 20 : 28} weight="display" color={color}>{big}</Text>
+                    <Text size={16} weight="semibold" color={color} style={{ lineHeight: 21 }}>{small}</Text>
+                </View>
             </View>
-        </View>
-    );
-}
-
-function Metric({ label, value, small = false }: { label: string; value: string; small?: boolean }) {
-    return (
-        <View style={[styles.card, { flex: 1, gap: 2 }]}>
-            <Text size={13} color={colors.nightMuted}>{label}</Text>
-            <Text size={small ? 20 : 30} weight="display" color={colors.nightText} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-        </View>
+        </Card>
     );
 }
 
 const styles = StyleSheet.create({
-    header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, minHeight: 44 },
-    row: { flexDirection: 'row', gap: 10 },
-    card: { backgroundColor: colors.nightCard, borderRadius: 16, padding: 14 },
-    alert: { flexDirection: 'row', gap: 12, borderRadius: 16, padding: 14, backgroundColor: '#3A2A00', borderWidth: 1.5, borderColor: colors.caminho },
-    round: { width: 58, height: 58, borderRadius: 29, borderWidth: 1.5, borderColor: colors.nightBorder, backgroundColor: colors.nightCard, alignItems: 'center', justifyContent: 'center' },
-    pause: { flex: 1, minHeight: 58, borderRadius: 29, backgroundColor: colors.nightText, alignItems: 'center', justifyContent: 'center' },
+    panel: {
+        backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -16, paddingHorizontal: 16, paddingTop: 16, gap: 12,
+        shadowColor: colors.ink, shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: -6 }, elevation: 8,
+    },
+    next: { flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: colors.background, borderRadius: 14, padding: 12 },
+    alert: { flexDirection: 'row', gap: 10, alignItems: 'center', borderRadius: 16, paddingLeft: 14, paddingVertical: 4, backgroundColor: '#FBE7A6' },
 });

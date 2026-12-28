@@ -53,3 +53,14 @@ it('a pausa para o relógio, abre um troço novo e não conta a deslocação', (
     expect(after.points.map((p) => p.segment)).toEqual([1, 1]);
     expect(activeSeconds(after.activity, T0 + 660_000)).toBe(120);
 });
+
+it('com a pausa automática, o tempo parado não conta como tempo a andar', () => {
+    const fixes = [fix(0, 0), fix(60, 80), fix(660, 90), fix(720, 170)];
+    const auto = accumulate(activity, fixes, true).activity;
+    const manual = accumulate(activity, fixes).activity;
+
+    expect(activeSeconds(auto, T0 + 720_000, true)).toBe(120);
+    expect(activeSeconds(manual, T0 + 720_000)).toBe(720);
+    // Ainda parado: o relógio não anda enquanto não houver outra posição.
+    expect(activeSeconds(auto, T0 + 1020_000, true)).toBe(120);
+});

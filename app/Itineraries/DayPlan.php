@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Pois\NearbyPlaces;
 use App\Tracks\TrackParseException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * O plano dos dias de uma rota: as paragens escolhidas e o que há perto de
@@ -21,6 +22,7 @@ class DayPlan
     public function __construct(
         private readonly StageAdjuster $adjuster,
         private readonly NearbyPlaces $places,
+        private readonly StopPlacer $placer,
     ) {}
 
     /**
@@ -80,6 +82,53 @@ class DayPlan
     public function nearby(Itinerary $itinerary, ItineraryTrack $leg, ?User $viewer): array
     {
         return $this->places->along($leg->track_id, $viewer, $itinerary->source_itinerary_id);
+    }
+
+    /**
+     * Junta uma paragem: um sítio do james (`poi_id`) ou um nome, com ou sem
+     * local. Sem dia (`leg_id`), fica no que passar mais perto.
+     *
+     * @param  array<string, mixed>  $data  leg_id, kind, poi_id, name, lat, lon, note, booking, remind_on
+     *
+     * @throws ValidationException
+     */
+    public function add(User $user, Itinerary $itinerary, array $data): void
+    {
+        $leg = $data['leg_id'] === null ? null : ($itinerary->stages()->whereKey((int) $data['leg_id'])->first()
+            ?? throw ValidationException::withMessages(['leg_id' => 'Escolhe um dia desta rota.']));
+        $kind = StopKind::from($data['kind']);
+        $stop = new ItineraryStop([
+            'itinerary_track_id' => $leg?->id,
+            'kind' => $kind,
+            'name' => $data['name'] ?? '',
+            'note' => $data['note'] ?? null,
+            // Dormir pede quase sempre reserva; comer e visitar, só se a pessoa disser.
+            'booking' => array_key_exists('booking', $data)
+                ? $data['booking']
+                : ($kind === StopKind::Sleep ? ItineraryStop::BOOKING_TODO : null),
+            'remind_on' => $data['remind_on'] ?? null,
+        ]);
+
+        if (isset($data['poi_id'])) {
+            $poi = Poi::query()->visibleTo($user)->withCoordinates()->whereKey((int) $data['poi_id'])->first()
+                ?? throw ValidationException::withMessages(['poi_id' => 'Esse sítio já não existe.']);
+
+            if ($itinerary->stops()->where('kind', $kind)->where('poi_id', $poi->id)
+                ->when($leg, fn ($q) => $q->where('itinerary_track_id', $leg?->id))->exists()) {
+                return;
+            }
+
+            $stop->fill(['poi_id' => $poi->id, 'name' => $poi->name]);
+            $stop->setLocation((float) $poi->getAttribute('lat'), (float) $poi->getAttribute('lon'));
+        } elseif (isset($data['lat'], $data['lon'])) {
+            $stop->setLocation((float) $data['lat'], (float) $data['lon']);
+        }
+
+        $itinerary->stops()->save($stop);
+
+        if ($leg === null) {
+            $this->placer->place($itinerary, $stop);
+        }
     }
 
     /**

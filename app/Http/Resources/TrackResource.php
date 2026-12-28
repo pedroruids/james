@@ -41,6 +41,12 @@ class TrackResource extends JsonResource
                 $this->resource->getAttribute('seals_count') !== null,
                 fn () => (int) $this->resource->getAttribute('seals_count'),
             ),
+            // O dia da rota em que foi feito; só vai nas listas da própria pessoa.
+            'made_for' => $this->whenLoaded('recording', fn () => $this->recording === null ? null : [
+                'slug' => $this->recording->itinerary->slug,
+                'name' => $this->recording->itinerary->name,
+                'day' => $this->recording->leg?->day,
+            ]),
             'bbox' => $this->bbox(),
             'geometry' => $this->when(
                 $this->resource->getAttribute('geojson') !== null,

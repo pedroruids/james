@@ -14,6 +14,10 @@ export type Follow = {
     context: string | null;
     itinerarySlug: string | null;
     legId: number | null;
+    /** O dia da etapa, para lá guardar o que se gravar. */
+    day?: number | null;
+    /** Quem segue faz esta rota: a gravação fica no dia. */
+    mine?: boolean;
     activityType: string;
     line: Coordinate[];
     /** Medidas do servidor, para serem iguais às da ficha do trilho. */
@@ -85,9 +89,29 @@ export async function poisAlong(line: Coordinate[]): Promise<Follow['pois']> {
     return [...found.values()];
 }
 
+const poisKey = (trackId: number) => `cache:along:${trackId}`;
+
+export function savePois(trackId: number, pois: Follow['pois']): void {
+    storage.set(poisKey(trackId), pois);
+}
+
+export function savedPois(trackId: number): Follow['pois'] | null {
+    return storage.get(poisKey(trackId));
+}
+
 /** Guarda no telemóvel os sítios à volta do trilho que se vai seguir. */
 export async function downloadPois(follow: Follow): Promise<void> {
-    const pois = await poisAlong(follow.line);
+    let pois: Follow['pois'];
+    try {
+        pois = await poisAlong(follow.line);
+        savePois(follow.trackId, pois);
+    } catch (error) {
+        const saved = savedPois(follow.trackId);
+        if (!saved) {
+            throw error;
+        }
+        pois = saved;
+    }
     // Entretanto pode ter escolhido outro trilho.
     if (getFollow()?.trackId === follow.trackId) {
         setFollow({ ...follow, pois, poisReady: true });
@@ -110,7 +134,7 @@ export function followTrack(track: Track): Follow {
     };
 }
 
-export function followLeg(itinerary: ItineraryDetail['data'], leg: Leg): Follow {
+export function followLeg(itinerary: ItineraryDetail['data'], leg: Leg, mine: boolean): Follow {
     const part = leg.day === null ? leg.label : `Etapa ${leg.day}/${itinerary.totals.stages}`;
 
     return {
@@ -119,6 +143,8 @@ export function followLeg(itinerary: ItineraryDetail['data'], leg: Leg): Follow 
         context: `${itinerary.name} · ${part}`,
         itinerarySlug: itinerary.slug,
         legId: leg.id,
+        day: leg.day,
+        mine,
         activityType: itinerary.activity_type,
         line: leg.track.geometry.coordinates,
         distance: leg.track.distance_m,

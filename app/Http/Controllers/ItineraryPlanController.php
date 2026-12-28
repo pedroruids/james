@@ -8,11 +8,9 @@ use App\Itineraries\DayPlan;
 use App\Itineraries\ItineraryPresenter;
 use App\Itineraries\PlanCalendar;
 use App\Itineraries\RouteHeader;
-use App\Itineraries\StopPlacer;
 use App\Models\Itinerary;
 use App\Models\ItineraryStop;
 use App\Models\ItineraryTrack;
-use App\Models\Poi;
 use App\Tracks\TrackParseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -62,7 +60,7 @@ class ItineraryPlanController extends Controller
         ]);
     }
 
-    public function store(Request $request, Itinerary $itinerary, StopPlacer $placer): RedirectResponse
+    public function store(Request $request, Itinerary $itinerary): RedirectResponse
     {
         Gate::authorize('update', $itinerary);
 
@@ -77,41 +75,7 @@ class ItineraryPlanController extends Controller
             ...$this->planning(),
         ], attributes: ['name' => 'nome', 'remind_on' => 'data do lembrete', 'note' => 'nota']);
 
-        $leg = $data['leg_id'] === null ? null : ($itinerary->stages()->whereKey((int) $data['leg_id'])->first()
-            ?? throw ValidationException::withMessages(['leg_id' => 'Escolhe um dia desta rota.']));
-        $kind = StopKind::from($data['kind']);
-        $stop = new ItineraryStop([
-            'itinerary_track_id' => $leg?->id,
-            'kind' => $kind,
-            'name' => $data['name'] ?? '',
-            'note' => $data['note'] ?? null,
-            // Dormir pede quase sempre reserva; comer e visitar, só se a pessoa disser.
-            'booking' => array_key_exists('booking', $data)
-                ? $data['booking']
-                : ($kind === StopKind::Sleep ? ItineraryStop::BOOKING_TODO : null),
-            'remind_on' => $data['remind_on'] ?? null,
-        ]);
-
-        if (isset($data['poi_id'])) {
-            $poi = Poi::query()->visibleTo($request->user())->withCoordinates()->whereKey((int) $data['poi_id'])->first()
-                ?? throw ValidationException::withMessages(['poi_id' => 'Esse sítio já não existe.']);
-
-            if ($itinerary->stops()->where('kind', $kind)->where('poi_id', $poi->id)
-                ->when($leg, fn ($q) => $q->where('itinerary_track_id', $leg?->id))->exists()) {
-                return back();
-            }
-
-            $stop->fill(['poi_id' => $poi->id, 'name' => $poi->name]);
-            $stop->setLocation((float) $poi->getAttribute('lat'), (float) $poi->getAttribute('lon'));
-        } elseif (isset($data['lat'], $data['lon'])) {
-            $stop->setLocation((float) $data['lat'], (float) $data['lon']);
-        }
-
-        $itinerary->stops()->save($stop);
-
-        if ($leg === null) {
-            $placer->place($itinerary, $stop);
-        }
+        $this->plan->add($request->user(), $itinerary, $data);
 
         return back();
     }

@@ -6,7 +6,7 @@ const location =
 const config: ExpoConfig = {
     name: 'james',
     slug: 'james',
-    version: '0.1.0',
+    version: '0.2.0',
     scheme: 'james',
     orientation: 'portrait',
     userInterfaceStyle: 'light',
@@ -42,6 +42,16 @@ const config: ExpoConfig = {
                 // Com o serviço em primeiro plano (a notificação da gravação) não é
                 // preciso pedir "Permitir sempre" no Android.
                 isAndroidBackgroundLocationEnabled: false,
+            },
+        ],
+        'expo-document-picker',
+        'expo-sharing',
+        [
+            'expo-image-picker',
+            {
+                cameraPermission: 'O james usa a câmara para juntares fotos ao feed das tuas rotas.',
+                photosPermission: 'O james abre as tuas fotografias para juntares uma ao feed das tuas rotas.',
+                microphonePermission: false,
             },
         ],
         '@maplibre/maplibre-react-native',

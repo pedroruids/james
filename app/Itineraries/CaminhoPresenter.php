@@ -33,6 +33,7 @@ class CaminhoPresenter
                 $distance = (float) $plan->getAttribute('distance_m');
                 $modes[] = [
                     'mode' => $mode->value,
+                    'plan' => $plan->slug,
                     'param' => $mode->param(),
                     'label' => $mode->label(),
                     'stages' => (int) $plan->getAttribute('stages_count'),

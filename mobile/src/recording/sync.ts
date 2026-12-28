@@ -5,8 +5,9 @@ import { API_URL } from '@/lib/config';
 import { buildGpx } from '@/lib/gpx';
 
 import { recordings } from './db';
+import { sendOutbox } from './outbox';
 import { sendFile } from './send-file';
-import type { Activity } from './types';
+import { GUEST, type Activity } from './types';
 
 /**
  * Envio das gravações guardadas. Sem rede ficam no telemóvel e tenta-se outra vez
@@ -76,6 +77,11 @@ export function syncPending(userId: number): Promise<void> {
     return running;
 }
 
+/** Gravações desta pessoa, e as feitas sem conta neste telemóvel. */
+export function isMine(activity: Activity, userId: number | undefined): boolean {
+    return activity.userId === GUEST || activity.userId === userId;
+}
+
 async function sendAll(userId: number): Promise<void> {
     // Só as de quem está com a sessão aberta: outra conta não fica com elas.
     for (const activity of recordings.withStatus('pending').filter((a) => a.userId === userId)) {
@@ -88,6 +94,7 @@ async function sendAll(userId: number): Promise<void> {
                     activity_type: activity.activityType,
                     visibility: activity.visibility,
                     client_ref: activity.id,
+                    ...(activity.day ? { itinerary: activity.day.slug, leg_id: String(activity.day.legId) } : {}),
                 },
                 { Accept: 'application/json', ...authHeaders() },
             );
@@ -104,4 +111,5 @@ async function sendAll(userId: number): Promise<void> {
         }
     }
     refresh();
+    await sendOutbox(userId);
 }

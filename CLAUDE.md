@@ -85,6 +85,9 @@
 - API (`routes/api.php`): leitura pública com token opcional (`UseSanctumGuard`), o resto `auth:sanctum` + `verified`. Entrar em
   `Api\AuthController` (2FA com `code`). Comentar e carimbar passam por `App\Itineraries\FeedActions`, no site e na app.
   `tracks.client_ref` (uuid da gravação) evita trilhos duplicados quando a app reenvia.
+- O que se fez num dia da rota: `itinerary_recordings` liga um trilho da pessoa a um dia (`App\Itineraries\RouteRecordings`: `link`, `done`, `matches` sugere o dia pelo traçado).
+  Na API entra com `itinerary` + `leg_id` em `POST /api/tracks` ou com `PUT /api/tracks/{id}/itinerary`. `App\Itineraries\RouteToday` dá o dia que a app mostra em Início
+  (o do site é `NextRoute`). Publicar passa por `FeedActions::post()` e juntar paragens por `DayPlan::add()`, no site e na app; `client_ref` evita publicações repetidas.
 - App móvel em `mobile/` (Expo Router, MapLibre; ver `mobile/README.md`). Ecrãs em `src/app`, cálculo do co-piloto em `src/lib/copilot.ts`
   (puro, com testes), gravação em `src/recording` (`recorder.ts` é a única fonte de estado). Barra de baixo em `src/lib/tabs.ts`.
   Os ficheiros `*.web.*` só servem para ver a app no browser. Mudar um presenter da API obriga a rever `mobile/src/lib/types.ts`.

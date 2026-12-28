@@ -30,12 +30,12 @@ function TabBar({ state, navigateToTab }: TabBarProps) {
             {TABS.map((tab) => {
                 if (tab === 'record') {
                     return (
-                        <Touch key="record" accessibilityLabel={recording ? 'Voltar à gravação' : 'Gravar'} style={styles.tab}
-                            onPress={() => router.push(recording ? '/copiloto' : '/preparar')}>
+                        <Touch key="record" accessibilityLabel={recording ? 'Voltar à gravação' : 'Começar'} style={styles.tab}
+                            onPress={() => router.push(recording ? '/copiloto' : '/comecar')}>
                             <View style={[styles.record, recording && { backgroundColor: colors.recording }]}>
                                 <Icon name="record" size={24} strokeWidth={2.2} />
                             </View>
-                            <Text size={11} weight="bold" style={{ marginTop: 27 }}>{recording ? 'A gravar' : 'Gravar'}</Text>
+                            <Text size={11} weight="bold" style={{ marginTop: 27 }}>{recording ? 'A gravar' : 'Começar'}</Text>
                         </Touch>
                     );
                 }

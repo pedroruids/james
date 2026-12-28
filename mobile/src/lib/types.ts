@@ -34,12 +34,30 @@ export type Track = {
     created_at: string | null;
     user?: Person;
     seals_count?: number;
+    /** O dia da rota em que foi feito; só nas listas da própria pessoa (`mine=1`). */
+    made_for?: { slug: string; name: string; day: number | null } | null;
     bbox: Bounds | null;
     geometry?: LineString;
 };
 
+/** O que volta depois de enviar um trilho. */
+export type SavedTrack = Pick<Track, 'id' | 'name' | 'activity_type' | 'visibility' | 'distance_m' | 'elevation_gain_m' | 'duration_s' | 'started_at'>;
+
+/** Um dia das minhas rotas a que um trilho pode pertencer. */
+export type DayMatch = {
+    itinerary: { slug: string; name: string; activity_type: string };
+    leg_id: number;
+    day: number;
+    leg_name: string;
+    distance_m: number;
+    share: number;
+    same_date: boolean;
+};
+
 export type TrackPage = { data: Track[]; meta: { current_page: number; last_page: number; total: number } };
 export type TrackDetail = { data: Track; meta: { seals: Seals; can_seal: boolean } };
+
+export type RouteVisibility = 'public' | 'unlisted' | 'private';
 
 export type Itinerary = {
     id: number;
@@ -48,7 +66,9 @@ export type Itinerary = {
     description: string | null;
     activity_type: string;
     activity_label: string;
-    visibility: 'public' | 'unlisted' | 'private';
+    visibility: RouteVisibility;
+    feed_visibility?: 'route' | 'members';
+    starts_on?: string | null;
     user: Person | null;
     stages_count: number;
     optional_count: number;
@@ -91,8 +111,86 @@ export type ItineraryDetail = {
         can_start: boolean;
         /** Quem faz a rota; null para quem não foi convidado. */
         crew: CrewMember[] | null;
+        /** Plano oficial de um Caminho. */
+        caminho: { slug: string; name: string; param: string } | null;
+        can_edit: boolean;
+        /** Onde se dorme e come; null para quem não foi convidado, como os membros. */
+        stops: Stop[] | null;
+        members: Member[] | null;
+        done: DoneLeg[];
     };
 };
+
+export type MemberRole = 'viewer' | 'editor' | 'companion';
+export type Member = { user: Person; role: MemberRole; role_label: string };
+
+/** O que já se fez de um dia: o próprio, para quem faz a rota, ou o do dono. */
+export type DoneLeg = {
+    leg_id: number;
+    done: boolean;
+    distance_m: number;
+    elevation_gain_m: number;
+    duration_s: number;
+    date: string | null;
+    track_ids: number[];
+};
+
+export type StopKind = 'sleep' | 'eat' | 'visit';
+
+export type Stop = {
+    id: number;
+    leg_id: number | null;
+    kind: StopKind;
+    name: string;
+    note: string | null;
+    booking: 'todo' | 'done' | null;
+    lat: number | null;
+    lon: number | null;
+    at_m: number | null;
+    away_m: number | null;
+    to_end_m: number | null;
+    poi: { id: number; category: string; phone: string | null; website: string | null } | null;
+};
+
+/** Um sítio perto de uma etapa, para escolher. */
+export type Nearby = {
+    key: string;
+    poi_id: number | null;
+    name: string;
+    group: PoiGroup;
+    category: string;
+    stamps: boolean;
+    lat: number;
+    lon: number;
+    at_m: number;
+    away_m: number;
+};
+
+/** A rota que está a decorrer, ou a próxima (GET /api/home). */
+export type NextRoute = {
+    phase: 'ongoing' | 'upcoming';
+    itinerary: Itinerary;
+    started: boolean;
+    day: number;
+    leg: { id: number; name: string; distance_m: number; elevation_gain_m: number | null };
+    sleep: string | null;
+    nights_missing: number;
+    /** Hoje já se andou: o dia que se mostra é o de amanhã. */
+    done_today: boolean;
+    done_m: number;
+};
+
+export type Caminho = {
+    id: number;
+    slug: string;
+    name: string;
+    starts_at: string;
+    ends_at: string;
+    summary: string;
+    modes: { mode: 'foot' | 'bike'; param: string; label: string; plan: string; stages: number; distance_m: number }[];
+};
+
+export type PoiCategory = { id: number; slug: string; name: string; group: PoiGroup };
 
 /** O dono ou um companheiro, e quando começou a rota. */
 export type CrewMember = { user: Person; owner: boolean; entry_id: number | null; started_at: string | null };
