@@ -9,6 +9,12 @@ export type RecordedPoint = GpxPoint;
  */
 export type ActivityStatus = 'recording' | 'paused' | 'finished' | 'pending';
 
+/** `userId` de quem grava sem conta: ao guardar, fica de quem entrar. */
+export const GUEST = 0;
+
+/** Um dia de uma rota, para lá guardar o que se fez. */
+export type RouteDay = { slug: string; route: string; legId: number; day: number | null; name: string; activityType?: string };
+
 export type Activity = {
     /** Também é a referência que o servidor usa para não duplicar envios. */
     id: string;
@@ -32,6 +38,10 @@ export type Activity = {
     /** A seguir um trilho: metros já percorridos nele. */
     following: boolean;
     along: number | null;
+    /** Tempo parado durante a gravação, com a pausa automática ligada. */
+    idleMs?: number;
+    /** O dia da rota onde fica; null num trilho solto. */
+    day?: RouteDay | null;
     /** Porque é que o servidor recusou o envio. */
     error: string | null;
 };

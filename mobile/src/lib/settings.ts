@@ -10,9 +10,13 @@ export type Settings = {
     climbs: boolean;
     /** Manter o ecrã ligado durante a gravação. */
     keepAwake: boolean;
+    /** Parado mais de um minuto não conta como tempo a andar. */
+    autoPause: boolean;
+    /** Avisar no feed ao começar um dia. */
+    announce: boolean;
 };
 
-const DEFAULTS: Settings = { voice: true, climbs: true, keepAwake: false };
+const DEFAULTS: Settings = { voice: true, climbs: true, keepAwake: false, autoPause: true, announce: true };
 let current: Settings | null = null;
 const listeners = new Set<() => void>();
 

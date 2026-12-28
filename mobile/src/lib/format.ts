@@ -87,3 +87,24 @@ export function plural(count: number, one: string, many: string): string {
 export function initial(name: string): string {
     return (name.trim()[0] ?? '?').toUpperCase();
 }
+
+const LONG_MONTHS = [
+    'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+];
+
+/** "3 de maio", com o ano se não for este. */
+export function dayOf(date: Date, now = new Date()): string {
+    const year = date.getFullYear() === now.getFullYear() ? '' : ` de ${date.getFullYear()}`;
+
+    return `${date.getDate()} de ${LONG_MONTHS[date.getMonth()]}${year}`;
+}
+
+/** "Ana, João e Rui". */
+export function names(list: string[]): string {
+    return list.length < 2 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} e ${list[list.length - 1]}`;
+}
+
+/** Quilómetros sem casas decimais: "246 km". */
+export function wholeKm(meters: number): string {
+    return `${thousands(Math.round(meters / 1000))} km`;
+}

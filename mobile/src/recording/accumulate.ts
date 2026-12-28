@@ -15,12 +15,15 @@ const MIN_STEP_M = 4;
 /** 40 m/s (144 km/h): mais do que isto é um salto do GPS. */
 const MAX_SPEED = 40;
 const ELEVATION_STEP_M = 5;
+/** Pausa automática: parado mais de um minuto, a menos de 0,3 m/s. */
+const IDLE_MS = 60_000;
+const IDLE_SPEED = 0.3;
 
 /**
  * Junta posições do GPS à gravação: deita fora as imprecisas e os saltos e soma
  * distância e subida. Não altera `activity`, devolve uma nova.
  */
-export function accumulate(activity: Activity, fixes: Fix[]): { activity: Activity; points: RecordedPoint[] } {
+export function accumulate(activity: Activity, fixes: Fix[], autoPause = false): { activity: Activity; points: RecordedPoint[] } {
     const next = { ...activity };
     const points: RecordedPoint[] = [];
 
@@ -42,6 +45,9 @@ export function accumulate(activity: Activity, fixes: Fix[]): { activity: Activi
             }
 
             next.distance += step;
+            if (autoPause && seconds * 1000 > IDLE_MS && step / seconds < IDLE_SPEED) {
+                next.idleMs = (next.idleMs ?? 0) + seconds * 1000;
+            }
         }
 
         if (fix.elevation !== null) {
@@ -61,15 +67,23 @@ export function accumulate(activity: Activity, fixes: Fix[]): { activity: Activi
 }
 
 /** Segundos a gravar, sem as pausas. */
-export function activeSeconds(activity: Activity, now = Date.now()): number {
-    return (activity.activeMs + (activity.resumedAt === null ? 0 : Math.max(0, now - activity.resumedAt))) / 1000;
+function recordedMs(activity: Activity, now: number): number {
+    return activity.activeMs + (activity.resumedAt === null ? 0 : Math.max(0, now - activity.resumedAt));
+}
+
+/** Segundos a andar: sem as pausas nem, com a pausa automática, o tempo parado. */
+export function activeSeconds(activity: Activity, now = Date.now(), autoPause = false): number {
+    const still = activity.resumedAt !== null && activity.last ? now - activity.last.time : 0;
+    const idle = (activity.idleMs ?? 0) + (autoPause && still > IDLE_MS ? still : 0);
+
+    return Math.max(0, recordedMs(activity, now) - idle) / 1000;
 }
 
 export function pauseAt(activity: Activity, now: number): Activity {
     return {
         ...activity,
         status: 'paused',
-        activeMs: activeSeconds(activity, now) * 1000,
+        activeMs: recordedMs(activity, now),
         resumedAt: null,
         // A deslocação durante a pausa não conta.
         last: null,

@@ -6,13 +6,14 @@ import { useSyncExternalStore } from 'react';
 
 import { alertsFor, buildRoute, guide, type Alert, type FollowRoute, type Guidance, type Mode } from '@/lib/copilot';
 import { getFollow, setFollow, type Follow } from '@/lib/follow';
+import { distance } from '@/lib/geo';
 import { getSettings } from '@/lib/settings';
 import type { LngLat } from '@/lib/types';
 
 import { accumulate, pauseAt } from './accumulate';
 import { recordings } from './db';
 import { gpsRunning, startGps, stopGps } from './gps';
-import type { Activity } from './types';
+import type { Activity, RouteDay } from './types';
 
 /**
  * A gravação em curso. O GPS chama `receive()` (também com o ecrã desligado); os
@@ -23,9 +24,11 @@ export type RecorderState = {
     position: LngLat | null;
     guidance: Guidance | null;
     alert: Alert | null;
+    /** Por onde se andou, com menos pontos, para desenhar no mapa. */
+    trail: LngLat[];
 };
 
-let state: RecorderState = { activity: null, position: null, guidance: null, alert: null };
+let state: RecorderState = { activity: null, position: null, guidance: null, alert: null, trail: [] };
 let loaded = false;
 let route: FollowRoute | null = null;
 let given = new Set<string>();
@@ -45,7 +48,7 @@ function load(): void {
     const activity = recordings.withStatus('recording', 'paused')[0] ?? null;
     if (activity) {
         prepareRoute(activity);
-        state = { ...state, activity };
+        state = { ...state, activity, trail: thin([], recordings.points(activity.id).map((p) => [p.lon, p.lat])) };
     }
 }
 
@@ -97,6 +100,8 @@ export async function start(options: {
     activityType: string;
     mode: Mode;
     follow: Follow | null;
+    /** O dia da rota onde fica guardado. */
+    day: RouteDay | null;
 }): Promise<void> {
     load();
     if (state.activity) {
@@ -110,7 +115,8 @@ export async function start(options: {
         status: 'recording',
         name: options.name,
         activityType: options.activityType,
-        visibility: 'public',
+        // Quem grava decide no fim se mostra a outros.
+        visibility: 'private',
         mode: options.mode,
         startedAt: now,
         activeMs: 0,
@@ -123,6 +129,7 @@ export async function start(options: {
         last: null,
         following: options.follow !== null,
         along: null,
+        day: options.day,
         error: null,
     };
 
@@ -131,7 +138,7 @@ export async function start(options: {
     }
     prepareRoute(activity);
     recordings.save(activity);
-    update({ activity, position: null, guidance: null, alert: null });
+    update({ activity, position: null, guidance: null, alert: null, trail: [] });
 
     try {
         await startGps();
@@ -184,7 +191,7 @@ export async function finish(): Promise<string | null> {
 
     const stopped = activity.status === 'recording' ? pauseAt(activity, Date.now()) : activity;
     recordings.save({ ...stopped, status: 'finished' });
-    update({ activity: null, guidance: null, alert: null });
+    update({ activity: null, guidance: null, alert: null, trail: [] });
     await stopGps();
     void Speech.stop();
 
@@ -202,7 +209,7 @@ export async function reopen(id: string): Promise<void> {
     const paused: Activity = { ...activity, status: 'paused' };
     recordings.save(paused);
     prepareRoute(paused);
-    update({ activity: paused });
+    update({ activity: paused, trail: thin([], recordings.points(id).map((p) => [p.lon, p.lat])) });
     await resume();
 }
 
@@ -227,6 +234,7 @@ export function receive(locations: LocationObject[]): void {
             accuracy: coords.accuracy,
             time: Math.round(timestamp),
         })),
+        getSettings().autoPause,
     );
     if (result.points.length === 0) {
         return;
@@ -251,7 +259,19 @@ export function receive(locations: LocationObject[]): void {
     }
 
     recordings.save(next, result.points);
-    update({ activity: next, position, guidance, alert });
+    update({ activity: next, position, guidance, alert, trail: thin(state.trail, result.points.map((p) => [p.lon, p.lat])) });
+}
+
+/** Junta pontos ao desenho, um a cada 20 m. */
+function thin(trail: LngLat[], points: LngLat[]): LngLat[] {
+    const next = [...trail];
+    for (const point of points) {
+        if (next.length === 0 || distance(next[next.length - 1], point) >= 20) {
+            next.push(point);
+        }
+    }
+
+    return next.length === trail.length ? trail : next;
 }
 
 function announce(alerts: Alert[]): void {

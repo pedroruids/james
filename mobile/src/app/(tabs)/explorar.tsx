@@ -1,24 +1,32 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppHeader } from '@/components/app-header';
 import { Icon } from '@/components/icon';
 import { ListFooter } from '@/components/list-footer';
+import { Map } from '@/components/map';
+import type { MapTarget } from '@/components/map-types';
 import { ItineraryCard, TrackCard } from '@/components/track-card';
-import { Button, Chip, Label, OfflineBanner, Text, Title, Touch } from '@/components/ui';
-import { useFollow } from '@/lib/follow';
-import { climb, km } from '@/lib/format';
-import { colors, fonts } from '@/lib/theme';
-import type { Itinerary, Track } from '@/lib/types';
-import { usePages } from '@/lib/use-api';
+import { Button, Card, Chip, Notice, OfflineBanner, Text, Title, Touch } from '@/components/ui';
+import { mergeBounds } from '@/lib/geo';
+import { activityColor, colors, fonts, poiColor } from '@/lib/theme';
+import type { Itinerary, PoiCollection, PoiFeature, Track } from '@/lib/types';
+import { useApi, usePages } from '@/lib/use-api';
 
 const FILTERS = [
-    { key: 'all', label: 'Tudo', activity: '' },
-    { key: 'routes', label: 'Rotas', activity: '' },
-    { key: 'foot', label: 'A pé', activity: 'hiking,walking,pilgrimage,running' },
-    { key: 'mtb', label: 'BTT e gravel', activity: 'mtb,gravel' },
-    { key: 'road', label: 'Estrada', activity: 'road' },
+    { key: 'all', label: 'Tudo' },
+    { key: 'routes', label: 'Rotas' },
+    { key: 'tracks', label: 'Trilhos' },
+    { key: 'places', label: 'Sítios' },
+] as const;
+
+const ACTIVITIES = [
+    { key: '', label: 'Todos' },
+    { key: 'hiking,walking,pilgrimage,running', label: 'A pé' },
+    { key: 'mtb,gravel', label: 'BTT e gravel' },
+    { key: 'road', label: 'Estrada' },
 ] as const;
 
 const SORTS = [
@@ -29,9 +37,11 @@ const SORTS = [
 
 export default function Explore() {
     const insets = useSafeAreaInsets();
+    const router = useRouter();
     const [text, setText] = useState('');
     const [query, setQuery] = useState('');
     const [filter, setFilter] = useState<(typeof FILTERS)[number]['key']>('all');
+    const [activity, setActivity] = useState<(typeof ACTIVITIES)[number]['key']>('');
     const [sort, setSort] = useState(0);
 
     useEffect(() => {
@@ -41,49 +51,82 @@ export default function Explore() {
     }, [text]);
 
     const q = query ? `&q=${encodeURIComponent(query)}` : '';
-    const activity = FILTERS.find((f) => f.key === filter)!.activity;
     const itineraries = usePages<Itinerary>(`itineraries?${q.slice(1)}`);
-    const tracks = usePages<Track>(`tracks?per_page=20&sort=${SORTS[sort].key}${activity && `&activity=${activity}`}${q}`);
+    const tracks = usePages<Track>(`tracks?per_page=20&sort=${SORTS[sort].key}${filter === 'tracks' && activity ? `&activity=${activity}` : ''}${q}`);
+    const places = useApi<PoiCollection>(query.length >= 2 && (filter === 'all' || filter === 'places') ? `pois?q=${encodeURIComponent(query)}` : null);
 
-    const onlyRoutes = filter === 'routes';
-    const list = onlyRoutes ? itineraries : tracks;
+    const showTracks = filter === 'all' || filter === 'tracks';
+    const list = filter === 'routes' ? itineraries : tracks;
     const routes = itineraries.data ?? [];
-    const shownRoutes = onlyRoutes ? routes : filter === 'all' ? routes.slice(0, 3) : [];
+    const shownRoutes = filter === 'routes' ? routes : filter === 'all' ? routes.slice(0, 3) : [];
+    const found = places.data?.features ?? [];
+    const shownPlaces = filter === 'places' ? found : filter === 'all' ? found.slice(0, 4) : [];
+    const drawn = useMemo(() => (tracks.data ?? []).filter((t) => t.geometry), [tracks.data]);
+    const target = useMemo<MapTarget | null>(() => {
+        const bounds = mergeBounds(drawn.slice(0, 20).map((t) => t.bbox));
+
+        return bounds ? { key: `tracks-${drawn[0].id}-${drawn.length}`, bounds } : null;
+    }, [drawn]);
 
     return (
         <FlatList
             style={{ flex: 1 }}
-            contentContainerStyle={{ paddingTop: insets.top + 14, paddingHorizontal: 16, paddingBottom: 44, gap: 12 }}
+            contentContainerStyle={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 44, gap: 12 }}
             keyboardShouldPersistTaps="handled"
-            data={onlyRoutes ? [] : (tracks.data ?? [])}
+            data={showTracks ? (tracks.data ?? []) : []}
             keyExtractor={(track) => String(track.id)}
             renderItem={({ item }) => <TrackCard track={item} />}
             refreshing={false}
             onRefresh={() => void Promise.all([itineraries.reload(), tracks.reload()])}
-            onEndReached={list.loadMore}
+            onEndReached={filter === 'places' ? undefined : list.loadMore}
             onEndReachedThreshold={0.6}
             ListHeaderComponent={
                 <View style={{ gap: 12 }}>
+                    <AppHeader />
                     <Title>Explorar</Title>
                     <View style={styles.search}>
                         <Icon name="search" size={20} color={colors.muted} />
-                        <TextInput value={text} onChangeText={setText} placeholder="Procurar trilho ou Caminho" placeholderTextColor="#5F6B64"
-                            accessibilityLabel="Procurar trilho ou Caminho" returnKeyType="search" autoCorrect={false} style={styles.input} />
+                        <TextInput value={text} onChangeText={setText} placeholder="Procurar trilho, rota ou sítio" placeholderTextColor="#5F6B64"
+                            accessibilityLabel="Procurar trilho, rota ou sítio" returnKeyType="search" autoCorrect={false} style={styles.input} />
                     </View>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }}
                         contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }} keyboardShouldPersistTaps="handled">
                         {FILTERS.map((f) => <Chip key={f.key} label={f.label} selected={filter === f.key} onPress={() => setFilter(f.key)} />)}
                     </ScrollView>
+                    {!query && (
+                        <View style={styles.map}>
+                            <Map target={target} interactive={false} padding={{ top: 24, right: 24, bottom: 64, left: 24 }}
+                                lines={drawn.map((t) => ({ id: String(t.id), coordinates: t.geometry!.coordinates, color: activityColor(t.activity_type), width: 3 }))} />
+                            <View style={{ position: 'absolute', left: 10, bottom: 10 }}>
+                                <Button title="À minha volta" icon="target" kind="go" small onPress={() => router.push('/perto')} />
+                            </View>
+                        </View>
+                    )}
                     <OfflineBanner visible={list.stale} />
-                    {!query && filter === 'all' && <CurrentStage />}
                     {shownRoutes.length > 0 && (
                         <>
                             <Title size={19}>Rotas</Title>
                             {shownRoutes.map((itinerary) => <ItineraryCard key={itinerary.id} itinerary={itinerary} />)}
-                            {!onlyRoutes && (routes.length > 3 || itineraries.hasMore) && <Button title="Ver todas as rotas" kind="outline" small onPress={() => setFilter('routes')} />}
+                            {filter === 'all' && (routes.length > 3 || itineraries.hasMore) && <Button title="Ver todas as rotas" kind="outline" small onPress={() => setFilter('routes')} />}
                         </>
                     )}
-                    {!onlyRoutes && (
+                    {shownPlaces.length > 0 && (
+                        <>
+                            <Title size={19}>Sítios</Title>
+                            {shownPlaces.map((place) => <PlaceCard key={place.id} place={place} />)}
+                        </>
+                    )}
+                    {filter === 'places' && shownPlaces.length === 0 && (
+                        <Notice loading={places.loading} text={places.error ?? (query.length < 2
+                            ? 'Escreve o nome de um sítio, ou carrega em "À minha volta".' : `Nenhum sítio para “${query}”.`)} />
+                    )}
+                    {filter === 'tracks' && (
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }}
+                            contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
+                            {ACTIVITIES.map((a) => <Chip key={a.key} label={a.label} selected={activity === a.key} onPress={() => setActivity(a.key)} />)}
+                        </ScrollView>
+                    )}
+                    {showTracks && (
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                             <Title size={19}>Trilhos</Title>
                             <Touch onPress={() => setSort((sort + 1) % SORTS.length)} accessibilityLabel={`Ordem: ${SORTS[sort].label}. Tocar para mudar`}
@@ -95,30 +138,32 @@ export default function Explore() {
                     )}
                 </View>
             }
-            ListFooterComponent={<ListFooter list={list} empty={query ? `Nada encontrado para “${query}”.` : 'Ainda não há nada aqui.'} />}
+            ListFooterComponent={filter === 'places' ? undefined
+                : <ListFooter list={list} empty={query ? `${filter === 'routes' ? 'Nenhuma rota' : 'Nenhum trilho'} para “${query}”.` : 'Ainda não há nada aqui.'} />}
         />
     );
 }
 
-/** O trilho ou a etapa escolhida para seguir. */
-function CurrentStage() {
+function PlaceCard({ place }: { place: PoiFeature }) {
     const router = useRouter();
-    const follow = useFollow();
-    if (!follow) {
-        return null;
-    }
+    const { name, category, category_name, group, stamps } = place.properties;
 
     return (
-        <View style={{ backgroundColor: colors.forest, borderRadius: 20, padding: 16, gap: 6 }}>
-            <Label color={colors.onForest}>{follow.context ?? 'A seguir'}</Label>
-            <Title size={22} color="#FFFFFF">{follow.name}</Title>
-            <Text size={14} color="#FFFFFF">{km(follow.distance)} · {climb(follow.gain)}</Text>
-            <Button title="Continuar" kind="outline" small style={{ alignSelf: 'flex-start', marginTop: 6 }} onPress={() => router.push('/preparar')} />
-        </View>
+        <Touch onPress={() => router.push({ pathname: '/sitio/[id]', params: { id: place.id } })}>
+            <Card style={{ flexDirection: 'row', gap: 12, padding: 14, alignItems: 'center' }}>
+                <Icon name="pin" color={poiColor(group, category)} />
+                <View style={{ flex: 1, gap: 2 }}>
+                    <Text weight="semibold" numberOfLines={2}>{name}</Text>
+                    <Text size={13} color={colors.muted}>Sítio · {category_name}{stamps ? ' · carimba a credencial' : ''}</Text>
+                </View>
+                <Icon name="chevron" size={18} color={colors.muted} />
+            </Card>
+        </Touch>
     );
 }
 
 const styles = StyleSheet.create({
+    map: { height: 210, borderRadius: 18, overflow: 'hidden', backgroundColor: colors.mapGround },
     search: {
         flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderRadius: 14,
         borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, minHeight: 48,

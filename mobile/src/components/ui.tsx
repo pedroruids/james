@@ -112,9 +112,9 @@ export function Chip({ label, selected, onPress, dot, count }: {
     );
 }
 
-/** Escolha entre poucas opções, lado a lado. */
-export function Segmented<T extends string>({ options, value, onChange, label }: {
-    options: { value: T; label: string }[]; value: T; onChange: (value: T) => void; label: string;
+/** Escolha entre poucas opções, lado a lado. `fit`: cada uma com a largura do seu texto. */
+export function Segmented<T extends string>({ options, value, onChange, label, fit = false }: {
+    options: { value: T; label: string }[]; value: T; onChange: (value: T) => void; label: string; fit?: boolean;
 }) {
     return (
         <View accessibilityLabel={label} style={styles.segmented}>
@@ -123,7 +123,7 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
 
                 return (
                     <Touch key={option.value} accessibilityState={{ selected: on }} onPress={() => onChange(option.value)}
-                        style={[styles.segment, on && { backgroundColor: colors.forest }]}>
+                        style={[styles.segment, fit && { flexBasis: 'auto' }, on && { backgroundColor: colors.forest }]}>
                         <Text size={14} weight="semibold" numberOfLines={1} color={on ? '#FFFFFF' : colors.ink}>{option.label}</Text>
                     </Touch>
                 );

@@ -162,7 +162,7 @@ class RouteRecordings
                 FROM points CROSS JOIN made GROUP BY points.id
             )
             SELECT s.id, s.day, COALESCE(s.name, s.track_name) AS leg_name, s.distance_m, shares.share,
-                i.slug, i.name, i.starts_on, start.started_at
+                i.slug, i.name, i.activity_type, i.starts_on, start.started_at
             FROM shares
             JOIN stages s ON s.id = shares.id
             JOIN itineraries i ON i.id = s.itinerary_id
@@ -176,7 +176,7 @@ class RouteRecordings
             $departure = $this->departure($row['started_at'], $row['starts_on']);
 
             return [
-                'itinerary' => ['slug' => (string) $row['slug'], 'name' => (string) $row['name']],
+                'itinerary' => ['slug' => (string) $row['slug'], 'name' => (string) $row['name'], 'activity_type' => (string) $row['activity_type']],
                 'leg_id' => (int) $row['id'],
                 'day' => (int) $row['day'],
                 'leg_name' => (string) $row['leg_name'],

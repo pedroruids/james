@@ -22,7 +22,9 @@ export function TrackCard({ track }: { track: Track }) {
                     <Text weight="semibold" numberOfLines={2} style={{ lineHeight: 19 }}>{track.name}</Text>
                     <Text size={13} color={colors.muted}>{km(track.distance_m)} · {climb(track.elevation_gain_m)}</Text>
                     <Text size={12} color={colors.muted} numberOfLines={1}>
-                        {track.visibility === 'private' ? 'Só para ti' : `por ${track.user?.name ?? 'james'}`}
+                        {track.made_for
+                            ? `${track.made_for.day ? `Dia ${track.made_for.day} de ` : ''}${track.made_for.name}`
+                            : track.visibility === 'private' ? 'Só para ti' : `por ${track.user?.name ?? 'james'}`}
                         {track.seals_count ? ` · ${plural(track.seals_count, 'carimbo', 'carimbos')}` : ''}
                     </Text>
                 </View>

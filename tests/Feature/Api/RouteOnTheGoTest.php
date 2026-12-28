@@ -133,6 +133,7 @@ class RouteOnTheGoTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.leg_id', $this->legs[1]->id)
             ->assertJsonPath('data.0.day', 2)
+            ->assertJsonPath('data.0.itinerary.activity_type', $this->itinerary->activity_type->value)
             ->assertJsonPath('data.0.same_date', true);
 
         $link = ['itinerary' => $this->itinerary->slug, 'leg_id' => $this->legs[1]->id];
