@@ -13,6 +13,7 @@ import type { LngLat } from '@/lib/types';
 import { accumulate, pauseAt } from './accumulate';
 import { recordings } from './db';
 import { gpsRunning, startGps, stopGps } from './gps';
+import { hideNotice, showNotice } from './notice';
 import type { Activity, RouteDay } from './types';
 
 /**
@@ -142,6 +143,7 @@ export async function start(options: {
 
     try {
         await startGps();
+        notify();
     } catch (error) {
         recordings.remove(activity.id);
         update({ activity: null });
@@ -159,6 +161,7 @@ export async function pause(): Promise<void> {
     recordings.save(activity);
     update({ activity });
     await stopGps();
+    hideNotice();
 }
 
 export async function resume(): Promise<void> {
@@ -174,6 +177,7 @@ export async function resume(): Promise<void> {
 
     try {
         await startGps();
+        notify();
     } catch (error) {
         recordings.save(paused);
         update({ activity: paused });
@@ -193,6 +197,7 @@ export async function finish(): Promise<string | null> {
     recordings.save({ ...stopped, status: 'finished' });
     update({ activity: null, guidance: null, alert: null, trail: [] });
     await stopGps();
+    hideNotice();
     void Speech.stop();
 
     return activity.id;
@@ -260,6 +265,15 @@ export function receive(locations: LocationObject[]): void {
 
     recordings.save(next, result.points);
     update({ activity: next, position, guidance, alert, trail: thin(state.trail, result.points.map((p) => [p.lon, p.lat])) });
+    showNotice(next);
+}
+
+/** Põe o aviso logo ao começar: o serviço de localização demora um instante a arrancar. */
+function notify(tries = 10): void {
+    const { activity } = state;
+    if (activity?.status === 'recording' && !showNotice(activity) && tries > 0) {
+        setTimeout(() => notify(tries - 1), 500);
+    }
 }
 
 /** Junta pontos ao desenho, um a cada 20 m. */
