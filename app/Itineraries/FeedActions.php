@@ -7,10 +7,13 @@ use App\Models\ItineraryEntry;
 use App\Models\ItineraryEntryComment;
 use App\Models\Track;
 use App\Models\User;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Comentar e carimbar, com os respetivos avisos. Usado pelo site e pela API.
+ * Comentar, carimbar e começar uma rota, com os respetivos avisos. Usado pelo site e pela API.
  */
 class FeedActions
 {
@@ -28,6 +31,34 @@ class FeedActions
         $this->notifier->commentPosted($comment);
 
         return $comment;
+    }
+
+    /**
+     * Diz que a pessoa começou a rota. Dizer outra vez só acerta a hora, sem novo aviso.
+     */
+    public function start(User $user, Itinerary $itinerary, ?CarbonInterface $at = null): ItineraryEntry
+    {
+        Gate::forUser($user)->authorize('start', $itinerary);
+
+        $entry = DB::transaction(function () use ($user, $itinerary, $at) {
+            // Dois toques seguidos no botão não criam dois inícios.
+            Itinerary::query()->whereKey($itinerary->id)->lockForUpdate()->first();
+
+            $entry = $itinerary->startOf($user)
+                ?? new ItineraryEntry(['type' => ItineraryEntry::TYPE_START, 'title' => 'Começou a rota']);
+            $entry->itinerary_id = $itinerary->id;
+            $entry->user_id = $user->id;
+            $entry->started_at = Carbon::instance($at ?? now())->utc();
+            $entry->save();
+
+            return $entry;
+        });
+
+        if ($entry->wasRecentlyCreated) {
+            $this->notifier->routeStarted($entry);
+        }
+
+        return $entry;
     }
 
     /**

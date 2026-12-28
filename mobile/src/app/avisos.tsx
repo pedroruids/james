@@ -5,7 +5,7 @@ import { FlatList, View } from 'react-native';
 import { ListFooter } from '@/components/list-footer';
 import { Avatar, OfflineBanner, Text, TopBar, Touch } from '@/components/ui';
 import { api } from '@/lib/api';
-import { ago } from '@/lib/format';
+import { ago, moment } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { colors } from '@/lib/theme';
 import type { Notification } from '@/lib/types';
@@ -73,7 +73,11 @@ function action(n: Notification): string {
         case 'comment':
             return `comentou ${title ?? (n.track ? 'o trilho' : 'uma publicação')}`;
         case 'invite':
-            return 'convidou-te para uma rota';
+            return 'convidou-te para acompanhar uma rota';
+        case 'companion':
+            return 'convidou-te para fazer uma rota. Quando partires, confirma na rota';
+        case 'start':
+            return n.started_at ? `começou a rota a ${moment(n.started_at)}` : 'começou a rota';
         case 'joined':
             return 'entrou na tua rota';
         case 'booking':

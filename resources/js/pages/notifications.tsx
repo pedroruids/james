@@ -2,6 +2,8 @@ import { Head, Link, router } from '@inertiajs/react';
 import {
     BedDouble,
     Bell,
+    Flag,
+    Footprints,
     MessageCircle,
     Rss,
     UserPlus,
@@ -11,11 +13,19 @@ import type { ReactNode } from 'react';
 import NotificationController from '@/actions/App/Http/Controllers/NotificationController';
 import { SealMark } from '@/components/seal-button';
 import { Button } from '@/components/ui/button';
-import { formatDate } from '@/lib/itinerary';
+import { formatDate, formatDateTime } from '@/lib/itinerary';
 import { cn } from '@/lib/utils';
 import { index } from '@/routes/notifications';
 
-type Kind = 'entry' | 'comment' | 'invite' | 'joined' | 'seal' | 'booking';
+type Kind =
+    | 'entry'
+    | 'comment'
+    | 'invite'
+    | 'companion'
+    | 'joined'
+    | 'start'
+    | 'seal'
+    | 'booking';
 
 type Notice = {
     id: string;
@@ -27,6 +37,8 @@ type Notice = {
     track?: { id: number; name: string } | null;
     title: string | null;
     excerpt: string | null;
+    /** Só em `start`: quando começou a rota. */
+    started_at?: string;
     url: string;
     read: boolean;
     created_at: string | null;
@@ -44,7 +56,9 @@ const icons: Record<Kind, ReactNode> = {
     entry: <Rss />,
     comment: <MessageCircle />,
     invite: <UserPlus />,
+    companion: <Footprints />,
     joined: <Users />,
+    start: <Flag />,
     seal: <SealMark />,
     booking: <BedDouble />,
 };
@@ -82,7 +96,21 @@ function sentence(n: Notice): ReactNode {
         case 'invite':
             return (
                 <>
-                    {who} convidou-te para a rota {route}
+                    {who} convidou-te para acompanhar a rota {route}
+                </>
+            );
+        case 'companion':
+            return (
+                <>
+                    {who} convidou-te para fazer a rota {route}. Quando
+                    partires, confirma na página da rota.
+                </>
+            );
+        case 'start':
+            return (
+                <>
+                    {who} começou a rota {route}
+                    {n.started_at && <> a {formatDateTime(n.started_at)}</>}
                 </>
             );
         case 'seal':

@@ -59,11 +59,14 @@
   Albergue = hostel/guest_house com sinal de peregrinos (`OsmPoiMapper::forPilgrims`); `pois.stamps` = carimba a credencial.
 - Donos de POIs: `pois.owner_id` + `poi_claims` (pedido → `PoiClaim::review()` pelo admin); `PoiPolicy::update/claim`.
 - Partilha de rotas: `itineraries.visibility` public|unlisted|private (`ItineraryVisibility`; unlisted abre com `?chave=share_token`,
-  lembrado na sessão por `ShareLinkAccess`), `feed_visibility` route|members. Convidados em `itinerary_members` (viewer|editor)
+  lembrado na sessão por `ShareLinkAccess`), `feed_visibility` route|members. Convidados em `itinerary_members`: quem acompanha (viewer, ou editor se também escreve) e quem faz a rota (companion)
   e links `itinerary_invites` (`/convite/{token}`). Permissões em `ItineraryPolicy` (`view`, `viewFeed`, `post`, `update`).
+- Começar uma rota (`ItineraryStartController`, `FeedActions::start()`): entrada `start` no feed com `started_at`, uma por pessoa e rota; apagá-la anula o início. Só o dono e os
+  companheiros começam (`start`), e só o dono e os convidados veem, mesmo em rotas públicas: quem listar entradas usa `ItineraryEntry::seenBy($user)`. "Quem faz a rota" =
+  `ItineraryPresenter::crew()` e `components/route-crew.tsx`. Na API estas entradas vão com `type` note (`forApp()`), porque a app já instalada não conhece `start`.
 - Feed: página `/feed` (`FeedController`, consultas em `App\Itineraries\RoutesFeed`: mine|shared|public). Comentários e gostos
   em `itinerary_entry_comments`/`itinerary_entry_likes` (`FeedInteractionController`, gate `interact` = vê o feed).
-- Avisos: notificações Laravel na base (`App\Notifications\FeedActivity`: entry|comment|invite|joined), decididas em
+- Avisos: notificações Laravel na base (`App\Notifications\FeedActivity`: entry|comment|invite|companion|joined|start), decididas em
   `App\Itineraries\FeedNotifier` (quem fez a ação nunca é avisado). Página `/avisos`; prop partilhada `unreadNotifications`.
 - Carimbos (o "gosto" do james): tabela `seals` polimórfica (morph map `entry`, `comment`, `itinerary`, `track`), trait `HasSeals`
   (`withSeals($user)`, `toggleSeal`, `sealSummary`), `SealController` e ability `seal` nas policies (não se carimba o que é seu).

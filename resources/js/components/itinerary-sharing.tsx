@@ -9,9 +9,18 @@ import { Input } from '@/components/ui/input';
 import type { Itinerary, ItinerarySharing, MemberRole } from '@/types';
 
 const roleLabels: Record<MemberRole, string> = {
-    viewer: 'Vê',
-    editor: 'Vê e escreve',
+    companion: 'Faz a rota comigo',
+    viewer: 'Acompanha no feed',
+    editor: 'Acompanha e escreve no feed',
 };
+
+const inviteLinks: Record<MemberRole, string> = {
+    companion: 'Link para fazer a rota',
+    viewer: 'Link para acompanhar',
+    editor: 'Link para acompanhar e escrever',
+};
+
+const roles = Object.keys(roleLabels) as MemberRole[];
 
 const visibilityText: Record<Itinerary['visibility'], string> = {
     public: 'Pública: qualquer pessoa vê a rota.',
@@ -26,7 +35,7 @@ type Props = {
 
 /**
  * Partilha da rota, para o dono: link (rotas por link), convidados com
- * permissão de ver ou escrever no feed, e links de convite.
+ * que fazem a rota ou só a acompanham, e links de convite.
  */
 export function ItinerarySharingPanel({ itinerary, sharing }: Props) {
     const slug = itinerary.slug;
@@ -87,6 +96,10 @@ export function ItinerarySharingPanel({ itinerary, sharing }: Props) {
                 <span className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
                     Convidados
                 </span>
+                <p className="text-xs text-muted-foreground">
+                    Quem faz a rota contigo confirma quando começou e escreve no
+                    feed. Quem acompanha recebe as novidades.
+                </p>
                 {sharing.members.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
                         Ainda não convidaste ninguém.
@@ -130,7 +143,7 @@ export function ItinerarySharingPanel({ itinerary, sharing }: Props) {
                                     </button>
                                 </div>
                                 <select
-                                    aria-label={`Permissão de ${member.user.name}`}
+                                    aria-label={`O que ${member.user.name} faz na rota`}
                                     value={member.role}
                                     onChange={(e) =>
                                         router.patch(
@@ -169,8 +182,8 @@ export function ItinerarySharingPanel({ itinerary, sharing }: Props) {
                             <div className="flex gap-2">
                                 <select
                                     name="role"
-                                    defaultValue="editor"
-                                    aria-label="Permissão"
+                                    defaultValue="companion"
+                                    aria-label="O que faz na rota"
                                     className={selectClass}
                                 >
                                     <RoleOptions />
@@ -231,7 +244,7 @@ export function ItinerarySharingPanel({ itinerary, sharing }: Props) {
                     </div>
                 ))}
                 <div className="flex flex-wrap gap-2">
-                    {(['viewer', 'editor'] as MemberRole[]).map((role) => (
+                    {roles.map((role) => (
                         <Button
                             key={role}
                             type="button"
@@ -247,10 +260,7 @@ export function ItinerarySharingPanel({ itinerary, sharing }: Props) {
                                 )
                             }
                         >
-                            <Link2 />{' '}
-                            {role === 'viewer'
-                                ? 'Link para ver'
-                                : 'Link para escrever'}
+                            <Link2 /> {inviteLinks[role]}
                         </Button>
                     ))}
                 </div>
@@ -262,7 +272,7 @@ export function ItinerarySharingPanel({ itinerary, sharing }: Props) {
 function RoleOptions() {
     return (
         <>
-            {(Object.keys(roleLabels) as MemberRole[]).map((role) => (
+            {roles.map((role) => (
                 <option key={role} value={role}>
                     {roleLabels[role]}
                 </option>

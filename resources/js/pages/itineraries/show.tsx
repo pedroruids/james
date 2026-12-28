@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { CalendarDays, Download, LogOut, Pencil, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
+import { RouteCrew } from '@/components/route-crew';
 import { AddStages, RemoveStage } from '@/components/route-stages';
 import { ElevationProfile } from '@/components/elevation-profile';
 import { FeedComposer } from '@/components/feed-composer';
@@ -41,6 +42,7 @@ import {
 } from '@/routes/itineraries/stops';
 import { index as poisIndex, show as showPoi } from '@/routes/pois';
 import type {
+    CrewMember,
     Itinerary,
     ItineraryLeg,
     ItinerarySharing,
@@ -64,11 +66,20 @@ type Props = {
     canSeal: boolean;
     /** Só para o dono e os convidados. */
     stops: ItineraryStop[] | null;
+    /** Quem faz a rota; só para o dono e os convidados. */
+    crew: CrewMember[] | null;
+    canStart: boolean;
 };
 
 type Point = { lat: number; lon: number };
 
 type Tab = 'etapas' | 'feed';
+
+const membershipText: Record<MemberRole, string> = {
+    companion: 'Fazes esta rota: confirmas quando começas e escreves no feed.',
+    editor: 'Acompanhas esta rota: vês e escreves no feed.',
+    viewer: 'Acompanhas esta rota: vês a rota e o feed.',
+};
 
 export default function ItineraryShow({
     itinerary,
@@ -82,6 +93,8 @@ export default function ItineraryShow({
     seals,
     canSeal,
     stops,
+    crew,
+    canStart,
 }: Props) {
     const { auth } = usePage().props;
     const [tab, setTab] = useState<Tab>('etapas');
@@ -135,6 +148,12 @@ export default function ItineraryShow({
     ];
 
     const { totals } = itinerary;
+    // Para quem acompanha, só quando há mais do que o dono por começar.
+    const showCrew =
+        crew !== null &&
+        ((canStart && totals.stages > 0) ||
+            crew.length > 1 ||
+            crew.some((m) => m.started_at !== null));
     const tabs: { key: Tab; label: string }[] = [
         { key: 'etapas', label: 'Etapas' },
         {
@@ -280,6 +299,15 @@ export default function ItineraryShow({
 
                 <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
                     <main className="order-2 flex min-w-0 flex-col gap-5 lg:order-1 lg:w-88 lg:shrink-0 xl:w-md">
+                        {crew && auth.user && showCrew && (
+                            <RouteCrew
+                                slug={itinerary.slug}
+                                crew={crew}
+                                userId={auth.user.id}
+                                canStart={canStart && totals.stages > 0}
+                            />
+                        )}
+
                         {(listed.length > 0 ||
                             (canEdit && selected !== null)) && (
                             <PlacesPanel
@@ -482,9 +510,7 @@ export default function ItineraryShow({
                             <div className="flex flex-col gap-2 rounded-2xl bg-card p-4 text-sm">
                                 <p className="flex items-center gap-2">
                                     <Users className="size-4 text-forest" />
-                                    {membership.role === 'editor'
-                                        ? 'Foste convidado: vês a rota e escreves no feed.'
-                                        : 'Foste convidado: vês a rota e o feed.'}
+                                    {membershipText[membership.role]}
                                 </p>
                                 <button
                                     type="button"

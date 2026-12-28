@@ -64,6 +64,7 @@ class RoutesFeed
         $query = ItineraryEntry::query()
             ->withCoordinates()
             ->withInteractions($user)
+            ->seenBy($user)
             ->with([
                 'user:id,name', 'poi.category', 'leg', 'itinerary:id,slug,name,user_id,visibility,feed_visibility',
                 'track' => fn ($q) => $q->withGeoJson(self::TRACK_TOLERANCE)->withSeals($user),

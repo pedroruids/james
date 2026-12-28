@@ -16,6 +16,7 @@ export const entryStyles: Record<
     poi: { label: 'POI', fg: '#b4501c', bg: '#f8e6da' },
     photo: { label: 'Foto', fg: '#7a4fa3', bg: '#efe7f6' },
     track: { label: 'Trilho', fg: '#1e4634', bg: '#e3ece6' },
+    start: { label: 'Partida', fg: '#6b4e00', bg: '#fcefc4' },
 };
 
 export const poiGroups: { key: PoiGroup; label: string; color: string }[] = [
@@ -60,6 +61,23 @@ export function formatDate(iso: string | null): string {
               month: 'short',
           })
         : '';
+}
+
+/** "28/12, 08:12", na hora de quem vê. */
+export function formatDateTime(iso: string): string {
+    return new Date(iso).toLocaleString('pt-PT', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+}
+
+/** Valor de um `<input type="datetime-local">`, na hora local. */
+export function toLocalInput(date: Date): string {
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+
+    return local.toISOString().slice(0, 16);
 }
 
 /** Dia de uma etapa: a data de início mais os dias que passaram ("3 de maio"). */

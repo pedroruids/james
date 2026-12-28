@@ -69,7 +69,7 @@ export function FeedComposer({
                         role="radiogroup"
                         aria-label="Tipo de entrada"
                     >
-                        {(Object.keys(entryStyles) as EntryType[])
+                        {(['note', 'poi', 'photo'] as EntryType[])
                             .filter((key) => allowPoi || key !== 'poi')
                             .map((key) => (
                                 <button

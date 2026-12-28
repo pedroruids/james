@@ -5,12 +5,13 @@ namespace App\Notifications;
 use App\Models\Itinerary;
 use App\Models\Track;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Notifications\Notification;
 
 /**
  * Aviso no james: alguém publicou no feed de uma rota, comentou uma entrada
  * (de uma rota ou de um trilho carregado, e aí vem `track` em vez de `itinerary`),
- * convidou-nos para uma rota ou entrou numa rota nossa por um link de convite. Fica só na base de dados (página /avisos).
+ * convidou-nos para acompanhar ou fazer uma rota, começou-a ou entrou numa rota nossa por um link de convite. Fica só na base de dados (página /avisos).
  */
 class FeedActivity extends Notification
 {
@@ -20,7 +21,12 @@ class FeedActivity extends Notification
 
     public const INVITE = 'invite';
 
+    /** Convite para fazer a rota (o `INVITE` é para acompanhar). */
+    public const COMPANION = 'companion';
+
     public const JOINED = 'joined';
+
+    public const START = 'start';
 
     public function __construct(
         public readonly string $kind,
@@ -29,6 +35,7 @@ class FeedActivity extends Notification
         public readonly ?string $title = null,
         public readonly ?string $excerpt = null,
         public readonly ?Track $track = null,
+        public readonly ?CarbonInterface $startedAt = null,
     ) {}
 
     /**
@@ -51,6 +58,7 @@ class FeedActivity extends Notification
             'track' => $this->track ? ['id' => $this->track->id, 'name' => $this->track->name] : null,
             'title' => $this->title,
             'excerpt' => $this->excerpt,
+            ...($this->startedAt ? ['started_at' => $this->startedAt->toIso8601String()] : []),
         ];
     }
 }

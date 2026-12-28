@@ -42,6 +42,10 @@ Route::middleware(['auth:sanctum', 'verified', 'throttle:120,1'])->group(functio
     Route::post('itineraries/{itinerary}/seal', [FeedController::class, 'sealItinerary'])->name('api.itineraries.seal');
     Route::post('tracks/{track}/seal', [FeedController::class, 'sealTrack'])->whereNumber('track')->name('api.tracks.seal');
 
+    // Comecei a rota (o dono e os companheiros).
+    Route::post('itineraries/{itinerary}/start', [ItineraryController::class, 'start'])->name('api.itineraries.start');
+    Route::delete('itineraries/{itinerary}/start', [ItineraryController::class, 'undoStart'])->name('api.itineraries.start.undo');
+
     Route::get('notifications', [NotificationController::class, 'index'])->name('api.notifications.index');
     Route::post('notifications/read', [NotificationController::class, 'markAsRead'])->name('api.notifications.read');
 });

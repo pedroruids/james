@@ -24,7 +24,7 @@ export type ItineraryLeg = {
     };
 };
 
-export type EntryType = 'note' | 'poi' | 'photo' | 'track';
+export type EntryType = 'note' | 'poi' | 'photo' | 'track' | 'start';
 
 /** Trilho carregado que aparece no feed (entradas `track`). */
 export type FeedTrack = {
@@ -44,6 +44,8 @@ export type ItineraryEntry = {
     type: EntryType;
     title: string | null;
     body: string | null;
+    /** Só nas entradas `start`: quando a pessoa começou a rota. */
+    started_at: string | null;
     leg_id: number | null;
     leg_label: string | null;
     lat: number | null;
@@ -78,7 +80,17 @@ export type DashboardFeedEntry = ItineraryEntry & {
 
 export type ItineraryVisibility = 'public' | 'unlisted' | 'private';
 export type FeedVisibility = 'route' | 'members';
-export type MemberRole = 'viewer' | 'editor';
+/** Quem acompanha (`editor` também escreve no feed) e quem faz a rota (`companion`). */
+export type MemberRole = 'viewer' | 'editor' | 'companion';
+
+/** Quem faz a rota: o dono e os companheiros. */
+export type CrewMember = {
+    user: { id: number; name: string };
+    owner: boolean;
+    /** Entrada do feed que diz que começou: apagá-la anula o início. */
+    entry_id: number | null;
+    started_at: string | null;
+};
 
 export type ItinerarySharing = {
     share_url: string | null;

@@ -11,7 +11,7 @@ use App\Models\User;
 
 /**
  * Quem vê e mexe numa rota: o dono planeia; os convidados veem e, se forem
- * editores, escrevem no feed; as rotas por link abrem para quem tem a chave.
+ * editores ou companheiros, escrevem no feed; os companheiros fazem a rota; as rotas por link abrem para quem tem a chave.
  */
 class ItineraryPolicy
 {
@@ -41,10 +41,17 @@ class ItineraryPolicy
         return $this->isMemberOrOwner($user, $itinerary);
     }
 
-    /** Escrever no feed: o dono e os convidados editores. */
+    /** Escrever no feed: o dono, os convidados editores e os companheiros. */
     public function post(User $user, Itinerary $itinerary): bool
     {
-        return $itinerary->isOwnedBy($user) || $itinerary->roleOf($user) === MemberRole::Editor;
+        return $itinerary->isOwnedBy($user) || ($itinerary->roleOf($user)?->canPost() ?? false);
+    }
+
+    /** Dizer que começou a rota: o dono e os companheiros. Os planos oficiais dos Caminhos copiam-se primeiro. */
+    public function start(User $user, Itinerary $itinerary): bool
+    {
+        return $itinerary->caminho_id === null
+            && ($itinerary->isOwnedBy($user) || $itinerary->roleOf($user) === MemberRole::Companion);
     }
 
     /** Planear (tracks, definições) e gerir a partilha: só o dono. */

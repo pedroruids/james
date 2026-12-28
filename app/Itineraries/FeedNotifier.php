@@ -2,6 +2,7 @@
 
 namespace App\Itineraries;
 
+use App\Enums\MemberRole;
 use App\Models\Itinerary;
 use App\Models\ItineraryEntry;
 use App\Models\ItineraryEntryComment;
@@ -35,6 +36,20 @@ class FeedNotifier
         ));
     }
 
+    /** Alguém começou a rota: o dono e os convidados. Os companheiros são convidados a confirmar o seu. */
+    public function routeStarted(ItineraryEntry $entry): void
+    {
+        $itinerary = $entry->itinerary;
+        $ids = $itinerary->members()->pluck('user_id')->push($itinerary->user_id);
+
+        $this->send($ids, $entry->user_id, new FeedActivity(
+            FeedActivity::START,
+            $entry->user,
+            $itinerary,
+            startedAt: $entry->started_at,
+        ));
+    }
+
     /** Novo comentário: quem publicou a entrada, o dono da rota (ou do trilho) e quem já comentou. */
     public function commentPosted(ItineraryEntryComment $comment): void
     {
@@ -63,7 +78,8 @@ class FeedNotifier
             return;
         }
 
-        $member->user->notify(new FeedActivity(FeedActivity::INVITE, $by, $member->itinerary));
+        $kind = $member->role === MemberRole::Companion ? FeedActivity::COMPANION : FeedActivity::INVITE;
+        $member->user->notify(new FeedActivity($kind, $by, $member->itinerary));
     }
 
     /** Alguém entrou por um link de convite: avisa o dono. */

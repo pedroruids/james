@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EntryCard } from '@/components/entry-card';
 import { Map } from '@/components/map';
+import { RouteCrew } from '@/components/route-crew';
 import { SealButton } from '@/components/seal-button';
 import { BackButton, Button, Card, Label, Notice, OfflineBanner, Segmented, Text, Title, Touch } from '@/components/ui';
 import { followLeg, setFollow, useFollow } from '@/lib/follow';
@@ -13,6 +14,7 @@ import { boundsOf, mergeBounds } from '@/lib/geo';
 import { colors, poiTabs } from '@/lib/theme';
 import type { ItineraryDetail, Leg, PoiGroup } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
+import { useSession } from '@/lib/session';
 import { useRecorder } from '@/recording/recorder';
 
 const VISIBILITY = { public: 'pública', unlisted: 'por link', private: 'privada' };
@@ -25,6 +27,7 @@ export default function ItineraryScreen() {
     const { data, error, stale, reload, setData } = useApi<ItineraryDetail>(`itineraries/${encodeURIComponent(slug)}`);
     const follow = useFollow();
     const recording = useRecorder().activity !== null;
+    const { user } = useSession();
     const [tab, setTab] = useState<'legs' | 'feed'>('legs');
     const [picked, setPicked] = useState<number | null>(null);
     const itinerary = data?.data;
@@ -86,6 +89,10 @@ export default function ItineraryScreen() {
                             ? <Button title="Voltar à gravação" kind="outline" small onPress={() => router.push('/copiloto')} />
                             : <Button title={`Começar ${leg.label.toLowerCase()}`} kind="go" small onPress={() => begin(leg)} />)}
                     </View>
+                    {data.meta.crew && user && (data.meta.can_start || data.meta.crew.length > 1 || data.meta.crew.some((m) => m.started_at)) && (
+                        <RouteCrew slug={itinerary.slug} crew={data.meta.crew} userId={user.id}
+                            canStart={data.meta.can_start && totals.stages > 0} onChange={() => void reload()} />
+                    )}
                     <Segmented label="Trilhos ou feed" value={tab} onChange={setTab}
                         options={[{ value: 'legs', label: 'Trilhos' }, { value: 'feed', label: `Feed${itinerary.entries.length ? ` (${itinerary.entries.length})` : ''}` }]} />
 

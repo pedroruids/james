@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { authHeaders } from '@/lib/api';
 import { API_URL } from '@/lib/config';
 import { entryKind } from '@/lib/entry';
-import { ago, climb, km } from '@/lib/format';
+import { ago, climb, km, moment } from '@/lib/format';
 import { colors } from '@/lib/theme';
 import type { Entry, Seals } from '@/lib/types';
 
@@ -24,7 +24,7 @@ export function EntryCard({ entry, onSeals, inItinerary = false }: {
     return (
         <Card>
             <EntryHeader entry={entry} inItinerary={inItinerary} />
-            <Touch onPress={open} accessibilityLabel={`Abrir: ${entry.title ?? entryKind(entry.type).label}`}>
+            <Touch onPress={open} accessibilityLabel={`Abrir: ${entry.title ?? entryKind(entry).label}`}>
                 <EntryBody entry={entry} />
             </Touch>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 14, paddingVertical: 2 }}>
@@ -40,7 +40,7 @@ export function EntryCard({ entry, onSeals, inItinerary = false }: {
 }
 
 export function EntryHeader({ entry, inItinerary = false }: { entry: Entry; inItinerary?: boolean }) {
-    const kind = entryKind(entry.type);
+    const kind = entryKind(entry);
     const where = [
         inItinerary ? null : (entry.itinerary?.name ?? (entry.type === 'track' ? 'Trilho carregado' : null)),
         entry.leg_label,
@@ -89,6 +89,7 @@ export function EntryBody({ entry, large = false }: { entry: Entry; large?: bool
             )}
             <View style={{ paddingHorizontal: 14, paddingTop: entry.photo_url ? 10 : 0, paddingBottom: 2, gap: 3 }}>
                 {entry.title && <Text size={large ? 20 : 16} weight={large ? 'display' : 'semibold'} style={{ lineHeight: large ? 25 : 21 }}>{entry.title}</Text>}
+                {entry.started_at && <Text size={14} color={colors.text}>Partiu a {moment(entry.started_at)}</Text>}
                 {entry.poi && <Text size={13} weight="medium" color={colors.variant}>{entry.poi.category}{entry.poi.status === 'pending' ? ' · à espera de aprovação' : ''}</Text>}
                 {entry.body && <Text size={large ? 15 : 14} color={colors.text} numberOfLines={large ? undefined : 4} style={{ lineHeight: large ? 22 : 20 }}>{entry.body}</Text>}
             </View>
