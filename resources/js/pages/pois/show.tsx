@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/itinerary';
 import { groupOf, statusLabels } from '@/lib/pois';
 import { cn } from '@/lib/utils';
+import { explore } from '@/routes';
 import type {
     PoiClaimStatus,
     PoiDetail,
@@ -76,7 +77,7 @@ export default function PoiShow({ poi, ratings, can, myClaim }: Props) {
                         >
                             <strong>{statusLabels[poi.status].label}.</strong>{' '}
                             {poi.status === 'pending'
-                                ? 'Só tu (e quem modera) vês este ponto até ser aprovado.'
+                                ? 'Só tu (e quem modera) vês este sítio até ser aprovado.'
                                 : (poi.review_note ?? 'Não foi publicado.')}
                         </div>
                     )}
@@ -136,7 +137,7 @@ export default function PoiShow({ poi, ratings, can, myClaim }: Props) {
                                 ? 'Só se avalia depois de aprovado.'
                                 : poi.managed && can.update
                                   ? 'É o teu sítio: as avaliações são de quem passa por cá.'
-                                  : 'Não podes avaliar um ponto proposto por ti.'
+                                  : 'Não podes avaliar um sítio proposto por ti.'
                         }
                     />
                 </div>
@@ -244,7 +245,7 @@ export default function PoiShow({ poi, ratings, can, myClaim }: Props) {
                         >
                             <Trash2 />
                             {poi.status === 'approved'
-                                ? 'Apagar ponto'
+                                ? 'Apagar sítio'
                                 : 'Retirar proposta'}
                         </Button>
                     )}
@@ -256,7 +257,8 @@ export default function PoiShow({ poi, ratings, can, myClaim }: Props) {
 
 PoiShow.layout = (props: Props) => ({
     breadcrumbs: [
-        { title: 'Pontos de interesse', href: PoiController.index() },
+        { title: 'Explorar', href: explore() },
+        { title: 'Sítios', href: PoiController.index() },
         { title: props.poi.name, href: '#' },
     ],
 });

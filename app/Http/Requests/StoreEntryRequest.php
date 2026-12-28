@@ -45,8 +45,8 @@ class StoreEntryRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'lat.required_if' => 'Marca o POI no mapa.',
-            'lon.required_if' => 'Marca o POI no mapa.',
+            'lat.required_if' => 'Marca o sítio no mapa.',
+            'lon.required_if' => 'Marca o sítio no mapa.',
         ];
     }
 

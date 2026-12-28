@@ -12,6 +12,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { formatDistance, formatElevation } from '@/lib/format';
 import { totalDistance } from '@/lib/stage-split';
 import type { Lodging, SplitPlan, TrackSample } from '@/lib/stage-split';
+import { explore } from '@/routes';
 import { index, show } from '@/routes/tracks';
 import type { SelectOption, TravelMode } from '@/types';
 
@@ -228,6 +229,7 @@ export default function TrackSplit({
 
 TrackSplit.layout = (props: Props) => ({
     breadcrumbs: [
+        { title: 'Explorar', href: explore() },
         { title: 'Trilhos', href: index() },
         { title: props.track.name, href: show(props.track.id) },
         { title: 'Dividir em etapas', href: '#' },

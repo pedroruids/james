@@ -174,7 +174,7 @@ export default function MyLibrary({
 }
 
 MyLibrary.layout = {
-    breadcrumbs: [{ title: 'Os meus trilhos e rotas', href: library() }],
+    breadcrumbs: [{ title: 'Os meus', href: library() }],
 };
 
 function Tab({

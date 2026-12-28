@@ -33,6 +33,8 @@ class ItineraryController extends Controller
 
         $page = Itinerary::query()
             ->visibleTo($user)
+            // A app mostra os Caminhos num separador próprio.
+            ->unless($request->boolean('caminhos', true), fn ($q) => $q->withoutOfficial())
             ->when($request->boolean('mine'), fn ($q) => $user
                 ? $q->where(fn ($q) => $q
                     ->where('itineraries.user_id', $user->id)

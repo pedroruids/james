@@ -1,8 +1,9 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { CalendarDays, Download, LogOut, Pencil, Users } from 'lucide-react';
+import { LogOut, Plus, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
 import { RouteCrew } from '@/components/route-crew';
+import { RouteHeader } from '@/components/route-header';
 import { AddStages, RemoveStage } from '@/components/route-stages';
 import { ElevationProfile } from '@/components/elevation-profile';
 import { FeedComposer } from '@/components/feed-composer';
@@ -14,7 +15,6 @@ import { ItinerarySharingPanel } from '@/components/itinerary-sharing';
 import { LegsMap } from '@/components/legs-map';
 import { PlacesPanel, placeDistance } from '@/components/places-panel';
 import { RatingsSection } from '@/components/ratings-section';
-import { SendToDevice } from '@/components/send-to-device';
 import { SealButton } from '@/components/seal-button';
 import SealController from '@/actions/App/Http/Controllers/SealController';
 import { Button } from '@/components/ui/button';
@@ -28,14 +28,16 @@ import {
     poiGroups,
     stageDate,
 } from '@/lib/itinerary';
+import { readRouteTab } from '@/lib/route-tabs';
 import { stopKinds } from '@/lib/stops';
 import { cn } from '@/lib/utils';
-import { download, edit, index, plan, show } from '@/routes/itineraries';
-import { course } from '@/routes/itineraries/legs';
+import { explore, library } from '@/routes';
+import { edit, show } from '@/routes/itineraries';
 import {
     nearby as nearbyPlaces,
     search as searchPlaces,
 } from '@/routes/itineraries/legs/places';
+import { edit as editStages } from '@/routes/itineraries/stages';
 import {
     destroy as removeStop,
     store as storeStop,
@@ -50,11 +52,13 @@ import type {
     MemberRole,
     PoiCategoryOption,
     RatingSummary,
+    RouteHeaderInfo,
     SealSummary,
 } from '@/types';
 
 type Props = {
     itinerary: Itinerary;
+    header: RouteHeaderInfo;
     canEdit: boolean;
     canPost: boolean;
     membership: { id: number; role: MemberRole } | null;
@@ -73,8 +77,6 @@ type Props = {
 
 type Point = { lat: number; lon: number };
 
-type Tab = 'etapas' | 'feed';
-
 const membershipText: Record<MemberRole, string> = {
     companion: 'Fazes esta rota: confirmas quando começas e escreves no feed.',
     editor: 'Acompanhas esta rota: vês e escreves no feed.',
@@ -83,6 +85,7 @@ const membershipText: Record<MemberRole, string> = {
 
 export default function ItineraryShow({
     itinerary,
+    header,
     canEdit,
     canPost,
     membership,
@@ -96,8 +99,9 @@ export default function ItineraryShow({
     crew,
     canStart,
 }: Props) {
-    const { auth } = usePage().props;
-    const [tab, setTab] = useState<Tab>('etapas');
+    const { url, props } = usePage();
+    const { auth } = props;
+    const { tab, starting } = readRouteTab(url);
     const [draftPoint, setDraftPoint] = useState<Point | null>(null);
     const [selectedId, setSelectedId] = useState<number | null>(
         itinerary.legs[0]?.id ?? null,
@@ -148,240 +152,69 @@ export default function ItineraryShow({
     ];
 
     const { totals } = itinerary;
-    // Para quem acompanha, só quando há mais do que o dono por começar.
-    const showCrew =
-        crew !== null &&
-        ((canStart && totals.stages > 0) ||
-            crew.length > 1 ||
-            crew.some((m) => m.started_at !== null));
-    const tabs: { key: Tab; label: string }[] = [
-        { key: 'etapas', label: 'Etapas' },
-        {
-            key: 'feed',
-            label: itinerary.feed_hidden
-                ? 'Feed'
-                : `Feed (${itinerary.entries.length})`,
-        },
-    ];
 
     return (
         <>
             <Head title={itinerary.name} />
 
-            {/* Cabeçalho a toda a largura. Por baixo, em ecrã largo: trilhos à esquerda e mapa fixo à direita; em ecrã estreito: mapa e depois trilhos. */}
+            {/* O cabeçalho é o mesmo em todas as partes da rota. Por baixo, em ecrã largo: a parte aberta à esquerda e o mapa fixo à direita; em ecrã estreito, primeiro o mapa. */}
             <div className="flex flex-col gap-5 p-4">
-                <header className="flex flex-col gap-4">
-                    <div className="flex flex-col gap-3">
-                        <div className="min-w-0">
-                            <div className="text-xs font-bold tracking-wider text-[#8a6400] uppercase">
-                                {itinerary.activity_label} ·{' '}
-                                {totals.stages > 1
-                                    ? `rota de ${totals.stages} dias`
-                                    : 'rota'}
-                            </div>
-                            <h1 className="mt-1 font-display text-4xl leading-tight font-bold">
-                                {itinerary.name}
-                            </h1>
-                            {itinerary.user && (
-                                <p className="mt-1 text-muted-foreground">
-                                    por {itinerary.user.name}
-                                </p>
-                            )}
-                            {itinerary.description && (
-                                <p className="mt-2 whitespace-pre-line">
-                                    {itinerary.description}
-                                </p>
-                            )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <SealButton
-                                size="lg"
-                                seals={seals}
-                                canSeal={canSeal}
-                                url={SealController.itinerary.url(
-                                    itinerary.slug,
-                                )}
-                                seed={itinerary.id}
-                                reason={
-                                    auth.user
-                                        ? undefined
-                                        : 'Entra para carimbar esta rota.'
-                                }
-                            />
-                            {canEdit && (
-                                <Button asChild>
-                                    <Link href={edit(itinerary.slug)}>
-                                        <Pencil /> Planear / editar
-                                    </Link>
-                                </Button>
-                            )}
-                            {stops !== null && totals.stages > 0 && (
-                                <Button variant="outline" asChild>
-                                    <Link href={plan(itinerary.slug)}>
-                                        <CalendarDays /> Dormir, comer e visitar
-                                    </Link>
-                                </Button>
-                            )}
-                            <SendToDevice
-                                courses={itinerary.legs.map((leg) => ({
-                                    key: leg.id,
-                                    label: `${leg.label}: ${leg.name}`,
-                                    places: placesOn(
-                                        leg.id,
-                                        stops ?? [],
-                                        itinerary.entries,
-                                    ),
-                                    url: (format) =>
-                                        course.url([
-                                            itinerary.slug,
-                                            leg.id,
-                                            format,
-                                        ]),
-                                }))}
-                                initial={selectedId}
-                                isPublic={itinerary.visibility === 'public'}
-                                addPlaces={
-                                    canEdit
-                                        ? {
-                                              href: plan.url(itinerary.slug),
-                                              text: 'Juntar sítios onde comer, dormir ou parar',
-                                          }
-                                        : undefined
-                                }
-                            />
-                            {itinerary.legs.length > 0 && (
-                                <Button variant="outline" asChild>
-                                    <a
-                                        href={download.url(itinerary.slug)}
-                                        title="Um track por dia e por variante"
-                                    >
-                                        <Download /> Descarregar GPX
-                                    </a>
-                                </Button>
-                            )}
-                        </div>
-                    </div>
-
-                    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        {[
-                            ['Distância', formatDistance(totals.distance_m)],
-                            ['Etapas', String(totals.stages)],
-                            [
-                                'Subida total',
-                                formatElevation(totals.elevation_gain_m),
-                            ],
-                            totals.optional > 0
-                                ? ['Variantes', String(totals.optional)]
-                                : [
-                                      'Média por dia',
-                                      formatDistance(
-                                          totals.stages > 0
-                                              ? totals.distance_m /
-                                                    totals.stages
-                                              : 0,
-                                      ),
-                                  ],
-                        ].map(([label, value]) => (
-                            <div
-                                key={label}
-                                className="rounded-2xl bg-card px-3 py-2"
-                            >
-                                <dt className="text-xs text-muted-foreground">
-                                    {label}
-                                </dt>
-                                <dd className="font-display text-lg font-bold">
-                                    {value}
-                                </dd>
-                            </div>
-                        ))}
-                    </dl>
-                </header>
+                <RouteHeader
+                    itinerary={itinerary}
+                    header={header}
+                    tab={tab}
+                    stops={stops}
+                    selectedLegId={selectedId}
+                >
+                    {canSeal || seals.count > 0 ? (
+                        <SealButton
+                            size="lg"
+                            seals={seals}
+                            canSeal={canSeal}
+                            url={SealController.itinerary.url(itinerary.slug)}
+                            seed={itinerary.id}
+                            reason={
+                                auth.user
+                                    ? undefined
+                                    : 'Entra para carimbar esta rota.'
+                            }
+                        />
+                    ) : null}
+                </RouteHeader>
 
                 <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
                     <main className="order-2 flex min-w-0 flex-col gap-5 lg:order-1 lg:w-88 lg:shrink-0 xl:w-md">
-                        {crew && auth.user && showCrew && (
-                            <RouteCrew
-                                slug={itinerary.slug}
-                                crew={crew}
-                                userId={auth.user.id}
-                                canStart={canStart && totals.stages > 0}
-                            />
+                        {tab === 'percurso' && itinerary.description && (
+                            <p className="whitespace-pre-line">
+                                {itinerary.description}
+                            </p>
                         )}
 
-                        {(listed.length > 0 ||
-                            (canEdit && selected !== null)) && (
-                            <PlacesPanel
-                                listed={listed}
-                                finder={finder}
-                                near={{
-                                    lat: (south + north) / 2,
-                                    lon: (west + east) / 2,
-                                }}
-                                where={`do ${selected?.label ?? 'trilho'}`}
-                                empty="Junta cafés, fontes, miradouros ou sítios teus. Vão contigo no ficheiro para o aparelho."
-                                note={
-                                    stops !== null
-                                        ? 'Os sítios do plano só os veem tu e os convidados; os do feed, quem vê o feed.'
-                                        : undefined
-                                }
-                                onAdd={
-                                    canEdit && selected
-                                        ? (place, onDone) =>
-                                              router.post(
-                                                  storeStop.url(itinerary.slug),
-                                                  {
-                                                      ...place,
-                                                      // Marcado à mão pode ser de outro dia: vai para o mais perto.
-                                                      leg_id:
-                                                          finder.mode ===
-                                                          'search'
-                                                              ? day
-                                                              : null,
-                                                  },
-                                                  {
-                                                      only: ['stops', 'errors'],
-                                                      preserveScroll: true,
-                                                      preserveState: true,
-                                                      onError: (errors) =>
-                                                          onDone(
-                                                              Object.values(
-                                                                  errors,
-                                                              )[0],
-                                                          ),
-                                                      onSuccess: () =>
-                                                          onDone(null),
-                                                  },
-                                              )
-                                        : undefined
-                                }
-                            />
+                        {tab === 'percurso' && canEdit && stages.length > 0 && (
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-muted-foreground">
+                                    Um dia por linha.
+                                </span>
+                                <Button variant="outline" asChild>
+                                    <Link href={editStages(itinerary.slug)}>
+                                        Ajustar etapas
+                                    </Link>
+                                </Button>
+                            </div>
                         )}
 
-                        <div role="tablist" className="flex gap-1 border-b">
-                            {tabs.map((t) => (
-                                <button
-                                    key={t.key}
-                                    role="tab"
-                                    type="button"
-                                    aria-selected={tab === t.key}
-                                    onClick={() => setTab(t.key)}
-                                    className={cn(
-                                        '-mb-px min-h-11 border-b-[3px] px-3.5 font-semibold',
-                                        tab === t.key
-                                            ? 'border-forest text-forest'
-                                            : 'border-transparent text-muted-foreground',
-                                    )}
-                                >
-                                    {t.label}
-                                </button>
-                            ))}
-                        </div>
-
-                        {tab === 'etapas' &&
+                        {tab === 'percurso' &&
                             (itinerary.legs.length === 0 ? (
-                                <p className="rounded-2xl bg-card p-6 text-muted-foreground">
-                                    Esta rota ainda não tem tracks.
-                                </p>
+                                <div className="flex flex-col items-start gap-3 rounded-2xl bg-card p-6 text-muted-foreground">
+                                    Esta rota ainda não tem trilhos.
+                                    {canEdit && (
+                                        <Button asChild>
+                                            <Link href={edit(itinerary.slug)}>
+                                                <Plus /> Juntar trilhos
+                                            </Link>
+                                        </Button>
+                                    )}
+                                </div>
                             ) : (
                                 <ol className="flex flex-col gap-2">
                                     {stages.map((stage) => (
@@ -465,6 +298,61 @@ export default function ItineraryShow({
                                 </ol>
                             ))}
 
+                        {tab === 'percurso' &&
+                            (listed.length > 0 ||
+                                (canEdit && selected !== null)) && (
+                                <PlacesPanel
+                                    listed={listed}
+                                    finder={finder}
+                                    near={{
+                                        lat: (south + north) / 2,
+                                        lon: (west + east) / 2,
+                                    }}
+                                    where={`do ${selected?.label ?? 'trilho'}`}
+                                    empty="Junta cafés, fontes, miradouros ou sítios teus. Vão contigo no ficheiro para o aparelho."
+                                    note={
+                                        stops !== null
+                                            ? 'Os sítios do plano só os veem tu e os convidados; os do feed, quem vê o feed.'
+                                            : undefined
+                                    }
+                                    onAdd={
+                                        canEdit && selected
+                                            ? (place, onDone) =>
+                                                  router.post(
+                                                      storeStop.url(
+                                                          itinerary.slug,
+                                                      ),
+                                                      {
+                                                          ...place,
+                                                          // Marcado à mão pode ser de outro dia: vai para o mais perto.
+                                                          leg_id:
+                                                              finder.mode ===
+                                                              'search'
+                                                                  ? day
+                                                                  : null,
+                                                      },
+                                                      {
+                                                          only: [
+                                                              'stops',
+                                                              'errors',
+                                                          ],
+                                                          preserveScroll: true,
+                                                          preserveState: true,
+                                                          onError: (errors) =>
+                                                              onDone(
+                                                                  Object.values(
+                                                                      errors,
+                                                                  )[0],
+                                                              ),
+                                                          onSuccess: () =>
+                                                              onDone(null),
+                                                      },
+                                                  )
+                                            : undefined
+                                    }
+                                />
+                            )}
+
                         {tab === 'feed' && itinerary.feed_hidden && (
                             <p className="rounded-2xl bg-card p-6 text-muted-foreground">
                                 O feed desta rota é só para quem foi convidado.
@@ -477,7 +365,7 @@ export default function ItineraryShow({
                                     <>
                                         <p className="text-sm text-muted-foreground">
                                             Clica no mapa para marcar o local da
-                                            nota, POI ou foto.
+                                            nota, sítio ou foto.
                                         </p>
                                         <FeedComposer
                                             itinerary={itinerary}
@@ -492,8 +380,8 @@ export default function ItineraryShow({
                                 )}
                                 {itinerary.entries.length === 0 ? (
                                     <p className="rounded-2xl bg-card p-6 text-muted-foreground">
-                                        Ainda não há notas, POIs ou fotos nesta
-                                        rota.
+                                        Ainda não há notas, sítios ou fotos
+                                        nesta rota.
                                     </p>
                                 ) : (
                                     itinerary.entries.map((entry) => (
@@ -506,7 +394,18 @@ export default function ItineraryShow({
                             </div>
                         )}
 
-                        {membership && (
+                        {tab === 'pessoas' && crew && auth.user && (
+                            <RouteCrew
+                                key={String(starting)}
+                                slug={itinerary.slug}
+                                crew={crew}
+                                userId={auth.user.id}
+                                canStart={canStart && totals.stages > 0}
+                                starting={starting}
+                            />
+                        )}
+
+                        {tab === 'pessoas' && membership && (
                             <div className="flex flex-col gap-2 rounded-2xl bg-card p-4 text-sm">
                                 <p className="flex items-center gap-2">
                                     <Users className="size-4 text-forest" />
@@ -533,14 +432,14 @@ export default function ItineraryShow({
                             </div>
                         )}
 
-                        {sharing && (
+                        {tab === 'pessoas' && sharing && (
                             <ItinerarySharingPanel
                                 itinerary={itinerary}
                                 sharing={sharing}
                             />
                         )}
 
-                        <div className="mt-6">
+                        {tab === 'percurso' && (
                             <RatingsSection
                                 ratings={ratings}
                                 canRate={canRate}
@@ -556,7 +455,7 @@ export default function ItineraryShow({
                                         : undefined
                                 }
                             />
-                        </div>
+                        )}
                     </main>
 
                     <div className="contents lg:sticky lg:top-4 lg:order-2 lg:flex lg:h-[calc(100svh-2rem)] lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-4">
@@ -597,7 +496,9 @@ export default function ItineraryShow({
 
 ItineraryShow.layout = (props: Props) => ({
     breadcrumbs: [
-        { title: 'Rotas', href: index() },
+        props.header.has_people
+            ? { title: 'Os meus', href: library({ query: { ver: 'rotas' } }) }
+            : { title: 'Explorar', href: explore() },
         { title: props.itinerary.name, href: show(props.itinerary.slug) },
     ],
 });
@@ -651,7 +552,7 @@ function listPlaces(
             .filter((e) => e.type === 'poi' && !(e.poi && known.has(e.poi.id)))
             .map((entry): ListedPlace => ({
                 key: `e${entry.id}`,
-                name: entry.title ?? entry.poi?.name ?? 'POI',
+                name: entry.title ?? entry.poi?.name ?? 'Sítio',
                 detail: [entry.poi?.category, entry.leg_label]
                     .filter(Boolean)
                     .join(' · '),
@@ -663,27 +564,6 @@ function listPlaces(
                 href: entry.poi ? showPoi.url(entry.poi.id) : undefined,
             })),
     ];
-}
-
-/** Sítios com local, do plano e do feed, que vão no ficheiro deste dia. */
-function placesOn(
-    legId: number,
-    stops: ItineraryStop[],
-    entries: Itinerary['entries'],
-): number {
-    const planned = stops.filter((s) => s.leg_id === legId && s.lat !== null);
-    const known = new Set(planned.map((s) => s.poi?.id).filter(Boolean));
-
-    return (
-        planned.length +
-        entries.filter(
-            (e) =>
-                e.type === 'poi' &&
-                e.leg_id === legId &&
-                e.lat !== null &&
-                !(e.poi && known.has(e.poi.id)),
-        ).length
-    );
 }
 
 function StageButton({
@@ -805,7 +685,7 @@ function SelectedLegCard({
                 ))}
             </div>
             <p className="text-xs text-muted-foreground">
-                POIs aprovados a menos de 500 m do track.
+                Sítios a menos de 500 m do trilho.
                 {center && (
                     <>
                         {' '}

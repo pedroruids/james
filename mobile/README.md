@@ -29,14 +29,20 @@ npm test
 
 ## Como está organizada
 
-- `src/app`: ecrãs (Expo Router). A barra de baixo define-se em `src/lib/tabs.ts`.
+- `src/app`: ecrãs (Expo Router). A barra de baixo define-se em `src/lib/tabs.ts`: Início (com o feed), Explorar, Começar, Caminhos e Os meus.
+- Só Avisos, Conta e as publicações pedem sessão. Quem grava sem conta fica com a gravação no telemóvel (`userId` = `GUEST`) até entrar.
+- `comecar` abre as escolhas do botão do meio; `preparar` é o ecrã antes de sair; `copiloto` a gravação; `resumo/[id]` a chegada;
+  `juntar` carrega um ficheiro e liga-o a um dia de uma rota.
+- `src/lib/route-day.ts`: em que dia da rota se vai. Segue as regras de `App\Itineraries\RouteToday` no servidor.
 - `src/lib/copilot.ts`: distância que falta, viragens, subidas e avisos. Só cálculo, com testes.
 - `src/recording`: gravação. O GPS (`task.ts`, também com o ecrã desligado) chama `recorder.ts`, que guarda cada ponto em SQLite.
-  Se a app for fechada, a gravação volta em pausa. `sync.ts` envia o GPX quando há rede, sem duplicar (`client_ref`).
+  Se a app for fechada, a gravação volta em pausa. `sync.ts` envia o GPX quando há rede, sem duplicar (`client_ref`), e depois o que está em
+  `outbox.ts`: publicações, fotos e inícios por enviar.
 - `src/lib/use-api.ts`: mostra a última resposta guardada enquanto pede a nova, e fica com ela se não houver rede.
 
 ## Limites conhecidos
 
 - O trilho a seguir e os sítios à volta ficam no telemóvel; o fundo do mapa precisa de rede.
 - As viragens saem da forma da linha, não dos cruzamentos: uma curva apertada também dá aviso.
-- Por fazer: editor, passaporte, publicar e partilhar a partir da app, avisos push, Karoo e Garmin.
+- Abrem no site: desenhar, juntar trilhos numa rota nova, planear um Caminho e ajustar etapas.
+- Por fazer: passaporte, receber um GPX partilhado por outra app, avisos push, envio direto para o Karoo.

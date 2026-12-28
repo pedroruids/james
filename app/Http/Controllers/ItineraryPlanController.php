@@ -7,6 +7,7 @@ use App\Itineraries\BookingReminders;
 use App\Itineraries\DayPlan;
 use App\Itineraries\ItineraryPresenter;
 use App\Itineraries\PlanCalendar;
+use App\Itineraries\RouteHeader;
 use App\Models\Itinerary;
 use App\Models\ItineraryStop;
 use App\Models\ItineraryTrack;
@@ -30,13 +31,13 @@ class ItineraryPlanController extends Controller
         private readonly ItineraryPresenter $presenter,
     ) {}
 
-    public function show(Request $request, Itinerary $itinerary): Response|RedirectResponse
+    public function show(Request $request, Itinerary $itinerary, RouteHeader $header): Response|RedirectResponse
     {
         Gate::authorize('viewPlan', $itinerary);
 
         $stages = $itinerary->stages()->get();
         if ($stages->isEmpty()) {
-            Inertia::flash('toast', ['type' => 'info', 'message' => 'Junta primeiro um track à rota.']);
+            Inertia::flash('toast', ['type' => 'info', 'message' => 'Junta primeiro um trilho à rota.']);
 
             return to_route($request->user()->can('update', $itinerary) ? 'itineraries.edit' : 'itineraries.show', $itinerary);
         }
@@ -47,12 +48,10 @@ class ItineraryPlanController extends Controller
         return Inertia::render('itineraries/plan', [
             // As geometrias só vão na primeira visita: mudar de dia pede `day` e `nearby`.
             'itinerary' => fn () => [
-                ...$this->presenter->summary($itinerary),
-                'legs' => array_values(array_filter(
-                    $this->presenter->stages($itinerary)['legs'],
-                    fn (array $l) => $l['kind'] === ItineraryTrack::KIND_STAGE,
-                )),
+                ...$this->presenter->summary($itinerary->loadMissing('user:id,name')),
+                ...$this->presenter->stages($itinerary),
             ],
+            'header' => fn () => $header->for($itinerary, $request->user()),
             'day' => $leg->day,
             'nearby' => fn () => $this->plan->nearby($itinerary, $leg, $request->user()),
             'stops' => fn () => $this->plan->stops($itinerary),

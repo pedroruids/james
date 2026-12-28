@@ -20,7 +20,7 @@ export function departure(detail: Detail, userId: number | undefined): Date | nu
     return detail.data.starts_on ? new Date(`${detail.data.starts_on}T00:00:00`) : null;
 }
 
-/** Mesma regra do servidor (`App\Itineraries\NextRoute`): depois do último dia feito ou, sem nada feito, o do calendário. */
+/** Mesma regra do servidor (`App\Itineraries\RouteToday`): depois do último dia feito ou, sem nada feito, o do calendário. */
 export function progress(detail: Detail, userId: number | undefined, now = new Date()): RouteProgress {
     const stages = stagesOf(detail);
     const done = detail.meta.done;

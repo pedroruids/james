@@ -16,7 +16,7 @@ use App\Tracks\TrackFilters;
 use App\Tracks\TrackImporter;
 use App\Tracks\TrackParseException;
 use App\Tracks\TrackPlaces;
-use Illuminate\Database\Eloquent\Builder;
+use App\Tracks\TrackStarts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,7 +49,7 @@ class TrackController extends Controller
                 ->latest('id')
                 ->paginate(50)
                 ->withQueryString()),
-            'starts' => fn () => $this->starts($query()),
+            'starts' => fn () => TrackStarts::of($query()),
             'activityTypes' => ActivityType::options(),
             'filters' => $filters->toArray(),
         ]);
@@ -180,30 +180,6 @@ class TrackController extends Controller
         $track->delete();
 
         return to_route('tracks.index');
-    }
-
-    /**
-     * Onde começa cada trilho, para os ícones do mapa.
-     *
-     * @param  Builder<Track>  $query
-     * @return list<array<string, mixed>>
-     */
-    private function starts(Builder $query): array
-    {
-        return array_values($query
-            ->select(['id', 'name', 'activity_type', 'distance_m'])
-            ->selectRaw('ST_X(ST_StartPoint(geom)) AS start_lon, ST_Y(ST_StartPoint(geom)) AS start_lat')
-            ->orderBy('name')
-            ->get()
-            ->map(fn (Track $track) => [
-                'id' => $track->id,
-                'name' => $track->name,
-                'distance_m' => round($track->distance_m),
-                'activity_type' => $track->activity_type->value,
-                'lon' => round((float) $track->getAttribute('start_lon'), 5),
-                'lat' => round((float) $track->getAttribute('start_lat'), 5),
-            ])
-            ->all());
     }
 
     /**

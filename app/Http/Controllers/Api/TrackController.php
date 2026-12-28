@@ -13,6 +13,7 @@ use App\Models\ItineraryRecording;
 use App\Models\Track;
 use App\Support\Bbox;
 use App\Support\Search;
+use App\Tracks\TrackFilters;
 use App\Tracks\TrackImporter;
 use App\Tracks\TrackParseException;
 use Illuminate\Http\JsonResponse;
@@ -38,6 +39,7 @@ class TrackController extends Controller
         $tracks = Track::query()
             ->visibleTo($request->user())
             ->when($bbox, fn ($q) => $q->inBbox($bbox))
+            ->unless($request->boolean('caminhos', true), fn ($q) => TrackFilters::withoutCaminhos($q))
             ->when($request->string('activity')->isNotEmpty(), fn ($q) => $q
                 ->whereIn('activity_type', $request->string('activity')->explode(',')->all()))
             ->when($request->string('q')->trim()->isNotEmpty(), fn ($q) => $q

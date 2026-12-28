@@ -1,9 +1,10 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useRef, useState } from 'react';
-import { ArrowUpRight, Check, Mountain, Route, Upload, X } from 'lucide-react';
+import { ArrowUpRight, Check, Mountain, Route, X } from 'lucide-react';
 import { ActivityMark } from '@/components/activity-mark';
 import { SealMark } from '@/components/seal-button';
 import { NO_FILTERS, TrackFiltersForm } from '@/components/track-filters';
+import { ExploreTabs } from '@/components/explore-tabs';
 import { TrackMap } from '@/components/track-map';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,8 @@ import {
 } from '@/lib/track-selection';
 import { cn } from '@/lib/utils';
 import { create as createItinerary } from '@/routes/itineraries';
-import { create, index, show, summary } from '@/routes/tracks';
+import { explore } from '@/routes';
+import { index, show, summary } from '@/routes/tracks';
 import type {
     Paginated,
     SelectOption,
@@ -68,6 +70,10 @@ export default function TracksIndex({
         );
     };
 
+    // Quem vem de Criar > Juntar trilhos numa rota: explica-se o que fazer.
+    const { url } = usePage();
+    const [joining] = useState(() => url.includes('juntar='));
+
     // Trilhos que começam no sítio em que se carregou no mapa.
     const [group, setGroup] = useState<number[]>([]);
     const groupStarts = starts.filter((s) => group.includes(s.id));
@@ -114,13 +120,24 @@ export default function TracksIndex({
 
             <div className="flex flex-1 flex-col gap-4 p-4 lg:h-[calc(100svh-5rem)] lg:flex-none lg:flex-row">
                 <section className="flex flex-col gap-3 lg:min-h-0 lg:w-96 lg:shrink-0">
+                    <h1 className="font-display text-3xl font-bold">
+                        Explorar
+                    </h1>
+                    <ExploreTabs active="trilhos" q={filters.q} />
+                    {joining && (
+                        <p className="rounded-xl bg-caminho/20 p-3">
+                            {auth.user
+                                ? 'Escolhe os trilhos pela ordem dos dias e carrega em "Criar rota". Podes juntar os teus e os públicos.'
+                                : 'Escolhe os trilhos pela ordem dos dias. Para guardar a rota precisas de entrar.'}
+                        </p>
+                    )}
                     <div className="flex items-center justify-between gap-2">
-                        <h1 className="text-xl font-semibold">
+                        <h2 className="text-lg font-semibold">
                             Trilhos{' '}
                             <span className="text-base font-normal text-muted-foreground">
                                 {tracks.meta.total}
                             </span>
-                        </h1>
+                        </h2>
                         {isFiltered && (
                             <button
                                 type="button"
@@ -129,13 +146,6 @@ export default function TracksIndex({
                             >
                                 Limpar filtros
                             </button>
-                        )}
-                        {auth.user && (
-                            <Button asChild size="sm">
-                                <Link href={create()}>
-                                    <Upload /> Carregar
-                                </Link>
-                            </Button>
                         )}
                     </div>
 
@@ -407,7 +417,7 @@ function SelectionPanel({
     const total = tracks.reduce((sum, t) => sum + t.distance_m, 0);
 
     return (
-        <div className="sticky bottom-2 z-10 shrink-0 space-y-2 rounded-xl border bg-card p-3 shadow-lg lg:static lg:shadow-none">
+        <div className="sticky bottom-20 z-10 shrink-0 space-y-2 rounded-xl border bg-card p-3 shadow-lg md:bottom-2 lg:static lg:shadow-none">
             <div className="flex items-center justify-between gap-2 text-sm">
                 <span className="flex items-center gap-1.5 font-medium">
                     <Check className="size-4" />
@@ -483,5 +493,8 @@ function SelectionNumber({ index }: { index: number }) {
 }
 
 TracksIndex.layout = {
-    breadcrumbs: [{ title: 'Trilhos', href: index() }],
+    breadcrumbs: [
+        { title: 'Explorar', href: explore() },
+        { title: 'Trilhos', href: index() },
+    ],
 };

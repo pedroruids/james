@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDistance } from '@/lib/format';
 import { clearTrackSelection } from '@/lib/track-selection';
-import { create, index } from '@/routes/itineraries';
+import { create as createMenu } from '@/routes';
+import { create } from '@/routes/itineraries';
 import { index as tracksIndex } from '@/routes/tracks';
 import type { SelectOption, Track } from '@/types';
 
@@ -36,7 +37,7 @@ export default function ItineraryCreate({ activityTypes, tracks }: Props) {
                     description={
                         tracks.length > 0
                             ? 'Dá um nome à rota. Cada trilho fica como um dia; a seguir podes mudar a ordem ou passar algum a opcional.'
-                            : 'Dá um nome à rota. A seguir juntas os tracks: um por dia, mais as variantes opcionais.'
+                            : 'Dá um nome à rota. A seguir juntas os trilhos: um por dia, mais as variantes opcionais.'
                     }
                 />
 
@@ -133,7 +134,7 @@ export default function ItineraryCreate({ activityTypes, tracks }: Props) {
 
 ItineraryCreate.layout = {
     breadcrumbs: [
-        { title: 'Rotas', href: index() },
-        { title: 'Planear', href: create() },
+        { title: 'Criar', href: createMenu() },
+        { title: 'Rota', href: create() },
     ],
 };

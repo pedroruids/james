@@ -1,13 +1,10 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
-    BedDouble,
     Bell,
-    CalendarDays,
     Check,
     ExternalLink,
     Flag,
     MapPin,
-    Milestone,
     Phone,
     Plus,
     Trash2,
@@ -21,6 +18,7 @@ import InputError from '@/components/input-error';
 import { selectClass } from '@/components/itinerary-settings-fields';
 import { LegsMap } from '@/components/legs-map';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
+import { RouteHeader } from '@/components/route-header';
 import { AddStages, RemoveStage } from '@/components/route-stages';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,26 +29,28 @@ import {
     addDays,
     bookingLabel,
     kindFor,
-    shortDate,
     stopColor,
     stopKinds,
     webUrl,
 } from '@/lib/stops';
 import { cn } from '@/lib/utils';
-import { edit, index, plan, show } from '@/routes/itineraries';
-import { edit as editStages } from '@/routes/itineraries/stages';
+import { library } from '@/routes';
+import { plan, show } from '@/routes/itineraries';
 import { create as proposePoi, show as showPoi } from '@/routes/pois';
 import type {
+    Itinerary,
     ItineraryLeg,
     ItineraryStop,
     ItinerarySummary,
     NearbyPlace,
     PoiGroup,
+    RouteHeaderInfo,
     StopKind,
 } from '@/types';
 
 type Props = {
-    itinerary: ItinerarySummary & { legs: ItineraryLeg[] };
+    itinerary: ItinerarySummary & Pick<Itinerary, 'totals' | 'legs'>;
+    header: RouteHeaderInfo;
     /** Dia aberto: é dele que são os sítios em `nearby`. */
     day: number;
     nearby: NearbyPlace[];
@@ -69,13 +69,18 @@ const FAR_FROM_END_M = 1000;
 /** Dormir, comer e visitar: o plano de cada dia da rota. */
 export default function ItineraryPlan({
     itinerary,
+    header,
     day,
     nearby,
     stops,
     today,
     canEdit,
 }: Props) {
-    const { legs } = itinerary;
+    // As variantes só contam para o ficheiro do aparelho.
+    const legs = useMemo(
+        () => itinerary.legs.filter((l) => l.kind === 'stage'),
+        [itinerary.legs],
+    );
     const leg = legs.find((l) => l.day === day) ?? legs[0];
     const [group, setGroup] = useState<PoiGroup>('dormir');
     const [focus, setFocus] = useState<string | null>(null);
@@ -181,55 +186,23 @@ export default function ItineraryPlan({
 
     return (
         <>
-            <Head title={`Dormir, comer e visitar · ${itinerary.name}`} />
+            <Head title={`Dormir e comer · ${itinerary.name}`} />
 
             <div className="flex flex-col gap-4 p-4">
-                <header className="flex flex-wrap items-start gap-3">
-                    <div className="min-w-0 flex-1">
-                        <h1 className="font-display text-2xl leading-tight font-bold">
-                            {itinerary.name}
-                        </h1>
-                        <p className="text-sm text-muted-foreground">
-                            {legs.length} {legs.length === 1 ? 'dia' : 'dias'}
-                            {itinerary.starts_on &&
-                                ` a partir de ${shortDate(itinerary.starts_on)}`}
-                            {' · '}
-                            {withoutBed === 0
-                                ? 'tens onde dormir todos os dias'
-                                : `falta escolher onde dormir em ${withoutBed} ${withoutBed === 1 ? 'dia' : 'dias'}`}
-                            {todo > 0 && ` · ${todo} por reservar`}
-                        </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                        {canEdit && (
-                            <>
-                                <Button variant="outline" size="sm" asChild>
-                                    <Link href={editStages(itinerary.slug)}>
-                                        <BedDouble /> Ajustar etapas
-                                    </Link>
-                                </Button>
-                                <Button variant="outline" size="sm" asChild>
-                                    <Link href={edit(itinerary.slug)}>
-                                        <Milestone /> Tracks e feed
-                                    </Link>
-                                </Button>
-                            </>
-                        )}
-                        <Button variant="outline" size="sm" asChild>
-                            <a
-                                href={ItineraryPlanController.calendar.url(
-                                    itinerary.slug,
-                                )}
-                                title="Noites e lembretes, para o calendário do telemóvel"
-                            >
-                                <CalendarDays /> Calendário
-                            </a>
-                        </Button>
-                        <Button size="sm" asChild>
-                            <Link href={show(itinerary.slug)}>Ver rota</Link>
-                        </Button>
-                    </div>
-                </header>
+                <RouteHeader
+                    itinerary={itinerary}
+                    header={header}
+                    tab="dormir"
+                    stops={stops}
+                    selectedLegId={leg.id}
+                />
+
+                <p className="text-muted-foreground">
+                    {withoutBed === 0
+                        ? 'Tens onde dormir todos os dias'
+                        : `Falta escolher onde dormir em ${withoutBed} ${withoutBed === 1 ? 'dia' : 'dias'}`}
+                    {todo > 0 && `, e tens ${todo} por reservar`}.
+                </p>
 
                 {canEdit && !itinerary.starts_on && (
                     <StartDate itinerary={itinerary} />
@@ -495,9 +468,9 @@ export default function ItineraryPlan({
 
 ItineraryPlan.layout = (props: Props) => ({
     breadcrumbs: [
-        { title: 'Rotas', href: index() },
+        { title: 'Os meus', href: library({ query: { ver: 'rotas' } }) },
         { title: props.itinerary.name, href: show(props.itinerary.slug) },
-        { title: 'Dormir, comer e visitar', href: '#' },
+        { title: 'Dormir e comer', href: '#' },
     ],
 });
 

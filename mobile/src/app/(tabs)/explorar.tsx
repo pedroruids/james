@@ -6,13 +6,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader } from '@/components/app-header';
 import { Icon } from '@/components/icon';
 import { ListFooter } from '@/components/list-footer';
+import { Choice } from '@/components/sheet';
 import { Map } from '@/components/map';
 import type { MapTarget } from '@/components/map-types';
 import { ItineraryCard, TrackCard } from '@/components/track-card';
 import { Button, Card, Chip, Notice, OfflineBanner, Text, Title, Touch } from '@/components/ui';
 import { mergeBounds } from '@/lib/geo';
+import { wholeKm } from '@/lib/format';
 import { activityColor, colors, fonts, poiColor } from '@/lib/theme';
-import type { Itinerary, PoiCollection, PoiFeature, Track } from '@/lib/types';
+import type { Caminho, Itinerary, PoiCollection, PoiFeature, Track } from '@/lib/types';
 import { useApi, usePages } from '@/lib/use-api';
 
 const FILTERS = [
@@ -51,9 +53,13 @@ export default function Explore() {
     }, [text]);
 
     const q = query ? `&q=${encodeURIComponent(query)}` : '';
-    const itineraries = usePages<Itinerary>(`itineraries?${q.slice(1)}`);
-    const tracks = usePages<Track>(`tracks?per_page=20&sort=${SORTS[sort].key}${filter === 'tracks' && activity ? `&activity=${activity}` : ''}${q}`);
+    const itineraries = usePages<Itinerary>(`itineraries?caminhos=0${q}`);
+    const tracks = usePages<Track>(`tracks?caminhos=0&per_page=20&sort=${SORTS[sort].key}${filter === 'tracks' && activity ? `&activity=${activity}` : ''}${q}`);
     const places = useApi<PoiCollection>(query.length >= 2 && (filter === 'all' || filter === 'places') ? `pois?q=${encodeURIComponent(query)}` : null);
+
+    // Sem pesquisa, os Caminhos estão no separador deles.
+    const caminhos = useApi<{ data: Caminho[] }>(query ? 'caminhos' : null).data?.data ?? [];
+    const shownCaminhos = filter === 'all' || filter === 'routes' ? caminhos.filter((c) => plain(`${c.name} ${c.starts_at}`).includes(plain(query))) : [];
 
     const showTracks = filter === 'all' || filter === 'tracks';
     const list = filter === 'routes' ? itineraries : tracks;
@@ -103,6 +109,15 @@ export default function Explore() {
                         </View>
                     )}
                     <OfflineBanner visible={list.stale} />
+                    {shownCaminhos.length > 0 && (
+                        <>
+                            <Title size={19}>Caminhos de Santiago</Title>
+                            {shownCaminhos.map((c) => c.modes[0] && (
+                                <Choice key={c.id} icon="arrow" title={c.name} detail={`De ${c.starts_at} a ${c.ends_at}, ${wholeKm(c.modes[0].distance_m)}`}
+                                    onPress={() => router.push({ pathname: '/rota/[slug]', params: { slug: c.modes[0].plan } })} />
+                            ))}
+                        </>
+                    )}
                     {shownRoutes.length > 0 && (
                         <>
                             <Title size={19}>Rotas</Title>
@@ -142,6 +157,11 @@ export default function Explore() {
                 : <ListFooter list={list} empty={query ? `${filter === 'routes' ? 'Nenhuma rota' : 'Nenhum trilho'} para “${query}”.` : 'Ainda não há nada aqui.'} />}
         />
     );
+}
+
+/** Para comparar sem ligar a acentos nem a maiúsculas. */
+function plain(text: string): string {
+    return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
 function PlaceCard({ place }: { place: PoiFeature }) {

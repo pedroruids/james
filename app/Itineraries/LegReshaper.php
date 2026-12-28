@@ -89,14 +89,14 @@ class LegReshaper
         $at = $this->slicer->locate($source, $point);
 
         if ($at < 1e-6 || $at > 1 - 1e-6) {
-            throw new TrackParseException('Marca um ponto mais longe das pontas do track para o dividir.');
+            throw new TrackParseException('Marca um ponto mais longe das pontas do trilho para o dividir.');
         }
 
         $before = $this->slicer->sliceFractions($source, 0.0, $at);
         $after = $this->slicer->sliceFractions($source, $at, 1.0);
 
         if (min($before->distanceM, $after->distanceM) < 50.0) {
-            throw new TrackParseException('Marca um ponto mais longe das pontas do track para o dividir.');
+            throw new TrackParseException('Marca um ponto mais longe das pontas do trilho para o dividir.');
         }
 
         [$fromName, $toName] = self::splitNames($this->legName($leg, $source), $before->distanceM / 1000);

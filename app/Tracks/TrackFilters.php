@@ -29,7 +29,7 @@ final readonly class TrackFilters
         public ?array $near,
         public ?string $place,
         public bool $mine,
-        public bool $withoutCaminhos,
+        public bool $hidesCaminhos,
     ) {}
 
     /**
@@ -48,8 +48,22 @@ final readonly class TrackFilters
             near: $near,
             place: $near ? ($request->string('place')->trim()->limit(100, '')->toString() ?: null) : null,
             mine: $request->user() !== null && $request->boolean('mine'),
-            withoutCaminhos: ! $request->boolean('caminhos', true),
+            hidesCaminhos: ! $request->boolean('caminhos', true),
         );
+    }
+
+    /**
+     * Sem as etapas dos Caminhos de Santiago.
+     *
+     * @param  Builder<Track>  $query
+     * @return Builder<Track>
+     */
+    public static function withoutCaminhos(Builder $query): Builder
+    {
+        return $query->whereNotIn('tracks.id', ItineraryTrack::query()
+            ->join('itineraries', 'itineraries.id', '=', 'itinerary_tracks.itinerary_id')
+            ->whereNotNull('itineraries.caminho_id')
+            ->select('itinerary_tracks.track_id'));
     }
 
     /**
@@ -86,11 +100,8 @@ final readonly class TrackFilters
             $query->where('user_id', $user->id ?? 0);
         }
 
-        if ($this->withoutCaminhos) {
-            $query->whereNotIn('tracks.id', ItineraryTrack::query()
-                ->join('itineraries', 'itineraries.id', '=', 'itinerary_tracks.itinerary_id')
-                ->whereNotNull('itineraries.caminho_id')
-                ->select('itinerary_tracks.track_id'));
+        if ($this->hidesCaminhos) {
+            self::withoutCaminhos($query);
         }
 
         return $query;
@@ -109,7 +120,7 @@ final readonly class TrackFilters
             'near' => $this->near ? implode(',', $this->near) : null,
             'place' => $this->place,
             'mine' => $this->mine,
-            'caminhos' => ! $this->withoutCaminhos,
+            'caminhos' => ! $this->hidesCaminhos,
         ];
     }
 

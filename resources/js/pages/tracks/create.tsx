@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { create, index, strava } from '@/routes/tracks';
+import { create as createMenu } from '@/routes';
+import { create, strava } from '@/routes/tracks';
 import type { SelectOption } from '@/types';
 
 type Props = {
@@ -102,7 +103,7 @@ export default function TrackCreate({ activityTypes, maxUploadKb }: Props) {
                                     <select
                                         id="visibility"
                                         name="visibility"
-                                        defaultValue="public"
+                                        defaultValue="private"
                                         className={selectClass}
                                     >
                                         <option value="public">Público</option>
@@ -157,7 +158,7 @@ export default function TrackCreate({ activityTypes, maxUploadKb }: Props) {
 
 TrackCreate.layout = {
     breadcrumbs: [
-        { title: 'Trilhos', href: index() },
+        { title: 'Criar', href: createMenu() },
         { title: 'Carregar', href: create() },
     ],
 };

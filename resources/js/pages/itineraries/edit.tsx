@@ -36,7 +36,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { formatDistance, formatElevation } from '@/lib/format';
 import { legColors } from '@/lib/itinerary';
 import { cn } from '@/lib/utils';
-import { download, index, plan, show } from '@/routes/itineraries';
+import { library } from '@/routes';
+import { download, plan, show } from '@/routes/itineraries';
 import type {
     Itinerary,
     ItineraryLeg,
@@ -239,7 +240,7 @@ export default function ItineraryPlanner({
                             />
                             <p className="absolute top-3 left-3 max-w-xs rounded-lg bg-card/95 px-3 py-2 text-sm shadow">
                                 Clica no mapa para marcar o local de uma nota,
-                                POI ou foto do feed, ou onde dividir o track.
+                                sítio ou foto do feed, ou onde dividir o trilho.
                             </p>
                         </ResizableMapFrame>
                         {selected && (
@@ -306,7 +307,7 @@ export default function ItineraryPlanner({
 
 ItineraryPlanner.layout = (props: Props) => ({
     breadcrumbs: [
-        { title: 'Rotas', href: index() },
+        { title: 'Os meus', href: library({ query: { ver: 'rotas' } }) },
         { title: props.itinerary.name, href: show(props.itinerary.slug) },
         { title: 'Planear', href: '#' },
     ],
@@ -391,7 +392,7 @@ function LegActions({
         if (
             nextStage &&
             confirm(
-                `Juntar "${leg.name}" e "${nextStage.name}" numa só etapa? Os dois tracks continuam guardados.`,
+                `Juntar "${leg.name}" e "${nextStage.name}" numa só etapa? Os dois trilhos continuam guardados.`,
             )
         ) {
             router.post(ItineraryLegController.merge.url(params), {}, options);
@@ -422,7 +423,7 @@ function LegActions({
 
     const remove = () => {
         if (
-            confirm(`Tirar "${leg.name}" da rota? O track continua guardado.`)
+            confirm(`Tirar "${leg.name}" da rota? O trilho continua guardado.`)
         ) {
             router.delete(
                 ItineraryLegController.destroy.url({
@@ -586,7 +587,7 @@ function AddLegForm({
             {({ processing, errors, progress }) => (
                 <>
                     <div className="flex items-center justify-between">
-                        <span className="text-sm font-bold">Juntar track</span>
+                        <span className="text-sm font-bold">Juntar trilho</span>
                         {onCancel && (
                             <button
                                 type="button"
@@ -602,7 +603,7 @@ function AddLegForm({
                     <div
                         className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 text-sm font-semibold"
                         role="radiogroup"
-                        aria-label="Origem do track"
+                        aria-label="Origem do trilho"
                     >
                         {(
                             [
@@ -639,7 +640,7 @@ function AddLegForm({
                                 defaultValue=""
                             >
                                 <option value="" disabled>
-                                    Escolhe um track…
+                                    Escolhe um trilho…
                                 </option>
                                 {mine.length > 0 && (
                                     <optgroup label="Os meus">
@@ -753,7 +754,7 @@ function AddLegForm({
                         className="flex items-center justify-center gap-1.5 text-sm font-semibold text-forest hover:underline"
                     >
                         <PenLine className="size-4" />
-                        Ou desenha um track novo no editor
+                        Ou desenha um trilho novo no editor
                     </Link>
                 </>
             )}
@@ -773,7 +774,7 @@ function SettingsPanel({
     const remove = () => {
         if (
             confirm(
-                'Apagar esta rota e o seu feed? Os tracks continuam guardados.',
+                'Apagar esta rota e o seu feed? Os trilhos continuam guardados.',
             )
         ) {
             router.delete(ItineraryController.destroy.url(itinerary.slug));

@@ -151,6 +151,20 @@ class RouteOnTheGoTest extends TestCase
         $this->putJson("/api/tracks/{$track->id}/itinerary", $link)->assertForbidden();
     }
 
+    public function test_explore_can_leave_out_the_official_caminhos(): void
+    {
+        $caminho = new Caminho;
+        $caminho->forceFill([
+            'slug' => 'teste', 'name' => 'Caminho de Teste', 'starts_at' => 'Porto', 'ends_at' => 'Santiago', 'summary' => 'Resumo', 'story' => [], 'guide' => [], 'position' => 1,
+        ])->save();
+        $this->itinerary->forceFill(['caminho_id' => $caminho->id, 'visibility' => 'public'])->save();
+
+        foreach (['itineraries', 'tracks'] as $list) {
+            $this->getJson("/api/{$list}")->assertOk()->assertJsonCount($list === 'tracks' ? 3 : 1, 'data');
+            $this->getJson("/api/{$list}?caminhos=0")->assertOk()->assertJsonCount(0, 'data');
+        }
+    }
+
     public function test_a_track_elsewhere_has_no_day(): void
     {
         $track = Track::factory()->for($this->owner)->along([[-7.9, 40.1, 0], [-7.9, 40.2, 0]])->create();

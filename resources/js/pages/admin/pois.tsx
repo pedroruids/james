@@ -39,12 +39,12 @@ type Props = {
 export default function AdminPois({ pending, reviewedToday, claims }: Props) {
     return (
         <>
-            <Head title="Moderação de POIs" />
+            <Head title="Moderação de sítios" />
 
             <div className="mx-auto max-w-5xl space-y-4 p-4">
                 <div>
                     <h1 className="font-display text-2xl font-bold">
-                        Moderação de POIs
+                        Moderação de sítios
                     </h1>
                     <p className="text-sm text-muted-foreground">
                         {pending.length === 0
@@ -193,7 +193,7 @@ export default function AdminPois({ pending, reviewedToday, claims }: Props) {
 
 AdminPois.layout = {
     breadcrumbs: [
-        { title: 'Moderação de POIs', href: PoiModerationController.index() },
+        { title: 'Moderação de sítios', href: PoiModerationController.index() },
     ],
 };
 

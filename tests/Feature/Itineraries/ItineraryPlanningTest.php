@@ -190,7 +190,7 @@ class ItineraryPlanningTest extends TestCase
 
         $this->actingAs($itinerary->user)
             ->delete(route('itineraries.destroy', $itinerary))
-            ->assertRedirect(route('itineraries.index'));
+            ->assertRedirect(route('library', ['ver' => 'rotas']));
 
         $this->assertModelMissing($itinerary);
         $this->assertModelExists($track);

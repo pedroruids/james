@@ -1,111 +1,98 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import {
-    MapPin,
-    PenLine,
+    BedDouble,
+    Compass,
+    Flag,
+    MessageSquareText,
+    Plus,
     Route as RouteIcon,
     ShieldCheck,
-    Upload,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { ActivityMark } from '@/components/activity-mark';
 import { FeedEntry } from '@/components/feed-entry';
-import { Badge } from '@/components/ui/badge';
+import { LegsMap } from '@/components/legs-map';
+import { ListRow, RowIcon } from '@/components/list-row';
+import { Button } from '@/components/ui/button';
 import { formatDistance, formatElevation } from '@/lib/format';
-import { dashboard, feed, library } from '@/routes';
+import { stageDate } from '@/lib/itinerary';
+import { routeUrl } from '@/lib/route-tabs';
+import { cn } from '@/lib/utils';
+import { create, dashboard, explore, feed, library } from '@/routes';
 import { index as moderationIndex } from '@/routes/admin/pois';
-import {
-    create as createItinerary,
-    edit as planItinerary,
-    show as showItinerary,
-} from '@/routes/itineraries';
-import { create as proposePoi } from '@/routes/pois';
-import {
-    create as uploadTrack,
-    editor as drawTrack,
-    show as showTrack,
-} from '@/routes/tracks';
-import type { DashboardFeedEntry, ItineraryListItem } from '@/types';
+import { show as showItinerary } from '@/routes/itineraries';
+import { show as showTrack } from '@/routes/tracks';
+import type {
+    DashboardFeedEntry,
+    Itinerary,
+    ItineraryListItem,
+    ItinerarySummary,
+    RoutePhase,
+} from '@/types';
 
-type DashboardTrack = {
-    id: number;
-    name: string;
-    activity_label: string;
-    distance_m: number;
-    elevation_gain_m: number | null;
-    created_at: string | null;
-};
+type NextRoute = ItinerarySummary &
+    Pick<Itinerary, 'totals' | 'legs'> & {
+        phase: RoutePhase;
+        can_edit: boolean;
+        /** Dias sem sítio para dormir; 0 nas rotas de um dia. */
+        without_bed: number;
+    };
+
+type Recent =
+    | { kind: 'itinerary'; itinerary: ItineraryListItem }
+    | {
+          kind: 'track';
+          track: {
+              id: number;
+              name: string;
+              activity_type: string;
+              distance_m: number;
+              visibility: 'public' | 'private';
+          };
+      };
+
+type Source = DashboardFeedEntry['source'];
 
 type Props = {
-    stats: {
-        tracks: number;
-        distance_m: number;
-        elevation_gain_m: number;
-        itineraries: number;
-        pois: number;
-    };
-    myItineraries: ItineraryListItem[];
-    shared: ItineraryListItem[];
+    next: NextRoute | null;
+    source: Source | null;
     feed: DashboardFeedEntry[];
-    discover: ItineraryListItem[];
-    tracks: DashboardTrack[];
+    recent: Recent[];
     moderation: { pois: number; claims: number } | null;
 };
 
+const sources: { key: Source | null; label: string }[] = [
+    { key: null, label: 'Tudo' },
+    { key: 'shared', label: 'Partilhadas comigo' },
+    { key: 'public', label: 'Públicas' },
+];
+
 export default function Dashboard({
-    stats,
-    myItineraries,
-    shared,
-    feed,
-    discover,
-    tracks,
+    next,
+    source,
+    feed: entries,
+    recent,
     moderation,
 }: Props) {
-    const { auth } = usePage().props;
-    const firstName = auth.user?.name.split(' ')[0] ?? '';
     const waiting = moderation ? moderation.pois + moderation.claims : 0;
 
     return (
         <>
-            <Head title="Dashboard" />
+            <Head title="Início" />
 
-            <div className="flex flex-col gap-8 p-4 md:p-6">
-                <header className="flex flex-col gap-4 rounded-2xl bg-forest p-6 text-white md:p-8">
-                    <div>
-                        <h1 className="font-display text-3xl font-bold md:text-4xl">
-                            Olá, {firstName}
-                        </h1>
-                        <p className="text-white/80">
-                            Para onde vamos a seguir?
-                        </p>
-                    </div>
-                    <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                        <Stat
-                            label="Os teus trilhos"
-                            value={String(stats.tracks)}
-                        />
-                        <Stat
-                            label="Distância"
-                            value={formatDistance(stats.distance_m)}
-                        />
-                        <Stat
-                            label="Subida"
-                            value={formatElevation(stats.elevation_gain_m)}
-                        />
-                        <Stat label="Rotas" value={String(stats.itineraries)} />
-                    </dl>
-                </header>
-
+            <div className="flex flex-col gap-6 p-4 md:p-6">
                 {moderation && waiting > 0 && (
                     <Link
                         href={moderationIndex()}
-                        className="flex items-center gap-3 rounded-xl border border-caminho bg-caminho/15 p-4 hover:bg-caminho/25"
+                        className="flex items-center gap-3 rounded-xl border border-caminho bg-caminho/15 p-3 hover:bg-caminho/25"
                     >
-                        <ShieldCheck className="size-5 shrink-0 text-forest" />
+                        <ShieldCheck className="size-5 shrink-0" />
                         <span>
                             <strong>Moderação:</strong>{' '}
                             {plural(
                                 moderation.pois,
-                                'POI proposto',
-                                'POIs propostos',
+                                'sítio proposto',
+                                'sítios propostos',
                             )}{' '}
                             e{' '}
                             {plural(
@@ -118,253 +105,283 @@ export default function Dashboard({
                     </Link>
                 )}
 
-                <section aria-labelledby="atalhos">
-                    <h2 id="atalhos" className="sr-only">
-                        Atalhos
-                    </h2>
-                    <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                        <Shortcut
-                            href={createItinerary().url}
-                            icon={<RouteIcon />}
-                            title="Planear rota"
-                            text="Etapas, variantes e feed"
-                        />
-                        <Shortcut
-                            href={drawTrack().url}
-                            icon={<PenLine />}
-                            title="Desenhar trilho"
-                            text="Reutiliza troços de outros"
-                        />
-                        <Shortcut
-                            href={uploadTrack().url}
-                            icon={<Upload />}
-                            title="Carregar trilho"
-                            text="GPX ou FIT"
-                        />
-                        <Shortcut
-                            href={proposePoi().url}
-                            icon={<MapPin />}
-                            title="Propor ponto"
-                            text="Albergue, fonte, café…"
-                        />
-                    </ul>
-                </section>
+                {next ? <NextRouteCard route={next} /> : <Welcome />}
 
-                <div className="grid gap-8 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+                <div className="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
                     <section className="flex flex-col gap-3">
-                        <SectionHeader
-                            title="As tuas rotas"
-                            href={library({ query: { ver: 'rotas' } }).url}
-                            link="Ver todas"
-                        />
-                        {myItineraries.length === 0 ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h2 className="font-display text-xl font-bold">
+                                Novidades
+                            </h2>
+                            <nav
+                                aria-label="De quem"
+                                className="flex flex-wrap gap-1.5"
+                            >
+                                {sources.map(({ key, label }) => (
+                                    <Link
+                                        key={label}
+                                        href={dashboard({
+                                            query: {
+                                                origem: key ?? undefined,
+                                            },
+                                        })}
+                                        only={['feed', 'source']}
+                                        preserveScroll
+                                        preserveState
+                                        aria-current={
+                                            key === source ? 'true' : undefined
+                                        }
+                                        className={cn(
+                                            'flex min-h-10 items-center rounded-full border px-3.5 text-sm font-semibold',
+                                            key === source
+                                                ? 'border-forest bg-forest text-white'
+                                                : 'bg-card hover:border-forest',
+                                        )}
+                                    >
+                                        {label}
+                                    </Link>
+                                ))}
+                            </nav>
+                        </div>
+                        {entries.length === 0 ? (
                             <Empty>
-                                Ainda não tens rotas.{' '}
-                                <Link
-                                    href={createItinerary()}
-                                    className="font-semibold text-forest underline"
-                                >
-                                    Planeia a primeira
-                                </Link>
-                                .
+                                {source === 'shared'
+                                    ? 'Ninguém publicou ainda nas rotas partilhadas contigo.'
+                                    : 'Ainda não há novidades. O que tu e os outros publicarem nas rotas aparece aqui.'}
                             </Empty>
                         ) : (
-                            <ul className="grid gap-3 sm:grid-cols-2">
-                                {myItineraries.map((itinerary) => (
-                                    <li key={itinerary.id}>
-                                        <ItineraryCard
-                                            itinerary={itinerary}
-                                            mine
-                                        />
-                                    </li>
+                            <>
+                                {entries.map((entry) => (
+                                    <FeedEntry
+                                        key={entry.id}
+                                        entry={entry}
+                                        itinerary={entry.itinerary ?? undefined}
+                                    />
                                 ))}
-                            </ul>
-                        )}
-
-                        {shared.length > 0 && (
-                            <>
-                                <SectionHeader title="Partilhadas contigo" />
-                                <ul className="grid gap-3 sm:grid-cols-2">
-                                    {shared.map((itinerary) => (
-                                        <li key={itinerary.id}>
-                                            <ItineraryCard
-                                                itinerary={itinerary}
-                                            />
-                                        </li>
-                                    ))}
-                                </ul>
-                            </>
-                        )}
-
-                        {discover.length > 0 && (
-                            <>
-                                <SectionHeader title="Para descobrir" />
-                                <ul className="grid gap-3 sm:grid-cols-2">
-                                    {discover.map((itinerary) => (
-                                        <li key={itinerary.id}>
-                                            <ItineraryCard
-                                                itinerary={itinerary}
-                                            />
-                                        </li>
-                                    ))}
-                                </ul>
+                                <Link
+                                    href={feed({
+                                        query: { origem: source ?? undefined },
+                                    })}
+                                    className="self-start font-semibold text-forest underline dark:text-primary"
+                                >
+                                    Ver todas as novidades
+                                </Link>
                             </>
                         )}
                     </section>
 
-                    <div className="flex flex-col gap-8">
-                        <RoutesFeed feed={feed} />
-
-                        <section className="flex flex-col gap-3">
-                            <SectionHeader
-                                title="Os teus últimos trilhos"
-                                href={library().url}
-                                link="Ver todos"
-                            />
-                            {tracks.length === 0 ? (
-                                <Empty>
-                                    Ainda não tens trilhos. Carrega um GPX ou
-                                    desenha um a partir de trilhos de outros.
-                                </Empty>
-                            ) : (
-                                <ul className="divide-y rounded-xl border bg-card">
-                                    {tracks.map((track) => (
-                                        <li key={track.id}>
-                                            <Link
-                                                href={showTrack(track.id)}
-                                                className="flex items-center gap-3 p-3 hover:bg-muted"
-                                            >
-                                                <span className="min-w-0 flex-1">
-                                                    <span className="block truncate font-medium">
-                                                        {track.name}
-                                                    </span>
-                                                    <span className="text-sm text-muted-foreground">
-                                                        {track.activity_label} ·
-                                                        ↑{' '}
-                                                        {formatElevation(
-                                                            track.elevation_gain_m,
-                                                        )}
-                                                    </span>
-                                                </span>
-                                                <span className="font-display font-bold">
-                                                    {formatDistance(
-                                                        track.distance_m,
-                                                    )}
-                                                </span>
-                                            </Link>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                            {stats.pois > 0 && (
-                                <p className="text-sm text-muted-foreground">
-                                    Já propuseste{' '}
-                                    {plural(stats.pois, 'ponto', 'pontos')} de
-                                    interesse.
-                                </p>
-                            )}
-                        </section>
-                    </div>
+                    <section className="flex flex-col gap-3">
+                        <div className="flex min-h-10 items-center justify-between gap-2">
+                            <h2 className="font-display text-xl font-bold">
+                                Os meus, há pouco
+                            </h2>
+                            <Link
+                                href={library()}
+                                className="font-semibold text-forest underline dark:text-primary"
+                            >
+                                Ver todos
+                            </Link>
+                        </div>
+                        {recent.length === 0 ? (
+                            <Empty>
+                                Ainda não tens trilhos nem rotas.{' '}
+                                <Link
+                                    href={create()}
+                                    className="font-semibold text-forest underline dark:text-primary"
+                                >
+                                    Cria o primeiro
+                                </Link>
+                                .
+                            </Empty>
+                        ) : (
+                            <div className="divide-y overflow-hidden rounded-2xl border bg-card">
+                                {recent.map((row) =>
+                                    row.kind === 'track' ? (
+                                        <ListRow
+                                            key={`t${row.track.id}`}
+                                            href={showTrack.url(row.track.id)}
+                                            icon={
+                                                <ActivityMark
+                                                    type={
+                                                        row.track.activity_type
+                                                    }
+                                                    className="size-9"
+                                                />
+                                            }
+                                            title={row.track.name}
+                                            detail={`Trilho · ${formatDistance(row.track.distance_m)} · ${row.track.visibility === 'public' ? 'público' : 'só eu vejo'}`}
+                                        />
+                                    ) : (
+                                        <ListRow
+                                            key={`i${row.itinerary.id}`}
+                                            href={showItinerary.url(
+                                                row.itinerary.slug,
+                                            )}
+                                            icon={
+                                                <RowIcon color="#1e4634">
+                                                    <RouteIcon />
+                                                </RowIcon>
+                                            }
+                                            title={row.itinerary.name}
+                                            detail={`Rota · ${plural(row.itinerary.stages_count, 'dia', 'dias')} · ${formatDistance(row.itinerary.distance_m)}`}
+                                        />
+                                    ),
+                                )}
+                            </div>
+                        )}
+                    </section>
                 </div>
             </div>
         </>
     );
 }
 
-/** Últimas novidades do feed das rotas, com link para a página do feed. */
-function RoutesFeed({ feed: entries }: { feed: DashboardFeedEntry[] }) {
+Dashboard.layout = {
+    breadcrumbs: [{ title: 'Início', href: dashboard() }],
+};
+
+/** A próxima rota, com um só passo em destaque: o que falta fazer agora. */
+function NextRouteCard({ route }: { route: NextRoute }) {
+    const { totals } = route;
+
     return (
-        <section className="flex flex-col gap-3">
-            <SectionHeader
-                title="Feed das rotas"
-                href={feed().url}
-                link="Ver o feed todo"
-            />
-            {entries.length === 0 ? (
-                <Empty>
-                    Ainda não há novidades. As notas, fotos e POIs das tuas
-                    rotas, das que partilham contigo e das públicas aparecem
-                    aqui.
-                </Empty>
-            ) : (
-                <div className="flex flex-col gap-3">
-                    {entries.map((entry) => (
-                        <FeedEntry
-                            key={entry.id}
-                            entry={entry}
-                            itinerary={entry.itinerary ?? undefined}
-                        />
-                    ))}
+        <section className="flex flex-col-reverse overflow-hidden rounded-2xl bg-forest text-white md:flex-row">
+            <div className="flex flex-1 flex-col gap-4 p-5 md:p-7">
+                <div>
+                    <p className="font-semibold text-caminho">
+                        {route.phase === 'before'
+                            ? 'A tua próxima rota'
+                            : route.phase === 'departure'
+                              ? 'É hora de partir'
+                              : 'A tua rota, a decorrer'}
+                    </p>
+                    <h1 className="mt-1 font-display text-3xl leading-tight font-bold">
+                        {route.name}
+                    </h1>
                 </div>
-            )}
+                <dl className="flex flex-wrap gap-x-8 gap-y-3">
+                    {route.starts_on && (
+                        <Stat
+                            label="partida"
+                            value={stageDate(route.starts_on, 1)}
+                        />
+                    )}
+                    <Stat
+                        label={totals.stages === 1 ? 'dia' : 'dias'}
+                        value={String(totals.stages)}
+                    />
+                    <Stat
+                        label="distância"
+                        value={formatDistance(totals.distance_m)}
+                    />
+                    <Stat
+                        label="subida"
+                        value={formatElevation(totals.elevation_gain_m)}
+                    />
+                </dl>
+                {route.can_edit && route.without_bed > 0 && (
+                    <p>
+                        Falta escolher onde dormir em{' '}
+                        {plural(route.without_bed, 'dia', 'dias')}.
+                    </p>
+                )}
+                <div className="mt-auto flex flex-wrap gap-2 pt-1">
+                    <NextStep route={route} />
+                    <Button
+                        asChild
+                        className="h-11 bg-white text-[#17211b] hover:bg-white/85"
+                    >
+                        <Link href={showItinerary(route.slug)}>
+                            Abrir a rota
+                        </Link>
+                    </Button>
+                </div>
+            </div>
+            <div className="h-44 bg-secondary md:h-auto md:min-h-64 md:w-2/5">
+                <LegsMap legs={route.legs} static className="h-full w-full" />
+            </div>
         </section>
     );
 }
 
-function plural(n: number, one: string, many: string): string {
-    return `${n} ${n === 1 ? one : many}`;
+function NextStep({ route }: { route: NextRoute }) {
+    const step =
+        route.phase === 'departure'
+            ? {
+                  icon: Flag,
+                  label: 'Começar a rota',
+                  href: routeUrl(route.slug, 'pessoas', true),
+              }
+            : route.phase === 'started'
+              ? {
+                    icon: MessageSquareText,
+                    label: 'Publicar no feed',
+                    href: routeUrl(route.slug, 'feed'),
+                }
+              : route.can_edit && route.without_bed > 0
+                ? {
+                      icon: BedDouble,
+                      label: 'Escolher onde dormir',
+                      href: routeUrl(route.slug, 'dormir'),
+                  }
+                : null;
+
+    return (
+        step && (
+            <Button
+                asChild
+                className="h-11 bg-caminho text-[#17211b] hover:bg-caminho/85"
+            >
+                <Link href={step.href}>
+                    <step.icon /> {step.label}
+                </Link>
+            </Button>
+        )
+    );
+}
+
+/** Ainda sem nenhuma rota por fazer. */
+function Welcome() {
+    return (
+        <section className="flex flex-col gap-4 rounded-2xl bg-forest p-5 text-white md:p-7">
+            <div>
+                <h1 className="font-display text-3xl font-bold">
+                    Para onde vamos a seguir?
+                </h1>
+                <p className="mt-1 max-w-[60ch]">
+                    Procura um trilho ou um Caminho, ou começa a tua rota. A
+                    próxima que tiveres por fazer aparece aqui.
+                </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+                <Button
+                    asChild
+                    className="h-11 bg-caminho text-[#17211b] hover:bg-caminho/85"
+                >
+                    <Link href={explore()}>
+                        <Compass /> Explorar
+                    </Link>
+                </Button>
+                <Button
+                    asChild
+                    className="h-11 bg-white text-[#17211b] hover:bg-white/85"
+                >
+                    <Link href={create()}>
+                        <Plus /> Criar
+                    </Link>
+                </Button>
+            </div>
+        </section>
+    );
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
     return (
-        <div>
-            <dt className="text-sm text-white/70">{label}</dt>
-            <dd className="font-display text-2xl font-bold">{value}</dd>
-        </div>
-    );
-}
-
-function Shortcut({
-    href,
-    icon,
-    title,
-    text,
-}: {
-    href: string;
-    icon: ReactNode;
-    title: string;
-    text: string;
-}) {
-    return (
-        <li>
-            <Link
-                href={href}
-                className="flex h-full items-start gap-3 rounded-xl border bg-card p-4 transition hover:border-forest"
-            >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-caminho/20 text-forest [&_svg]:size-5">
-                    {icon}
-                </span>
-                <span>
-                    <span className="block font-semibold">{title}</span>
-                    <span className="text-sm text-muted-foreground">
-                        {text}
-                    </span>
-                </span>
-            </Link>
-        </li>
-    );
-}
-
-function SectionHeader({
-    title,
-    href,
-    link,
-}: {
-    title: string;
-    href?: string;
-    link?: string;
-}) {
-    return (
-        <div className="flex items-baseline justify-between gap-2">
-            <h2 className="font-display text-xl font-bold">{title}</h2>
-            {href && link && (
-                <Link
-                    href={href}
-                    className="text-sm font-semibold text-forest hover:underline"
-                >
-                    {link}
-                </Link>
-            )}
+        <div className="flex flex-col-reverse">
+            <dt className="text-sm text-white/80">{label}</dt>
+            <dd className="font-display text-2xl leading-tight font-bold">
+                {value}
+            </dd>
         </div>
     );
 }
@@ -377,56 +394,6 @@ function Empty({ children }: { children: ReactNode }) {
     );
 }
 
-function ItineraryCard({
-    itinerary,
-    mine = false,
-}: {
-    itinerary: ItineraryListItem;
-    mine?: boolean;
-}) {
-    return (
-        <div className="flex h-full flex-col gap-2 rounded-xl border bg-card p-4">
-            <div className="flex items-start justify-between gap-2">
-                <Link
-                    href={showItinerary(itinerary.slug)}
-                    className="font-display text-lg leading-tight font-bold hover:underline"
-                >
-                    {itinerary.name}
-                </Link>
-                <Badge variant="secondary">{itinerary.activity_label}</Badge>
-            </div>
-            <p className="text-sm text-muted-foreground">
-                {formatDistance(itinerary.distance_m)} ·{' '}
-                {plural(itinerary.stages_count, 'dia', 'dias')}
-                {itinerary.optional_count > 0 &&
-                    ` · ${plural(itinerary.optional_count, 'variante', 'variantes')}`}
-                {!mine && itinerary.user && ` · por ${itinerary.user.name}`}
-            </p>
-            {mine && (
-                <div className="mt-auto flex gap-3 pt-1 text-sm font-semibold">
-                    <Link
-                        href={planItinerary(itinerary.slug)}
-                        className="text-forest hover:underline"
-                    >
-                        Planear
-                    </Link>
-                    <Link
-                        href={showItinerary(itinerary.slug)}
-                        className="text-muted-foreground hover:underline"
-                    >
-                        Ver
-                    </Link>
-                </div>
-            )}
-        </div>
-    );
+function plural(n: number, one: string, many: string): string {
+    return `${n} ${n === 1 ? one : many}`;
 }
-
-Dashboard.layout = {
-    breadcrumbs: [
-        {
-            title: 'Dashboard',
-            href: dashboard(),
-        },
-    ],
-};
