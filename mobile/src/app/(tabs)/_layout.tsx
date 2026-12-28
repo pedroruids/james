@@ -23,7 +23,8 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>
 function TabBar({ state, navigateToTab }: TabBarProps) {
     const insets = useSafeAreaInsets();
     const router = useRouter();
-    const recording = useRecorder().activity !== null;
+    const { activity } = useRecorder();
+    const recording = activity !== null;
 
     return (
         <View accessibilityRole="tablist" style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
@@ -35,7 +36,7 @@ function TabBar({ state, navigateToTab }: TabBarProps) {
                             <View style={[styles.record, recording && { backgroundColor: colors.recording }]}>
                                 <Icon name="record" size={24} strokeWidth={2.2} />
                             </View>
-                            <Text size={11} weight="bold" style={{ marginTop: 27 }}>{recording ? 'A gravar' : 'Começar'}</Text>
+                            <Text size={11} weight="bold" style={{ marginTop: 27 }}>{activity === null ? 'Começar' : activity.status === 'paused' ? 'Em pausa' : 'A gravar'}</Text>
                         </Touch>
                     );
                 }

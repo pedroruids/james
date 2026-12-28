@@ -75,11 +75,15 @@ function MemberHome() {
 /** O cartão do dia: em viagem, antes de partir ou ainda sem rotas. */
 function Hero({ next }: { next: NextRoute | null }) {
     const router = useRouter();
-    const recording = useRecorder().activity !== null;
+    const { activity } = useRecorder();
 
-    if (recording) {
+    if (activity) {
+        // Uma gravação que ficou aberta quando a app fechou volta em pausa.
+        const paused = activity.status === 'paused';
+
         return (
-            <HeroCard label="A gravar" title="Tens uma gravação a decorrer">
+            <HeroCard label={paused ? 'Em pausa' : 'A gravar'} title={paused ? 'Tens uma gravação em pausa' : 'Tens uma gravação a decorrer'}
+                text={`${km(activity.distance)} · ${activity.name}${paused ? '. Continua ou termina para a guardar.' : ''}`}>
                 <Button title="Voltar à gravação" kind="go" onPress={() => router.push('/copiloto')} />
             </HeroCard>
         );

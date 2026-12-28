@@ -6,7 +6,7 @@ const location =
 const config: ExpoConfig = {
     name: 'james',
     slug: 'james',
-    version: '0.2.0',
+    version: '0.2.1',
     scheme: 'james',
     orientation: 'portrait',
     userInterfaceStyle: 'light',
@@ -19,6 +19,8 @@ const config: ExpoConfig = {
     },
     android: {
         package: 'dev.setuptech.james',
+        // Sobe em cada APK: o Android recusa instalar por cima com um número menor.
+        versionCode: 3,
         adaptiveIcon: {
             foregroundImage: './assets/icon-foreground.png',
             backgroundColor: '#1E4634',
