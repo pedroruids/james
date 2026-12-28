@@ -5,6 +5,7 @@ namespace Tests\Feature\Itineraries;
 use App\Enums\MemberRole;
 use App\Models\Itinerary;
 use App\Models\ItineraryEntry;
+use App\Models\Track;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -79,6 +80,30 @@ class StartItineraryTest extends TestCase
 
         $this->assertSame('2026-12-28T12:00:00+00:00', $this->itinerary->startOf($this->companion)?->started_at?->toIso8601String());
         $this->assertSame('Ana', $this->owner->notifications()->sole()->data['actor']['name']);
+    }
+
+    public function test_the_route_page_highlights_what_comes_next(): void
+    {
+        $phase = fn (?User $user, string $phase, bool $people) => ($user ? $this->actingAs($user) : $this)
+            ->get(route('itineraries.show', $this->itinerary))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('header.phase', $phase)
+                ->where('header.has_people', $people));
+
+        $this->itinerary->addLeg(Track::factory()->create());
+        $this->itinerary->update(['visibility' => 'public', 'starts_on' => '2027-01-10']);
+        $phase(null, 'before', false);
+        $phase($this->owner, 'before', true);
+
+        $this->itinerary->update(['starts_on' => '2026-12-28']);
+        $phase($this->owner, 'departure', true);
+        $phase($this->companion, 'departure', true);
+        // Quem só acompanha não começa a rota.
+        $phase($this->follower, 'before', true);
+
+        $this->start($this->owner);
+        $phase($this->owner, 'started', true);
+        $phase($this->companion, 'departure', true);
     }
 
     public function test_starting_again_only_corrects_the_time(): void

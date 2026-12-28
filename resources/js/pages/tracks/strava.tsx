@@ -11,7 +11,8 @@ import { readStravaArchive } from '@/lib/strava-archive';
 import type { StravaActivity, StravaArchive } from '@/lib/strava-archive';
 import { xsrfToken } from '@/lib/xsrf';
 import { readZipEntry } from '@/lib/zip';
-import { create, index, strava } from '@/routes/tracks';
+import { create as createMenu, library } from '@/routes';
+import { create, strava } from '@/routes/tracks';
 
 type Result = { created: number; duplicate: number; skipped: number };
 type Failure = { name: string; message: string };
@@ -289,7 +290,9 @@ export default function StravaImport() {
                         )}
                         {state === 'done' && (
                             <Button asChild variant="outline" size="sm">
-                                <Link href={index()}>Ver trilhos</Link>
+                                <Link href={library()}>
+                                    Ver os meus trilhos
+                                </Link>
                             </Button>
                         )}
                     </section>
@@ -301,7 +304,7 @@ export default function StravaImport() {
 
 StravaImport.layout = {
     breadcrumbs: [
-        { title: 'Trilhos', href: index() },
+        { title: 'Criar', href: createMenu() },
         { title: 'Carregar', href: create() },
         { title: 'Strava', href: strava() },
     ],

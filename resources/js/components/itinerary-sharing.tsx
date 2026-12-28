@@ -1,6 +1,17 @@
 import { Form, router } from '@inertiajs/react';
-import { Check, Copy, Link2, RefreshCw, Trash2, UserPlus } from 'lucide-react';
+import {
+    Check,
+    Copy,
+    Globe,
+    Link2,
+    Lock,
+    RefreshCw,
+    Trash2,
+    UserPlus,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
+import ItineraryController from '@/actions/App/Http/Controllers/ItineraryController';
 import ItinerarySharingController from '@/actions/App/Http/Controllers/ItinerarySharingController';
 import InputError from '@/components/input-error';
 import { selectClass } from '@/components/itinerary-settings-fields';
@@ -22,11 +33,31 @@ const inviteLinks: Record<MemberRole, string> = {
 
 const roles = Object.keys(roleLabels) as MemberRole[];
 
-const visibilityText: Record<Itinerary['visibility'], string> = {
-    public: 'Pública: qualquer pessoa vê a rota.',
-    unlisted: 'Por link: só abre quem tiver o link.',
-    private: 'Privada: só tu e os convidados.',
-};
+const visibilities: {
+    value: Itinerary['visibility'];
+    label: string;
+    text: string;
+    icon: LucideIcon;
+}[] = [
+    {
+        value: 'private',
+        label: 'Só eu e os convidados',
+        text: 'Não aparece a mais ninguém',
+        icon: Lock,
+    },
+    {
+        value: 'unlisted',
+        label: 'Quem tiver o link',
+        text: 'Não aparece no Explorar',
+        icon: Link2,
+    },
+    {
+        value: 'public',
+        label: 'Toda a gente',
+        text: 'Aparece no Explorar. Onde dormes continua a ser só para os convidados',
+        icon: Globe,
+    },
+];
 
 type Props = {
     itinerary: Itinerary;
@@ -43,24 +74,10 @@ export function ItinerarySharingPanel({ itinerary, sharing }: Props) {
 
     return (
         <section
-            aria-labelledby="partilhar"
+            aria-label="Partilhar"
             className="flex flex-col gap-4 rounded-2xl bg-card p-4"
         >
-            <div>
-                <h2
-                    id="partilhar"
-                    className="font-display text-xl leading-tight font-bold"
-                >
-                    Partilhar
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                    {visibilityText[itinerary.visibility]}{' '}
-                    {itinerary.feed_visibility === 'members'
-                        ? 'O feed é só para ti e os convidados.'
-                        : 'O feed vê-se com a rota.'}{' '}
-                    Muda em Planear → Definições.
-                </p>
-            </div>
+            <VisibilityChoice itinerary={itinerary} />
 
             {sharing.share_url && (
                 <div className="flex flex-col gap-1.5">
@@ -310,5 +327,62 @@ function CopyField({ value }: { value: string }) {
                 {copied ? <Check /> : <Copy />}
             </Button>
         </div>
+    );
+}
+
+/** Quem pode ver a rota, guardado mal se escolhe. */
+function VisibilityChoice({ itinerary }: { itinerary: Itinerary }) {
+    const [saving, setSaving] = useState<Itinerary['visibility'] | null>(null);
+    const current = saving ?? itinerary.visibility;
+
+    return (
+        <fieldset className="flex flex-col">
+            <legend className="mb-1 font-display text-xl leading-tight font-bold">
+                Quem pode ver
+            </legend>
+            {visibilities.map(({ value, label, text, icon: Icon }) => (
+                <label
+                    key={value}
+                    className="flex min-h-14 cursor-pointer items-center gap-3 border-b py-2 last:border-b-0"
+                >
+                    <input
+                        type="radio"
+                        name="quem-ve"
+                        checked={current === value}
+                        disabled={saving !== null}
+                        onChange={() =>
+                            router.patch(
+                                ItineraryController.update.url(itinerary.slug),
+                                {
+                                    name: itinerary.name,
+                                    description: itinerary.description,
+                                    activity_type: itinerary.activity_type,
+                                    visibility: value,
+                                },
+                                {
+                                    preserveScroll: true,
+                                    preserveState: true,
+                                    onStart: () => setSaving(value),
+                                    onFinish: () => setSaving(null),
+                                },
+                            )
+                        }
+                        className="size-5 shrink-0 accent-forest"
+                    />
+                    <Icon className="size-4 shrink-0 text-muted-foreground" />
+                    <span>
+                        <span className="block font-semibold">{label}</span>
+                        <span className="block text-sm text-muted-foreground">
+                            {text}
+                        </span>
+                    </span>
+                </label>
+            ))}
+            <p className="mt-1 text-sm text-muted-foreground">
+                {itinerary.feed_visibility === 'members'
+                    ? 'O feed é só para ti e os convidados.'
+                    : 'Quem vê a rota também vê o feed.'}
+            </p>
+        </fieldset>
     );
 }

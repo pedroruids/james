@@ -63,7 +63,7 @@ export function ItinerarySettingsFields({
                     <select
                         id="visibility"
                         name="visibility"
-                        defaultValue={defaults.visibility ?? 'public'}
+                        defaultValue={defaults.visibility ?? 'private'}
                         className={selectClass}
                     >
                         <option value="public">Pública</option>

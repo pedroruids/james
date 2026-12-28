@@ -45,7 +45,7 @@ class ItineraryLegController extends Controller
             }
         } else {
             $track = Track::query()->visibleTo($request->user())->whereKey((int) $data['track_id'])->first()
-                ?? throw ValidationException::withMessages(['track_id' => 'Esse track não existe ou é privado.']);
+                ?? throw ValidationException::withMessages(['track_id' => 'Esse trilho não existe ou é privado.']);
         }
 
         $leg = $itinerary->addLeg(

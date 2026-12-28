@@ -4,8 +4,10 @@ use App\Http\Controllers\Admin\PoiModerationController;
 use App\Http\Controllers\CaminhoController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExploreController;
 use App\Http\Controllers\FeedController;
 use App\Http\Controllers\FeedInteractionController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ItineraryController;
 use App\Http\Controllers\ItineraryEntryController;
 use App\Http\Controllers\ItineraryExtensionController;
@@ -27,13 +29,17 @@ use App\Http\Controllers\TrackPlaceController;
 use App\Http\Controllers\TrackSplitController;
 use Illuminate\Support\Facades\Route;
 
-// Página inicial: quem não tem sessão entra pelo login; quem tem vai para o dashboard.
-Route::get('/', fn () => redirect()->route(auth()->check() ? 'dashboard' : 'login'))->name('home');
+// Página inicial: quem não tem sessão vê o que o james é; quem tem vai para o Início.
+Route::get('/', HomeController::class)->name('home');
+
+// Explorar: Caminhos, rotas, trilhos e sítios num só lugar. Não exige conta.
+Route::get('explorar', ExploreController::class)->name('explore');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('feed', FeedController::class)->name('feed');
     Route::get('os-meus', MyLibraryController::class)->name('library');
+    Route::inertia('criar', 'create')->name('create');
     Route::get('avisos', [NotificationController::class, 'index'])->name('notifications.index');
     Route::delete('avisos', [NotificationController::class, 'destroyAll'])->name('notifications.destroy');
 

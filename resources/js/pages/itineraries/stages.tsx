@@ -7,7 +7,8 @@ import type { StagesPayload } from '@/components/stage-editor';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import type { Lodging, SplitPlan, TrackSample } from '@/lib/stage-split';
-import { edit, index, show } from '@/routes/itineraries';
+import { library } from '@/routes';
+import { edit, show } from '@/routes/itineraries';
 
 type Props = {
     itinerary: {
@@ -112,7 +113,7 @@ export default function ItineraryStages({
 
 ItineraryStages.layout = (props: Props) => ({
     breadcrumbs: [
-        { title: 'Rotas', href: index() },
+        { title: 'Os meus', href: library({ query: { ver: 'rotas' } }) },
         { title: props.itinerary.name, href: show(props.itinerary.slug) },
         { title: 'Ajustar etapas', href: '#' },
     ],

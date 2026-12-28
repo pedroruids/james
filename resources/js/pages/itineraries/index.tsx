@@ -1,49 +1,48 @@
-import { Head, Link, usePage } from '@inertiajs/react';
-import { Plus, Route as RouteIcon } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import { Route as RouteIcon } from 'lucide-react';
+import { ExploreTabs } from '@/components/explore-tabs';
 import { SealMark } from '@/components/seal-button';
+import { SearchBox } from '@/components/search-box';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { formatDistance } from '@/lib/format';
-import { create, index, show } from '@/routes/itineraries';
+import { explore } from '@/routes';
+import { index, show } from '@/routes/itineraries';
 import type { ItineraryListItem, Paginated } from '@/types';
 
 export default function ItinerariesIndex({
     itineraries,
+    q,
 }: {
     itineraries: Paginated<ItineraryListItem>;
+    q: string | null;
 }) {
-    const { auth } = usePage().props;
-
     return (
         <>
             <Head title="Rotas" />
 
             <div className="flex flex-col gap-6 p-4 md:p-6">
-                <header className="flex flex-wrap items-end justify-between gap-3">
-                    <div>
-                        <h1 className="font-display text-3xl font-bold">
-                            Rotas
-                        </h1>
-                        <p className="text-muted-foreground">
-                            Rotas de um ou vários dias, com etapas, variantes
-                            opcionais e um feed de notas, POIs e fotos.
-                        </p>
-                    </div>
-                    {auth.user && (
-                        <Button asChild>
-                            <Link href={create()}>
-                                <Plus /> Planear rota
-                            </Link>
-                        </Button>
-                    )}
+                <header className="flex flex-col gap-3">
+                    <h1 className="font-display text-3xl font-bold">
+                        Explorar
+                    </h1>
+                    <SearchBox
+                        key={q}
+                        label="Procurar rotas"
+                        placeholder="Nome da rota"
+                        value={q}
+                        onSearch={(text) =>
+                            router.get(
+                                index({ query: { q: text || undefined } }),
+                            )
+                        }
+                        className="max-w-xl"
+                    />
+                    <ExploreTabs active="rotas" q={q} />
                 </header>
 
                 {itineraries.data.length === 0 ? (
                     <p className="rounded-xl border border-dashed bg-card p-10 text-center text-muted-foreground">
-                        Ainda não há rotas.{' '}
-                        {auth.user
-                            ? 'Começa por planear a primeira.'
-                            : 'Entra para planear a primeira.'}
+                        {q ? `Nenhuma rota com "${q}".` : 'Ainda não há rotas.'}
                     </p>
                 ) : (
                     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -149,5 +148,8 @@ export default function ItinerariesIndex({
 }
 
 ItinerariesIndex.layout = {
-    breadcrumbs: [{ title: 'Rotas', href: index() }],
+    breadcrumbs: [
+        { title: 'Explorar', href: explore() },
+        { title: 'Rotas', href: index() },
+    ],
 };

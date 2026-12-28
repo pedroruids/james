@@ -88,14 +88,15 @@ class ItineraryPresenter
      * Totais e tracks da rota, com a geometria (sem feed nem POIs).
      *
      * @param  Collection<int, ItineraryTrack>|null  $legs
+     * @param  float  $tolerance  simplificação das linhas, em graus
      * @return array{totals: array<string, mixed>, legs: list<array<string, mixed>>}
      */
-    public function stages(Itinerary $itinerary, ?Collection $legs = null): array
+    public function stages(Itinerary $itinerary, ?Collection $legs = null, float $tolerance = self::TOLERANCE): array
     {
         $legs ??= $itinerary->legs()->get();
         $tracks = Track::query()
             ->whereIn('id', $legs->pluck('track_id'))
-            ->withGeoJson(self::TOLERANCE)
+            ->withGeoJson($tolerance)
             ->get()
             ->keyBy('id');
 

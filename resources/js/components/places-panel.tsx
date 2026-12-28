@@ -84,7 +84,7 @@ export function PlacesPanel({
             <div className="flex items-center gap-2 p-2">
                 <CollapsibleTrigger className="group flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl px-2 text-left hover:bg-accent">
                     <ChevronDown className="size-4 shrink-0 transition-transform group-data-[state=closed]:-rotate-90" />
-                    <span className="font-semibold">Pontos de interesse</span>
+                    <span className="font-semibold">Sítios</span>
                     <span className="rounded-full bg-accent px-2 text-xs font-semibold">
                         {listed.length}
                     </span>
@@ -94,9 +94,7 @@ export function PlacesPanel({
                         type="button"
                         size="sm"
                         aria-label={
-                            mode === 'closed'
-                                ? 'Adicionar pontos de interesse'
-                                : undefined
+                            mode === 'closed' ? 'Adicionar sítios' : undefined
                         }
                         variant={mode === 'closed' ? 'default' : 'outline'}
                         onClick={() => {
