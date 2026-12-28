@@ -37,7 +37,7 @@ const options = [
     },
     {
         icon: Footprints,
-        title: 'Fazer um Caminho de Santiago',
+        title: 'Fazer um Caminho ou uma GR',
         text: 'Dizes de onde a onde e em quantos dias.',
         href: caminhosIndex.url(),
     },

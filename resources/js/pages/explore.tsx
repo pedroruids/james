@@ -133,7 +133,7 @@ export default function Explore({
                         )}
 
                         <Results
-                            title="Caminhos de Santiago"
+                            title="Caminhos e Grandes Rotas"
                             found={caminhos}
                             more={caminhosIndex.url()}
                         >
@@ -293,7 +293,10 @@ export default function Explore({
                                         title={start.name}
                                         detail={
                                             start.slug
-                                                ? 'Caminho de Santiago'
+                                                ? start.activity_type ===
+                                                  'pilgrimage'
+                                                    ? 'Caminho de Santiago'
+                                                    : 'Grande Rota'
                                                 : formatDistance(
                                                       start.distance_m,
                                                   )

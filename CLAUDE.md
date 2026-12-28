@@ -8,7 +8,7 @@
   Tracks da rota em `ItineraryTrack` (`kind` stage|optional); depois de mexer na ordem/tipo chamar `renumber()`.
   Props das páginas e da API saem de `App\Itineraries\ItineraryPresenter`.
 - Nomes na interface: trilho, rota, sítio (nunca "track", "POI" ou "ponto de interesse") e Início. O que se cria fica privado até a pessoa partilhar.
-- Menu (`lib/navigation.ts`): Início, Explorar, Caminhos, Os meus, e o botão Criar (`/criar`). Computador em `app-sidebar.tsx`, telemóvel em `mobile-tabs.tsx` (barra fixa em
+- Menu (`lib/navigation.ts`): Início, Explorar, Caminhos e GR, Os meus, e o botão Criar (`/criar`). Computador em `app-sidebar.tsx`, telemóvel em `mobile-tabs.tsx` (barra fixa em
   baixo: páginas à altura do ecrã têm de a descontar). Sem conta não há menu lateral: `guest-header.tsx`. Não juntar entradas ao menu; páginas novas entram numa destas.
 - Início (`/dashboard`): `App\Itineraries\NextRoute` escolhe a próxima rota e o que lhe falta. Primeira visita, sem conta: `/` (`HomeController`, `pages/welcome.tsx`).
 - Explorar (`/explorar`, `ExploreController`): uma pesquisa para Caminhos, rotas, trilhos e sítios; cada Caminho aparece uma vez (`TrackFilters::withoutCaminhos()`).
@@ -34,7 +34,7 @@
   `balanceCuts` em `lib/stage-split.ts` segue as regras do `StagePlanner::cuts()`.
 - Adicionar e remover etapas (`/rotas/{slug}/etapas/adicionar`, `ItineraryExtensionController`): `RouteExtender` vê que planos oficiais do mesmo modo passam a menos de 1 km
   da ponta da rota e encadeia Caminhos (Santiago para Finisterra). Uma ponta a meio de uma etapa passa a ser essa etapa inteira, se ninguém lá dorme. `beyond()` dá os destinos
-  depois do fim de um Caminho a "Planear a minha rota". Frontend: `components/route-stages.tsx`; `LegsMap` com `preview` mostra um sítio antes de o escolher.
+  depois do fim de um Caminho a "Fazer este Caminho". Frontend: `components/route-stages.tsx`; `LegsMap` com `preview` mostra um sítio antes de o escolher.
 - Plano dos dias (`/rotas/{slug}/plano`, `ItineraryPlanController`, `App\Itineraries\DayPlan`): paragens em `itinerary_stops` (`StopKind` sleep|eat|visit, com ou sem POI,
   `booking` todo|done, `remind_on`). Só o dono e os convidados as veem (`viewPlan`), por isso não vão em `ItineraryPresenter::full()`. Quem mexer nas etapas chama
   `StopPlacer::place()`. Lembretes: `james:lembretes` (agendado de hora a hora; precisa do cron `schedule:run`) e `.ics` (`PlanCalendar`).
@@ -55,11 +55,14 @@
   Encaixe: `App\Routing\BRouter` (`BROUTER_URL`; sem ele o editor desenha em reta). Testes com `Http::fake` e `tests/Support/GeoTiffBuilder.php`.
 - Caminhos de Santiago (secção `/caminhos`, `CaminhoController`, `App\Itineraries\CaminhoPresenter`): `Caminho` tem textos (`story`, `guide` por modo) e
   `caminho_points` (highlight|alert, com modo opcional); cada plano oficial é uma `Itinerary` com `caminho_id` + `mode` (`TravelMode` foot|bike), da conta do james.
-  Os planos oficiais não entram nas listas de rotas (`withoutOfficial()`). "Planear a minha rota" = `PlanCopier` com um `PlanSpan` (de onde a onde em metros do plano,
+  Os planos oficiais não entram nas listas de rotas (`withoutOfficial()`). "Fazer este Caminho" ("Fazer esta rota" nas GR) = `PlanCopier` com um `PlanSpan` (de onde a onde em metros do plano,
   e a ligação de quem parte de fora, por BRouter): cópia privada com `source_itinerary_id`; as etapas inteiras usam os mesmos trilhos, as cortadas ganham trilhos novos.
   Tudo vem de `database/data/caminhos/{slug}.php` via `php artisan james:caminho {slug}` (`CaminhoImporter`; `--conteudo` só textos e pontos). Não editar na base.
   O traçado sai de uma ou mais relações do OSM por `App\Osm\OsmRouteGraph` (caminho mais curto entre localidades). Textos e desvios partilhados em `_comum.php`.
   No servidor, os Caminhos novos e os POIs à volta entram em segundo plano por `deploy/caminhos.sh` (juntar lá o slug, por ordem).
+  Grandes Rotas (GR): mesmas páginas e tabela, `caminhos.kind` = `gr` (`CaminhoKind`), ficheiros `gr{número}-….php` com os textos comuns em `_gr.php`. Aparecem no segundo
+  grupo de `/caminhos`, sem credencial, carimbos nem Compostela, e no texto diz-se "percurso" em vez de "Caminho" (`lib/caminhos.ts`). Pode haver só um modo (GR50, a pé).
+  Escrever o número da GR só para identificar: a marca e os símbolos são da FCMP. Não usar os GPX dos promotores, só o OpenStreetMap.
   Desvios de bicicleta em `database/data/caminhos/desvios`. Os por publicar estão em `em-preparacao.php`.
 - POIs do OSM: `php artisan james:pois-osm {rota}` (`App\Osm\OsmPoiSource`, `App\Pois\OsmPoiMapper`/`OsmPoiImporter`; origem `osm`, `source_ref`).
   O Overpass falha muitas vezes: cada etapa recebida fica em `storage/app/private/osm-overpass` e a tentativa seguinte só pede as que faltam.

@@ -114,7 +114,7 @@ export default function RouteScreen() {
                 <View style={{ padding: 16, gap: 12 }}>
                     <OfflineBanner visible={stale} />
                     <View style={{ gap: 3 }}>
-                        <Label>{meta.caminho ? 'Caminho de Santiago' : `Rota ${VISIBILITY[itinerary.visibility]}`} · {plural(totals.stages, 'dia', 'dias')}</Label>
+                        <Label>{meta.caminho ? (meta.caminho.kind === 'gr' ? 'Grande Rota' : 'Caminho de Santiago') : `Rota ${VISIBILITY[itinerary.visibility]}`} · {plural(totals.stages, 'dia', 'dias')}</Label>
                         <Title size={24}>{itinerary.name}</Title>
                         <Text size={14} color={colors.muted}>
                             {wholeKm(totals.distance_m)} · {climb(totals.elevation_gain_m)}
@@ -134,7 +134,7 @@ export default function RouteScreen() {
                     {meta.caminho && (
                         <Card style={{ padding: 14, gap: 10 }}>
                             <Text style={{ lineHeight: 21 }}>Escolhe de onde a onde e quantos dias. Fica uma rota tua, que podes mudar.</Text>
-                            <Button title="Planear a minha rota" kind="go"
+                            <Button title={meta.caminho.kind === 'gr' ? 'Fazer esta rota' : 'Fazer este Caminho'} kind="go"
                                 onPress={() => void Linking.openURL(`${API_URL}/caminhos/${meta.caminho!.slug}/fazer?modo=${meta.caminho!.param}`)} />
                         </Card>
                     )}

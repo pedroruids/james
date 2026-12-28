@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useSmallScreen } from '@/hooks/use-small-screen';
+import { CAMINHOS_TITLE, caminhoNoun, doCaminho } from '@/lib/caminhos';
 import { formatDistance, formatDuration } from '@/lib/format';
 import { travelMinutes } from '@/lib/itinerary';
 import {
@@ -101,6 +102,8 @@ function Planner({
         samples,
         from,
     );
+    // Num Caminho de Santiago diz-se "Caminho"; numa Grande Rota, "percurso".
+    const noun = caminhoNoun(caminho);
     const current = caminho.modes.find((m) => m.mode === mode);
     const nearest = useMemo(
         () => (away ? closest(samples, away) : null),
@@ -123,8 +126,8 @@ function Planner({
         const { gap } = closest(samples, place);
 
         return gap <= ON_ROUTE_M
-            ? 'no Caminho'
-            : `a ${formatDistance(gap)} do Caminho`;
+            ? `no ${noun}`
+            : `a ${formatDistance(gap)} do ${noun}`;
     };
 
     const pickBeyond = (place: BeyondPlace) => {
@@ -148,7 +151,7 @@ function Planner({
         } else if (which === 'end' && gap > NEARBY_M) {
             setAsked(place);
             setEndNote(
-                `${place.name} fica a ${formatDistance(gap)} deste Caminho, em linha reta. Escolhe um fim mais perto; depois podes adicionar etapas à rota.`,
+                `${place.name} fica a ${formatDistance(gap)} deste ${noun}, em linha reta. Escolhe um fim mais perto; depois podes adicionar etapas à rota.`,
             );
         } else if (which === 'end') {
             setFurther(null);
@@ -160,7 +163,7 @@ function Planner({
             setEndNote(
                 gap <= ON_ROUTE_M
                     ? null
-                    : `${place.name} fica a ${formatDistance(gap)} do Caminho. A rota acaba no ponto mais perto.`,
+                    : `${place.name} fica a ${formatDistance(gap)} do ${noun}. A rota acaba no ponto mais perto.`,
             );
         } else if (gap <= ON_ROUTE_M) {
             setAway(null);
@@ -168,7 +171,7 @@ function Planner({
         } else {
             setAway(place);
             setFrom({
-                name: `Entrada no Caminho (${markName(distance)})`,
+                name: `Entrada no ${noun} (${markName(distance)})`,
                 distance_m: distance,
             });
         }
@@ -258,13 +261,13 @@ function Planner({
 
     return (
         <>
-            <Head title={`Planear: ${caminho.name}`} />
+            <Head title={`${doCaminho(caminho)}: ${caminho.name}`} />
 
             <div className="flex flex-col gap-6 p-4 md:p-6">
                 <header className="max-w-2xl">
                     <p className="text-muted-foreground">{caminho.name}</p>
                     <h1 className="font-display text-3xl leading-tight font-bold">
-                        Planear a minha rota
+                        {doCaminho(caminho)}
                     </h1>
                     <p className="mt-1 text-muted-foreground">
                         Escolhe de onde sais e até onde vais. Criamos uma rota
@@ -282,6 +285,7 @@ function Planner({
                             <div>
                                 <ModeSwitch
                                     mode={mode}
+                                    only={caminho.modes.map((m) => m.mode)}
                                     href={(modo) =>
                                         start.url(caminho.slug, {
                                             query: { modo },
@@ -307,6 +311,7 @@ function Planner({
                                 }
                                 onPreview={setBrowsing}
                                 describe={fromCaminho}
+                                noun={noun}
                                 locate={(p) => pointAt(samples, p.distance_m)}
                             />
                             <InputError
@@ -318,11 +323,11 @@ function Planner({
                                 <div className="grid gap-2 rounded-xl border border-caminho bg-caminho/10 p-3 text-sm">
                                     <p>
                                         <strong>{away.name}</strong> fica a{' '}
-                                        {formatDistance(nearest.gap)} do
-                                        Caminho, em linha reta.
+                                        {formatDistance(nearest.gap)} do {noun},
+                                        em linha reta.
                                     </p>
                                     <Label htmlFor="entrada">
-                                        Onde entras no Caminho?
+                                        Onde entras no {noun}?
                                     </Label>
                                     <select
                                         id="entrada"
@@ -368,8 +373,8 @@ function Planner({
                                         {link.loading
                                             ? 'A procurar caminho até lá…'
                                             : link.line
-                                              ? `São ${formatDistance(linkM)} até ao Caminho, que entram na tua rota.`
-                                              : `${link.error ?? 'O james ainda não sabe traçar o caminho até lá.'} A rota começa na entrada do Caminho; depois podes juntar-lhe um GPX da ligação.`}
+                                              ? `São ${formatDistance(linkM)} até ao ${noun}, que entram na tua rota.`
+                                              : `${link.error ?? 'O james ainda não sabe traçar o caminho até lá.'} A rota começa na entrada do ${noun}; depois podes juntar-lhe um GPX da ligação.`}
                                     </p>
                                 </div>
                             )}
@@ -393,6 +398,7 @@ function Planner({
                                 onPickElsewhere={(p) => pickElsewhere('end', p)}
                                 onPreview={setBrowsing}
                                 describe={fromCaminho}
+                                noun={noun}
                                 locate={(p) => pointAt(samples, p.distance_m)}
                             />
                             {endNote && (
@@ -419,7 +425,7 @@ function Planner({
                             <DaysOption
                                 checked={days === null}
                                 onChange={() => setDays(null)}
-                                title="Com as etapas do Caminho"
+                                title={`Com as etapas do ${noun}`}
                                 text="Cada dia acaba nas localidades habituais."
                             />
                             <DaysOption
@@ -508,7 +514,7 @@ function Planner({
                             </p>
                             <p className="text-sm text-muted-foreground">
                                 {link.line
-                                    ? `${formatDistance(linkM)} até ao Caminho e ${formatDistance(onCaminho)} nele.`
+                                    ? `${formatDistance(linkM)} até ao ${noun} e ${formatDistance(onCaminho)} nele.`
                                     : `De ${from.name} a ${further?.name ?? to.name}.`}
                             </p>
                             {minimum && reachesEnd && valid && (
@@ -577,9 +583,12 @@ function Planner({
 
 CaminhoStart.layout = (props: Props) => ({
     breadcrumbs: [
-        { title: 'Caminhos de Santiago', href: index() },
+        { title: CAMINHOS_TITLE, href: index() },
         { title: props.caminho.name, href: show(props.caminho.slug) },
-        { title: 'Planear', href: start(props.caminho.slug) },
+        {
+            title: doCaminho(props.caminho),
+            href: start(props.caminho.slug),
+        },
     ],
 });
 

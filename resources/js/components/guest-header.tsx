@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import AppLogo from '@/components/app-logo';
 import { Button } from '@/components/ui/button';
 import { useSection } from '@/hooks/use-section';
+import { CAMINHOS_TITLE } from '@/lib/caminhos';
 import { cn } from '@/lib/utils';
 import { explore, home, login, register } from '@/routes';
 import { index as caminhosIndex } from '@/routes/caminhos';
@@ -13,7 +14,7 @@ export function GuestHeader() {
         { key: 'explorar', title: 'Explorar', href: explore.url() },
         {
             key: 'caminhos',
-            title: 'Caminhos de Santiago',
+            title: CAMINHOS_TITLE,
             href: caminhosIndex.url(),
         },
     ];

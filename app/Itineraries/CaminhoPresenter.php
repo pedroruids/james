@@ -2,6 +2,7 @@
 
 namespace App\Itineraries;
 
+use App\Enums\CaminhoKind;
 use App\Enums\TravelMode;
 use App\Models\Caminho;
 use App\Models\Itinerary;
@@ -46,6 +47,7 @@ class CaminhoPresenter
 
         return [
             'slug' => $caminho->slug,
+            'kind' => $caminho->kind->value,
             'name' => $caminho->name,
             'starts_at' => $caminho->starts_at,
             'ends_at' => $caminho->ends_at,
@@ -108,16 +110,19 @@ class CaminhoPresenter
     }
 
     /**
-     * Serviços aprovados à volta da etapa, pela ordem em que aparecem.
+     * Serviços aprovados à volta da etapa, pela ordem em que aparecem. A
+     * credencial só interessa nos Caminhos de Santiago.
      *
      * @return list<array<string, mixed>>
      */
-    public function services(ItineraryTrack $leg, TravelMode $mode): array
+    public function services(Caminho $caminho, ItineraryTrack $leg, TravelMode $mode): array
     {
         $meters = (int) config('james.poi_corridor_m');
+        $stamps = $caminho->kind === CaminhoKind::Santiago;
         $categories = [
             'albergue', 'alojamento', 'parque-campismo', 'restaurante', 'cafe', 'mercearia',
-            'agua', 'farmacia', 'saude', 'multibanco', 'carimbo',
+            'agua', 'farmacia', 'saude', 'multibanco',
+            ...($stamps ? ['carimbo'] : []),
             ...($mode === TravelMode::Bike ? ['oficina-bicicletas'] : []),
         ];
         $marks = implode(',', array_fill(0, count($categories), '?'));
@@ -143,9 +148,9 @@ class CaminhoPresenter
             JOIN pois p ON p.id = near.id
             JOIN poi_categories c ON c.id = p.poi_category_id
             CROSS JOIN line
-            WHERE c.slug IN ({$marks}) OR p.stamps
+            WHERE c.slug IN ({$marks}) OR (p.stamps AND ?)
             ORDER BY at_m, p.id
-            SQL, [$leg->track_id, $meters, $meters, ...$categories]);
+            SQL, [$leg->track_id, $meters, $meters, ...$categories, $stamps]);
 
         $services = [];
         foreach ($rows as $row) {
@@ -154,7 +159,7 @@ class CaminhoPresenter
                 'name' => (string) $row->name,
                 'category_slug' => (string) $row->slug,
                 'category' => (string) $row->category,
-                'stamps' => (bool) $row->stamps,
+                'stamps' => $stamps && $row->stamps,
                 'away_m' => round((float) $row->away),
                 'at_m' => round((float) $row->at_m),
             ];

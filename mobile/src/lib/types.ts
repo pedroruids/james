@@ -112,7 +112,7 @@ export type ItineraryDetail = {
         /** Quem faz a rota; null para quem não foi convidado. */
         crew: CrewMember[] | null;
         /** Plano oficial de um Caminho. */
-        caminho: { slug: string; name: string; param: string } | null;
+        caminho: { slug: string; name: string; kind: 'santiago' | 'gr'; param: string } | null;
         can_edit: boolean;
         /** Onde se dorme e come; null para quem não foi convidado, como os membros. */
         stops: Stop[] | null;
@@ -183,6 +183,7 @@ export type NextRoute = {
 export type Caminho = {
     id: number;
     slug: string;
+    kind: 'santiago' | 'gr';
     name: string;
     starts_at: string;
     ends_at: string;

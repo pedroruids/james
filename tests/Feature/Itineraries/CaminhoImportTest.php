@@ -110,6 +110,16 @@ class CaminhoImportTest extends TestCase
         );
     }
 
+    public function test_a_small_gap_does_not_send_a_loop_the_other_way_round(): void
+    {
+        // Um quadrado que não fecha: faltam uns 50 m entre as duas pontas.
+        $graph = new OsmRouteGraph([$this->route([
+            [[-8.0, 42.0], [-8.0, 42.1], [-8.1, 42.1], [-8.1, 42.0], [-8.0006, 42.0]],
+        ])]);
+
+        $this->assertSame([[-8.1, 42.0], [-8.0006, 42.0], [-8.0, 42.0]], $graph->line([[-8.1, 42.0], [-8.0, 42.0]]));
+    }
+
     public function test_pieces_far_apart_have_no_line(): void
     {
         $graph = new OsmRouteGraph([$this->route([
@@ -131,15 +141,20 @@ class CaminhoImportTest extends TestCase
             (array) glob(base_path('database/data/caminhos/*.php')),
             fn ($file) => preg_match('/^[a-z]/', basename((string) $file)) && basename((string) $file) !== 'em-preparacao.php',
         );
-        $this->assertCount(13, $files);
+        $this->assertCount(20, $files);
 
         foreach ($files as $file) {
             $slug = basename((string) $file, '.php');
             $this->artisan('james:caminho', ['caminho' => $slug, '--conteudo' => true])->assertSuccessful();
 
             $config = require $file;
-            $this->assertSame(['foot', 'bike'], array_keys($config['plans']), $slug);
-            $this->assertGreaterThan(count($config['plans']['bike']['stages']), count($config['plans']['foot']['stages']), $slug);
+            $this->assertSame($config['kind'] ?? 'santiago', str_starts_with($slug, 'gr') ? 'gr' : 'santiago', $slug);
+            $this->assertSame(array_keys($config['guide']), array_keys($config['plans']), $slug);
+            // Só a GR50 se faz apenas a pé.
+            $this->assertSame($slug === 'gr50-peneda-geres' ? ['foot'] : ['foot', 'bike'], array_keys($config['plans']), $slug);
+            if (isset($config['plans']['bike'])) {
+                $this->assertGreaterThan(count($config['plans']['bike']['stages']), count($config['plans']['foot']['stages']), $slug);
+            }
 
             // Todos os desvios têm um aviso por confirmar no sítio onde começam.
             $alerts = array_filter($config['points'], fn (array $p) => ($p['confirmed'] ?? true) === false);
@@ -152,7 +167,7 @@ class CaminhoImportTest extends TestCase
             }
         }
 
-        $this->assertSame(13, Caminho::query()->distinct()->count('position'));
+        $this->assertSame(20, Caminho::query()->distinct()->count('position'));
     }
 
     public function test_places_far_from_the_route_are_rejected(): void

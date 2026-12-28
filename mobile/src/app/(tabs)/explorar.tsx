@@ -111,7 +111,7 @@ export default function Explore() {
                     <OfflineBanner visible={list.stale} />
                     {shownCaminhos.length > 0 && (
                         <>
-                            <Title size={19}>Caminhos de Santiago</Title>
+                            <Title size={19}>Caminhos e GR</Title>
                             {shownCaminhos.map((c) => c.modes[0] && (
                                 <Choice key={c.id} icon="arrow" title={c.name} detail={`De ${c.starts_at} a ${c.ends_at}, ${wholeKm(c.modes[0].distance_m)}`}
                                     onPress={() => router.push({ pathname: '/rota/[slug]', params: { slug: c.modes[0].plan } })} />

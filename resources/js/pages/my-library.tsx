@@ -132,7 +132,7 @@ export default function MyLibrary({
                             ? `Nada com “${q}” no nome.`
                             : view === 'trilhos'
                               ? 'Ainda não tens trilhos. Carrega um GPX ou FIT, ou desenha o primeiro.'
-                              : 'Ainda não tens rotas. Planeia a primeira ou parte de um Caminho de Santiago.'}
+                              : 'Ainda não tens rotas. Planeia a primeira ou parte de um Caminho ou de uma GR.'}
                     </p>
                 )}
 

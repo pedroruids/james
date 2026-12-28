@@ -84,6 +84,7 @@ class ItineraryController extends Controller
                 'caminho' => $itinerary->caminho === null ? null : [
                     'slug' => $itinerary->caminho->slug,
                     'name' => $itinerary->caminho->name,
+                    'kind' => $itinerary->caminho->kind,
                     'param' => $itinerary->mode?->param(),
                 ],
                 'can_edit' => $user?->can('update', $itinerary) ?? false,
