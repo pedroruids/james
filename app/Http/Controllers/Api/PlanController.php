@@ -43,6 +43,8 @@ class PlanController extends Controller
             'kind' => ['required', Rule::enum(StopKind::class)],
             'poi_id' => ['nullable', 'integer'],
             'name' => ['required_without:poi_id', 'nullable', 'string', 'max:200'],
+            'lat' => ['nullable', 'required_with:lon', 'numeric', 'between:-90,90'],
+            'lon' => ['nullable', 'required_with:lat', 'numeric', 'between:-180,180'],
         ], attributes: ['name' => 'nome']));
 
         return $this->stops($itinerary);

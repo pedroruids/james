@@ -279,6 +279,23 @@ class RouteOnTheGoTest extends TestCase
         $this->patchJson("/api/tracks/{$hidden->id}", ['visibility' => 'public'])->assertForbidden();
     }
 
+    public function test_files_for_the_device_and_places_by_name(): void
+    {
+        $url = "/api/itineraries/{$this->itinerary->slug}/legs/{$this->legs[0]->id}/course";
+        $this->get("{$url}.gpx")->assertOk()->assertHeader('Content-Type', 'application/gpx+xml');
+        $this->get("{$url}.fit")->assertOk();
+        $this->get("/api/tracks/{$this->legs[0]->track_id}/course.gpx")->assertOk();
+
+        Sanctum::actingAs(User::factory()->create());
+        $this->getJson("{$url}.gpx")->assertForbidden();
+        $this->getJson("/api/tracks/{$this->legs[0]->track_id}/course.gpx")->assertForbidden();
+
+        Poi::factory()->create(['name' => 'Ponte de Lima']);
+        Poi::factory()->create(['name' => 'Fonte']);
+        $this->getJson('/api/pois?q=ponte')->assertOk()->assertJsonCount(1, 'features');
+        $this->getJson('/api/pois?q=p')->assertUnprocessable();
+    }
+
     public function test_the_caminhos_are_open_to_everyone(): void
     {
         $caminho = new Caminho;
@@ -294,7 +311,8 @@ class RouteOnTheGoTest extends TestCase
         $this->getJson('/api/caminhos')->assertOk()
             ->assertJsonPath('data.0.name', 'Caminho de Teste')
             ->assertJsonPath('data.0.modes.0.plan', $plan->slug);
-        $this->getJson("/api/itineraries/{$plan->slug}")->assertOk()->assertJsonPath('meta.done', []);
+        $this->getJson("/api/itineraries/{$plan->slug}")->assertOk()->assertJsonPath('meta.done', [])
+            ->assertJsonPath('meta.caminho.param', 'pe');
         $this->getJson('/api/pois/categories')->assertOk();
     }
 

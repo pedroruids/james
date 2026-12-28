@@ -7,6 +7,7 @@ use App\Models\Poi;
 use App\Models\PoiCategory;
 use App\Pois\PoiPresenter;
 use App\Support\Bbox;
+use App\Support\Search;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -15,18 +16,23 @@ use Illuminate\Validation\ValidationException;
 class PoiController extends Controller
 {
     /**
-     * GET /api/pois?bbox=oeste,sul,este,norte&category=albergue
+     * GET /api/pois?bbox=oeste,sul,este,norte&category=albergue ou /api/pois?q=nome
      * (category=carimbo inclui todos os sítios que carimbam a credencial).
      * Devolve uma FeatureCollection GeoJSON (até 1000 POIs aprovados).
      */
     public function index(Request $request, PoiPresenter $presenter): JsonResponse
     {
-        $bbox = Bbox::fromQuery($request->query('bbox'))
-            ?? throw ValidationException::withMessages(['bbox' => 'O parâmetro bbox é obrigatório.']);
+        $bbox = Bbox::fromQuery($request->query('bbox'));
+        $search = $request->string('q')->trim()->toString();
+
+        if ($bbox === null && mb_strlen($search) < 2) {
+            throw ValidationException::withMessages(['bbox' => 'O parâmetro bbox é obrigatório.']);
+        }
 
         $pois = Poi::query()
             ->approved()
-            ->inBbox($bbox)
+            ->when($bbox, fn ($q) => $q->inBbox($bbox))
+            ->when($search !== '', fn ($q) => $q->where('pois.name', 'ilike', Search::contains($search))->orderBy('pois.name'))
             ->when($request->string('category')->isNotEmpty(), function ($q) use ($request) {
                 $slugs = $request->string('category')->explode(',')->all();
                 $q->where(function ($q) use ($slugs) {
@@ -39,7 +45,8 @@ class PoiController extends Controller
             })
             ->withCoordinates()
             ->with('category:id,slug,name,icon,group')
-            ->limit(1000)
+            // Procurar por nome, sem dizer onde, dá uma lista curta.
+            ->limit($bbox ? 1000 : 50)
             ->get();
 
         return response()->json([

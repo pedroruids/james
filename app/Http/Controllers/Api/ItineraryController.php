@@ -78,6 +78,12 @@ class ItineraryController extends Controller
                 'can_start' => $user?->can('start', $itinerary) ?? false,
                 // Quem faz a rota e quando começou; null para quem não foi convidado.
                 'crew' => $presenter->crew($itinerary, $user),
+                // Plano oficial de um Caminho: de onde se parte para planear a própria rota.
+                'caminho' => $itinerary->caminho === null ? null : [
+                    'slug' => $itinerary->caminho->slug,
+                    'name' => $itinerary->caminho->name,
+                    'param' => $itinerary->mode?->param(),
+                ],
                 'can_edit' => $user?->can('update', $itinerary) ?? false,
                 // Só para o dono e os convidados: onde se dorme e come, quem foi convidado e o que já se fez.
                 'stops' => $user?->can('viewPlan', $itinerary) ? $plan->stops($itinerary) : null,

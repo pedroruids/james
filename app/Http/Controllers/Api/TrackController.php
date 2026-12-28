@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\ActivityType;
 use App\Enums\Visibility;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tracks\StoreTrackRequest;
@@ -114,7 +115,7 @@ class TrackController extends Controller
     }
 
     /**
-     * PATCH /api/tracks/{id}: mudar o nome ou quem o vê.
+     * PATCH /api/tracks/{id}: mudar o nome, a atividade ou quem o vê.
      */
     public function update(Request $request, Track $track): JsonResponse
     {
@@ -122,8 +123,9 @@ class TrackController extends Controller
 
         $track->update($request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:250'],
+            'activity_type' => ['sometimes', 'required', Rule::enum(ActivityType::class)],
             'visibility' => ['sometimes', 'required', Rule::enum(Visibility::class)],
-        ], attributes: ['name' => 'nome', 'visibility' => 'visibilidade']));
+        ], attributes: ['name' => 'nome', 'activity_type' => 'atividade', 'visibility' => 'visibilidade']));
 
         // Os trilhos que estavam fora do feed entram quando são publicados.
         if ($track->wasChanged('visibility') && $track->visibility === Visibility::Public
