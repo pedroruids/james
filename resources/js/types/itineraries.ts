@@ -207,3 +207,16 @@ export type TrackPlace = {
     away_m: number;
     poi: { id: number; category: string } | null;
 };
+
+/** Antes de partir, no dia da partida ou já a caminho. */
+export type RoutePhase = 'before' | 'departure' | 'started';
+
+/** O que é comum a todas as partes da página de uma rota. */
+export type RouteHeaderInfo = {
+    phase: RoutePhase;
+    can_edit: boolean;
+    can_plan: boolean;
+    has_people: boolean;
+    /** Sítios do feed com local: também vão no ficheiro para o aparelho. */
+    feed_places: { leg_id: number | null; poi_id: number | null }[];
+};

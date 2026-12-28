@@ -17,11 +17,22 @@ type Props = {
     userId: number;
     /** O dono e os companheiros dizem quando começaram; quem acompanha só vê. */
     canStart: boolean;
+    /** Abre já o formulário, para quem carregou em "Começar a rota". */
+    starting?: boolean;
 };
 
 /** Quem faz a rota e quando cada um começou, com o botão para dizer que se começou. */
-export function RouteCrew({ slug, crew, userId, canStart }: Props) {
-    const [editing, setEditing] = useState(false);
+export function RouteCrew({
+    slug,
+    crew,
+    userId,
+    canStart,
+    starting = false,
+}: Props) {
+    const [editing, setEditing] = useState(
+        starting &&
+            crew.some((m) => m.user.id === userId && m.started_at === null),
+    );
     const me = crew.find((m) => m.user.id === userId);
     const owner = crew.find((m) => m.owner);
     const others = crew.filter(

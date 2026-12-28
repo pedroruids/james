@@ -37,8 +37,8 @@ class ItineraryEntryController extends Controller
             'poi_category_id' => ['nullable', 'required_if:type,poi', 'exists:poi_categories,id'],
             'photo' => ['nullable', 'required_if:type,photo', 'image', 'max:10240'],
         ], [
-            'lat.required_if' => 'Marca o POI no mapa.',
-            'lon.required_if' => 'Marca o POI no mapa.',
+            'lat.required_if' => 'Marca o sítio no mapa.',
+            'lon.required_if' => 'Marca o sítio no mapa.',
         ], [
             'title' => 'título',
             'poi_category_id' => 'categoria',

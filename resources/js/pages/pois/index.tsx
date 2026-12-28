@@ -2,11 +2,13 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { MapPin, Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PoiController from '@/actions/App/Http/Controllers/PoiController';
+import { ExploreTabs } from '@/components/explore-tabs';
 import { PoiMap } from '@/components/poi-map';
 import { Button } from '@/components/ui/button';
 import { poiGroups } from '@/lib/itinerary';
 import { groupOf, statusLabels } from '@/lib/pois';
 import { cn } from '@/lib/utils';
+import { explore } from '@/routes';
 import type { Bbox, PoiCategory, PoiFeature, PoiGroup } from '@/types';
 
 type Props = {
@@ -90,23 +92,22 @@ export default function PoisIndex({ categories, focus }: Props) {
 
     return (
         <>
-            <Head title="Pontos de interesse" />
+            <Head title="Explorar sítios" />
 
-            <div className="flex h-[calc(100svh-4rem)] flex-col lg:flex-row">
+            <div className="flex h-[calc(100svh-8rem)] flex-col md:h-[calc(100svh-4rem)] lg:flex-row">
                 <aside className="flex w-full shrink-0 flex-col gap-3 overflow-hidden border-b p-4 lg:w-96 lg:border-r lg:border-b-0">
-                    <div className="flex items-start justify-between gap-2">
-                        <div>
-                            <h1 className="font-display text-2xl font-bold">
-                                À minha volta
-                            </h1>
-                            <p className="text-sm text-muted-foreground">
-                                Onde dormir, comer, beber e o que ver.
-                            </p>
-                        </div>
+                    <h1 className="font-display text-3xl font-bold">
+                        Explorar
+                    </h1>
+                    <ExploreTabs active="sitios" />
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="text-muted-foreground">
+                            Onde dormir, comer, beber e o que ver.
+                        </p>
                         {auth.user && (
                             <Button asChild size="sm">
                                 <Link href={PoiController.create()}>
-                                    <Plus /> Propor
+                                    <Plus /> Juntar sítio
                                 </Link>
                             </Button>
                         )}
@@ -197,7 +198,7 @@ export default function PoisIndex({ categories, focus }: Props) {
                     <p className="text-xs text-muted-foreground">
                         {loading
                             ? 'A carregar…'
-                            : `${visible.length} ${visible.length === 1 ? 'ponto' : 'pontos'} nesta zona do mapa`}
+                            : `${visible.length} ${visible.length === 1 ? 'sítio' : 'sítios'} nesta zona do mapa`}
                     </p>
 
                     <ul className="-mx-1 flex-1 space-y-1 overflow-y-auto px-1">
@@ -244,7 +245,7 @@ export default function PoisIndex({ categories, focus }: Props) {
                         {!loading && visible.length === 0 && (
                             <li className="p-2 text-sm text-muted-foreground">
                                 Nada nesta zona. Mexe o mapa
-                                {auth.user ? ' ou propõe um ponto novo.' : '.'}
+                                {auth.user ? ' ou junta um sítio novo.' : '.'}
                             </li>
                         )}
                     </ul>
@@ -272,6 +273,7 @@ export default function PoisIndex({ categories, focus }: Props) {
 
 PoisIndex.layout = {
     breadcrumbs: [
-        { title: 'Pontos de interesse', href: PoiController.index() },
+        { title: 'Explorar', href: explore() },
+        { title: 'Sítios', href: PoiController.index() },
     ],
 };

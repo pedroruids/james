@@ -29,7 +29,7 @@ import {
 } from '@/lib/track-editor';
 import { cn } from '@/lib/utils';
 import { edit as editItinerary } from '@/routes/itineraries';
-import { index as tracksIndex } from '@/routes/tracks';
+import { create as createMenu } from '@/routes';
 import type { Bbox, SelectOption } from '@/types';
 
 type Props = {
@@ -75,7 +75,7 @@ export default function TrackEditor({
         name: '',
         description: '',
         activity_type: itinerary?.activity_type ?? 'hiking',
-        visibility: itinerary?.visibility ?? 'public',
+        visibility: itinerary?.visibility ?? 'private',
     });
 
     const change = (next: EditorSegment[]) => {
@@ -332,7 +332,7 @@ export default function TrackEditor({
         <>
             <Head title="Desenhar trilho" />
 
-            <div className="flex h-[calc(100svh-4rem)] flex-col lg:flex-row">
+            <div className="flex h-[calc(100svh-8rem)] flex-col md:h-[calc(100svh-4rem)] lg:flex-row">
                 <aside className="flex w-full shrink-0 flex-col gap-4 overflow-y-auto border-b p-4 lg:w-96 lg:border-r lg:border-b-0">
                     <div>
                         <h1 className="font-display text-2xl font-bold">
@@ -343,7 +343,7 @@ export default function TrackEditor({
                                 Novo{' '}
                                 {itinerary.kind === 'stage'
                                     ? 'dia'
-                                    : 'track opcional'}{' '}
+                                    : 'trilho opcional'}{' '}
                                 para{' '}
                                 <Link
                                     href={editItinerary(itinerary.slug)}
@@ -713,7 +713,7 @@ export default function TrackEditor({
 
 TrackEditor.layout = {
     breadcrumbs: [
-        { title: 'Trilhos', href: tracksIndex() },
+        { title: 'Criar', href: createMenu() },
         { title: 'Desenhar', href: TrackEditorController.create() },
     ],
 };

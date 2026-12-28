@@ -43,6 +43,8 @@ type Props = {
     addPlaces?: { text: string } & ({ href: string } | { onClick: () => void });
     /** Botão pequeno, para listas: o nome do que se envia, para leitores de ecrã. */
     compactFor?: string;
+    /** O botão mais importante da página. */
+    prominent?: boolean;
 };
 
 /** Escolher o aparelho e levar para lá o percurso, com os passos de cada marca. */
@@ -52,6 +54,7 @@ export function SendToDevice({
     isPublic,
     addPlaces,
     compactFor,
+    prominent = false,
 }: Props) {
     const [open, setOpen] = useState(false);
     const [deviceKey, setDeviceKey] = useState(devices[0].key);
@@ -112,7 +115,10 @@ export function SendToDevice({
                         <Watch /> Enviar
                     </Button>
                 ) : (
-                    <Button variant="outline">
+                    <Button
+                        variant={prominent ? 'default' : 'outline'}
+                        className="h-11"
+                    >
                         <Watch /> Enviar para o dispositivo
                     </Button>
                 )}

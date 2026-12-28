@@ -31,7 +31,7 @@ class ItineraryStagesController extends Controller
         Gate::authorize('update', $itinerary);
 
         if (! $itinerary->stages()->exists()) {
-            Inertia::flash('toast', ['type' => 'info', 'message' => 'Junta primeiro um track à rota.']);
+            Inertia::flash('toast', ['type' => 'info', 'message' => 'Junta primeiro um trilho à rota.']);
 
             return to_route('itineraries.edit', $itinerary);
         }

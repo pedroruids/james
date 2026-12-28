@@ -9,11 +9,14 @@ use App\Enums\ItineraryVisibility;
 use App\Itineraries\DayPlan;
 use App\Itineraries\GpxWriter;
 use App\Itineraries\ItineraryPresenter;
+use App\Itineraries\RouteHeader;
 use App\Itineraries\ShareLinkAccess;
 use App\Models\Itinerary;
 use App\Models\PoiCategory;
 use App\Models\Track;
+use App\Support\Search;
 use App\Tracks\TrackPlaces;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -34,17 +37,22 @@ class ItineraryController extends Controller
 
     public function index(Request $request): Response
     {
+        $text = $request->string('q')->trim()->limit(100, '')->toString();
+
         $itineraries = Itinerary::query()
             ->visibleTo($request->user())
             ->withoutOfficial()
+            ->when($text !== '', fn (Builder $q) => Search::whereContains($q, 'itineraries.name', $text))
             ->with('user:id,name')
             ->withTotals()
             ->withCount('seals')
             ->latest()
-            ->paginate(24);
+            ->paginate(24)
+            ->withQueryString();
 
         return Inertia::render('itineraries/index', [
             'itineraries' => $itineraries->through(fn (Itinerary $i) => $this->presenter->listItem($i)),
+            'q' => $text ?: null,
         ]);
     }
 
@@ -90,7 +98,7 @@ class ItineraryController extends Controller
         return to_route('itineraries.edit', $itinerary);
     }
 
-    public function show(Request $request, Itinerary $itinerary, ShareLinkAccess $links, DayPlan $plan): Response|RedirectResponse
+    public function show(Request $request, Itinerary $itinerary, ShareLinkAccess $links, DayPlan $plan, RouteHeader $header): Response|RedirectResponse
     {
         // Os planos oficiais veem-se na página do Caminho.
         if ($itinerary->caminho && $itinerary->mode) {
@@ -106,6 +114,7 @@ class ItineraryController extends Controller
 
         return Inertia::render('itineraries/show', [
             'itinerary' => $this->presenter->full($itinerary, $user),
+            'header' => $header->for($itinerary, $user),
             'canEdit' => $canEdit,
             'canPost' => $canPost,
             // Onde se dorme e come: só para o dono e os convidados.
@@ -170,7 +179,7 @@ class ItineraryController extends Controller
         // Os tracks continuam a existir: só a rota e o feed são apagados.
         $itinerary->delete();
 
-        return to_route('itineraries.index');
+        return to_route('library', ['ver' => 'rotas']);
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Itineraries\ItineraryPresenter;
+use App\Itineraries\NextRoute;
 use App\Itineraries\RoutesFeed;
 use App\Models\Itinerary;
 use App\Models\ItineraryEntry;
@@ -10,77 +11,39 @@ use App\Models\Poi;
 use App\Models\PoiClaim;
 use App\Models\Track;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Página de quem entra: as suas rotas e trilhos, atalhos para criar, rotas
- * partilhadas consigo, o feed das rotas (suas, partilhadas e públicas), rotas
- * de outros para descobrir e, para admins, o que espera moderação.
+ * Início: a próxima rota e o que falta para ela, as novidades do feed e o que
+ * a pessoa mexeu há pouco.
  */
 class DashboardController extends Controller
 {
+    private const RECENT = 5;
+
     public function __construct(
         private readonly ItineraryPresenter $presenter,
         private readonly RoutesFeed $feed,
     ) {}
 
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, NextRoute $next): Response
     {
         $user = $request->user();
-
-        $myItineraries = $user->itineraries()
-            ->withTotals()
-            ->with('user:id,name')
-            ->latest('updated_at')
-            ->limit(4)
-            ->get();
-
-        $discover = Itinerary::query()
-            ->visibleTo(null)
-            ->withoutOfficial()
-            ->where('user_id', '!=', $user->id)
-            ->withTotals()
-            ->with('user:id,name')
-            ->latest()
-            ->limit(3)
-            ->get();
-
-        $shared = Itinerary::query()
-            ->sharedWith($user)
-            ->withTotals()
-            ->with('user:id,name')
-            ->latest('updated_at')
-            ->limit(4)
-            ->get();
-
-        $tracks = $user->tracks()
-            ->latest()
-            ->limit(5)
-            ->get(['id', 'name', 'activity_type', 'distance_m', 'elevation_gain_m', 'created_at']);
+        $source = $request->validate([
+            'origem' => ['nullable', Rule::in(RoutesFeed::SOURCES)],
+        ])['origem'] ?? null;
 
         return Inertia::render('dashboard', [
-            'stats' => [
-                'tracks' => $user->tracks()->count(),
-                'distance_m' => (float) $user->tracks()->sum('distance_m'),
-                'elevation_gain_m' => (float) $user->tracks()->sum('elevation_gain_m'),
-                'itineraries' => $user->itineraries()->count(),
-                'pois' => Poi::query()->where('user_id', $user->id)->count(),
-            ],
-            'myItineraries' => $myItineraries->map(fn (Itinerary $i) => $this->presenter->listItem($i)),
-            'shared' => $shared->map(fn (Itinerary $i) => $this->presenter->listItem($i)),
-            'feed' => $this->feed($user),
-            'discover' => $discover->map(fn (Itinerary $i) => $this->presenter->listItem($i)),
-            'tracks' => $tracks->map(fn (Track $t) => [
-                'id' => $t->id,
-                'name' => $t->name,
-                'activity_label' => $t->activity_type->label(),
-                'distance_m' => (float) $t->distance_m,
-                'elevation_gain_m' => $t->elevation_gain_m === null ? null : (float) $t->elevation_gain_m,
-                'created_at' => $t->created_at?->toIso8601String(),
-            ]),
+            'next' => fn () => $next->for($user),
+            'source' => $source,
+            'feed' => fn () => $this->feed($user, $source),
+            'recent' => fn () => $this->recent($user),
             'moderation' => Gate::allows('moderate') ? [
                 'pois' => Poi::query()->where('status', Poi::STATUS_PENDING)->count(),
                 'claims' => PoiClaim::query()->where('status', PoiClaim::STATUS_PENDING)->count(),
@@ -93,14 +56,62 @@ class DashboardController extends Controller
      *
      * @return list<array<string, mixed>>
      */
-    private function feed(User $user): array
+    private function feed(User $user, ?string $source): array
     {
         $memberIds = $this->feed->memberIds($user);
 
-        return array_values($this->feed->entries($user)
+        return array_values($this->feed->entries($user, source: $source)
             ->limit(6)
             ->get()
             ->map(fn (ItineraryEntry $entry) => $this->feed->present($entry, $user, $memberIds))
+            ->all());
+    }
+
+    /**
+     * Os trilhos e as rotas da pessoa (e as partilhadas com ela), do mais recente.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function recent(User $user): array
+    {
+        $itineraries = Itinerary::query()
+            ->withoutOfficial()
+            ->where(fn (Builder $q) => $q
+                ->where('itineraries.user_id', $user->id)
+                ->orWhere(fn (Builder $shared) => $shared->sharedWith($user)))
+            ->withTotals()
+            ->with('user:id,name')
+            ->latest('updated_at')
+            ->limit(self::RECENT)
+            ->get()
+            ->toBase()
+            ->map(fn (Itinerary $i) => [
+                'kind' => 'itinerary',
+                'at' => $i->updated_at,
+                'itinerary' => $this->presenter->listItem($i),
+            ]);
+
+        $tracks = $user->tracks()
+            ->latest('updated_at')
+            ->limit(self::RECENT)
+            ->get(['id', 'name', 'activity_type', 'distance_m', 'visibility', 'updated_at'])
+            ->toBase()
+            ->map(fn (Track $t) => [
+                'kind' => 'track',
+                'at' => $t->updated_at,
+                'track' => [
+                    'id' => $t->id,
+                    'name' => $t->name,
+                    'activity_type' => $t->activity_type->value,
+                    'distance_m' => $t->distance_m,
+                    'visibility' => $t->visibility->value,
+                ],
+            ]);
+
+        return array_values($itineraries->concat($tracks)
+            ->sortByDesc('at')
+            ->take(self::RECENT)
+            ->map(fn (array $row) => Arr::except($row, 'at'))
             ->all());
     }
 }

@@ -76,13 +76,13 @@ export default function PoiCreate({ categories, myProposals, isAdmin }: Props) {
 
     return (
         <>
-            <Head title="Propor ponto de interesse" />
+            <Head title="Juntar um sítio" />
 
             <div className="grid gap-6 p-4 lg:grid-cols-[minmax(0,1fr)_420px]">
                 <div className="space-y-3">
                     <div>
                         <h1 className="font-display text-2xl font-bold">
-                            Propor ponto de interesse
+                            Juntar um sítio
                         </h1>
                         <p className="text-sm text-muted-foreground">
                             {isAdmin
@@ -108,12 +108,12 @@ export default function PoiCreate({ categories, myProposals, isAdmin }: Props) {
                             <MapPin className="mr-1 inline size-4" />
                             {marker
                                 ? `${marker.lat.toFixed(5)}, ${marker.lon.toFixed(5)}`
-                                : 'Clica no mapa onde fica o ponto.'}
+                                : 'Clica no mapa onde fica o sítio.'}
                         </p>
                     </ResizableMapFrame>
                     <InputError message={form.errors.lat} />
                     <p className="text-xs text-muted-foreground">
-                        Os pontos coloridos já existem: confirma que o teu não
+                        Os sítios coloridos já existem: confirma que o teu não
                         está lá.
                     </p>
                 </div>
@@ -279,7 +279,7 @@ export default function PoiCreate({ categories, myProposals, isAdmin }: Props) {
 
 PoiCreate.layout = {
     breadcrumbs: [
-        { title: 'Pontos de interesse', href: PoiController.index() },
-        { title: 'Propor', href: PoiController.create() },
+        { title: 'Sítios', href: PoiController.index() },
+        { title: 'Juntar', href: PoiController.create() },
     ],
 };

@@ -69,12 +69,14 @@ export default function Feed({
 
     return (
         <>
-            <Head title="Feed" />
+            <Head title="Novidades" />
 
             <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 md:p-6 lg:flex-row lg:items-start">
                 {/* Rotas */}
                 <aside className="flex flex-col gap-3 lg:sticky lg:top-4 lg:w-80 lg:shrink-0">
-                    <h1 className="font-display text-3xl font-bold">Feed</h1>
+                    <h1 className="font-display text-3xl font-bold">
+                        Novidades
+                    </h1>
                     <div
                         role="tablist"
                         aria-label="Que rotas"
@@ -196,7 +198,7 @@ export default function Feed({
                         <p className="rounded-2xl border border-dashed bg-card p-8 text-center text-muted-foreground">
                             {selected
                                 ? 'Ainda não há nada no feed desta rota.'
-                                : 'Ainda não há novidades. Os trilhos carregados e as notas, fotos e POIs das tuas rotas, das partilhadas contigo e das públicas aparecem aqui.'}
+                                : 'Ainda não há novidades. Os trilhos carregados e as notas, fotos e sítios das tuas rotas, das partilhadas contigo e das públicas aparecem aqui.'}
                         </p>
                     ) : (
                         entries.data.map((entry) => (
@@ -241,7 +243,7 @@ export default function Feed({
 }
 
 Feed.layout = {
-    breadcrumbs: [{ title: 'Feed', href: feed() }],
+    breadcrumbs: [{ title: 'Novidades', href: feed() }],
 };
 
 function RouteLink({

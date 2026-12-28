@@ -99,7 +99,7 @@ export function FeedComposer({
                         required
                         placeholder={
                             type === 'poi'
-                                ? 'Nome do POI'
+                                ? 'Nome do sítio'
                                 : type === 'photo'
                                   ? 'Legenda da foto'
                                   : 'Título da nota'
@@ -123,7 +123,7 @@ export function FeedComposer({
                                 required
                                 defaultValue=""
                                 className={selectClass}
-                                aria-label="Categoria do POI"
+                                aria-label="Categoria do sítio"
                             >
                                 <option value="" disabled>
                                     Categoria…
@@ -171,7 +171,7 @@ export function FeedComposer({
                             ) : (
                                 <span>
                                     {type === 'poi'
-                                        ? 'Clica no mapa para marcar o POI.'
+                                        ? 'Clica no mapa para marcar o sítio.'
                                         : 'Sem local (clica no mapa para marcar).'}
                                 </span>
                             )}

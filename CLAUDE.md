@@ -7,6 +7,14 @@
 - "Rota" no produto = model `Itinerary` (evita confusão com `Route` do Laravel). URLs em português (`/rotas`, `/rotas/{slug}/planear`).
   Tracks da rota em `ItineraryTrack` (`kind` stage|optional); depois de mexer na ordem/tipo chamar `renumber()`.
   Props das páginas e da API saem de `App\Itineraries\ItineraryPresenter`.
+- Nomes na interface: trilho, rota, sítio (nunca "track", "POI" ou "ponto de interesse") e Início. O que se cria fica privado até a pessoa partilhar.
+- Menu (`lib/navigation.ts`): Início, Explorar, Caminhos, Os meus, e o botão Criar (`/criar`). Computador em `app-sidebar.tsx`, telemóvel em `mobile-tabs.tsx` (barra fixa em
+  baixo: páginas à altura do ecrã têm de a descontar). Sem conta não há menu lateral: `guest-header.tsx`. Não juntar entradas ao menu; páginas novas entram numa destas.
+- Início (`/dashboard`): `App\Itineraries\NextRoute` escolhe a próxima rota e o que lhe falta. Primeira visita, sem conta: `/` (`HomeController`, `pages/welcome.tsx`).
+- Explorar (`/explorar`, `ExploreController`): uma pesquisa para Caminhos, rotas, trilhos e sítios; cada Caminho aparece uma vez (`TrackFilters::withoutCaminhos()`).
+  Separadores em `components/explore-tabs.tsx`; `App\Tracks\TrackStarts` dá os ícones do mapa.
+- Página de uma rota: um cabeçalho (`components/route-header.tsx`, dados em `App\Itineraries\RouteHeader`) e separadores Percurso, Dormir e comer (`/plano`), Feed (`?ver=feed`) e
+  Pessoas (`?ver=pessoas`, `&comecar=1` abre "Comecei a rota"); endereços em `lib/route-tabs.ts`. Um só botão em destaque, conforme a fase (enviar, começar, publicar); o resto vai em "Mais opções".
 - Editor de trilhos em `app/Tracks/Editor` (TrackSlicer corta troços, TrackComposer junta e grava GPX).
   Os troços ficam em `track_segments` (drawn|reused, `source_track_id`, frações): mantém o crédito ao autor de origem.
 - Explorar trilhos (`/tracks`): o mapa tem um ícone no início de cada trilho filtrado (`starts`, `hooks/use-start-pins.ts`) e só desenha as linhas dos escolhidos.

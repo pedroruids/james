@@ -13,7 +13,7 @@ export const entryStyles: Record<
     { label: string; fg: string; bg: string }
 > = {
     note: { label: 'Nota', fg: '#2f5da8', bg: '#e6edf8' },
-    poi: { label: 'POI', fg: '#b4501c', bg: '#f8e6da' },
+    poi: { label: 'Sítio', fg: '#b4501c', bg: '#f8e6da' },
     photo: { label: 'Foto', fg: '#7a4fa3', bg: '#efe7f6' },
     track: { label: 'Trilho', fg: '#1e4634', bg: '#e3ece6' },
     start: { label: 'Partida', fg: '#6b4e00', bg: '#fcefc4' },

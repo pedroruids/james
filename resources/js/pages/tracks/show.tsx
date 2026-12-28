@@ -17,7 +17,7 @@ import type { ListedPlace } from '@/hooks/use-place-finder';
 import { formatDistance } from '@/lib/format';
 import { legColors } from '@/lib/itinerary';
 import { stopKinds } from '@/lib/stops';
-import { login } from '@/routes';
+import { explore, login } from '@/routes';
 import { show as showPoi } from '@/routes/pois';
 import { course, download, gpx, index, show, split } from '@/routes/tracks';
 import {
@@ -277,7 +277,7 @@ export default function TrackShow({
                             >
                                 Entra
                             </Link>{' '}
-                            para juntar pontos de interesse a este trilho.
+                            para juntar sítios a este trilho.
                         </p>
                     )}
                 </div>
@@ -351,6 +351,7 @@ export default function TrackShow({
 
 TrackShow.layout = (props: Props) => ({
     breadcrumbs: [
+        { title: 'Explorar', href: explore() },
         { title: 'Trilhos', href: index() },
         { title: props.track.name, href: '#' },
     ],
