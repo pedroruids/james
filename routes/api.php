@@ -1,9 +1,12 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CaminhoController;
 use App\Http\Controllers\Api\FeedController;
+use App\Http\Controllers\Api\HomeController;
 use App\Http\Controllers\Api\ItineraryController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\PlanController;
 use App\Http\Controllers\Api\PoiController;
 use App\Http\Controllers\Api\TrackController;
 use App\Http\Controllers\ItineraryEntryController;
@@ -15,7 +18,9 @@ Route::middleware('throttle:120,1')->group(function () {
     Route::get('tracks/{track}', [TrackController::class, 'show'])->whereNumber('track')->name('api.tracks.show');
     Route::get('itineraries', [ItineraryController::class, 'index'])->name('api.itineraries.index');
     Route::get('itineraries/{itinerary}', [ItineraryController::class, 'show'])->name('api.itineraries.show');
+    Route::get('caminhos', [CaminhoController::class, 'index'])->name('api.caminhos.index');
     Route::get('pois', [PoiController::class, 'index'])->name('api.pois.index');
+    Route::get('pois/categories', [PoiController::class, 'categories'])->name('api.pois.categories');
     Route::get('pois/{poi}', [PoiController::class, 'show'])->whereNumber('poi')->name('api.pois.show');
 });
 
@@ -26,7 +31,32 @@ Route::middleware(['auth:sanctum', 'verified', 'throttle:120,1'])->group(functio
     Route::get('me', [AuthController::class, 'show'])->name('api.me');
     Route::delete('auth/token', [AuthController::class, 'destroy'])->name('api.auth.destroy');
 
+    // A rota que está a decorrer, ou a próxima.
+    Route::get('home', HomeController::class)->name('api.home');
+
     Route::post('tracks', [TrackController::class, 'store'])->name('api.tracks.store');
+    Route::patch('tracks/{track}', [TrackController::class, 'update'])->whereNumber('track')->name('api.tracks.update');
+    // O dia da rota a que pertence o que se fez.
+    Route::get('tracks/{track}/matches', [TrackController::class, 'matches'])->whereNumber('track')->name('api.tracks.matches');
+    Route::put('tracks/{track}/itinerary', [TrackController::class, 'link'])->whereNumber('track')->name('api.tracks.link');
+    Route::delete('tracks/{track}/itinerary', [TrackController::class, 'unlink'])->whereNumber('track')->name('api.tracks.unlink');
+
+    Route::patch('itineraries/{itinerary}', [ItineraryController::class, 'update'])->name('api.itineraries.update');
+    Route::get('itineraries/{itinerary}/share', [ItineraryController::class, 'share'])->name('api.itineraries.share');
+    Route::post('itineraries/{itinerary}/invites', [ItineraryController::class, 'invite'])->name('api.itineraries.invites.store');
+    Route::post('itineraries/{itinerary}/legs', [ItineraryController::class, 'addLeg'])->name('api.itineraries.legs.store');
+    Route::post('itineraries/{itinerary}/entries', [FeedController::class, 'store'])->name('api.itineraries.entries.store');
+
+    // Dormir e comer: o que há perto de cada dia e o que se escolheu.
+    Route::scopeBindings()->group(function () {
+        Route::get('itineraries/{itinerary}/legs/{leg:id}/nearby', [PlanController::class, 'nearby'])
+            ->whereNumber('leg')->name('api.itineraries.legs.nearby');
+        Route::post('itineraries/{itinerary}/stops', [PlanController::class, 'store'])->name('api.itineraries.stops.store');
+        Route::patch('itineraries/{itinerary}/stops/{stop:id}', [PlanController::class, 'update'])
+            ->whereNumber('stop')->name('api.itineraries.stops.update');
+        Route::delete('itineraries/{itinerary}/stops/{stop:id}', [PlanController::class, 'destroy'])
+            ->whereNumber('stop')->name('api.itineraries.stops.destroy');
+    });
 
     Route::get('feed', [FeedController::class, 'index'])->name('api.feed');
     Route::get('entries/{entry}', [FeedController::class, 'show'])->name('api.entries.show');

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Poi;
+use App\Models\PoiCategory;
 use App\Pois\PoiPresenter;
 use App\Support\Bbox;
 use Illuminate\Http\JsonResponse;
@@ -45,6 +46,14 @@ class PoiController extends Controller
             'type' => 'FeatureCollection',
             'features' => $pois->map(fn (Poi $poi) => $presenter->feature($poi))->all(),
         ]);
+    }
+
+    /**
+     * GET /api/pois/categories: para propor um sítio novo.
+     */
+    public function categories(): JsonResponse
+    {
+        return response()->json(['data' => PoiCategory::query()->orderBy('id')->get(['id', 'slug', 'name', 'group'])]);
     }
 
     /**

@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -89,6 +90,16 @@ class Track extends Model
     public function segments(): HasMany
     {
         return $this->hasMany(TrackSegment::class)->orderBy('position');
+    }
+
+    /**
+     * O dia da rota em que este trilho foi feito.
+     *
+     * @return HasOne<ItineraryRecording, $this>
+     */
+    public function recording(): HasOne
+    {
+        return $this->hasOne(ItineraryRecording::class);
     }
 
     /**

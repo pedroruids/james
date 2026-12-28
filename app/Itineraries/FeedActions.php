@@ -5,19 +5,107 @@ namespace App\Itineraries;
 use App\Models\Itinerary;
 use App\Models\ItineraryEntry;
 use App\Models\ItineraryEntryComment;
+use App\Models\Poi;
 use App\Models\Track;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 /**
- * Comentar, carimbar e começar uma rota, com os respetivos avisos. Usado pelo site e pela API.
+ * Publicar, comentar, carimbar e começar uma rota, com os respetivos avisos. Usado pelo site e pela API.
  */
 class FeedActions
 {
     public function __construct(private readonly FeedNotifier $notifier) {}
+
+    /**
+     * Publica uma nota, uma foto ou um sítio no feed da rota. Com `client_ref`,
+     * repetir o envio devolve a publicação que já existe, sem novo aviso.
+     *
+     * @param  array<string, mixed>  $data  validado por `StoreEntryRequest`
+     *
+     * @throws ValidationException
+     */
+    public function post(User $user, Itinerary $itinerary, array $data, ?UploadedFile $photo = null): ItineraryEntry
+    {
+        Gate::forUser($user)->authorize('post', $itinerary);
+
+        $ref = $data['client_ref'] ?? null;
+        $existing = $ref === null ? null : $this->sentBefore($user, $ref);
+        if ($existing) {
+            return $existing;
+        }
+
+        try {
+            $entry = DB::transaction(fn () => $this->createEntry($user, $itinerary, $data, $photo));
+        } catch (UniqueConstraintViolationException $e) {
+            // Dois envios ao mesmo tempo: o outro ganhou.
+            return ($ref === null ? null : $this->sentBefore($user, $ref)) ?? throw $e;
+        }
+
+        $this->notifier->entryPosted($entry);
+
+        return $entry;
+    }
+
+    private function sentBefore(User $user, string $ref): ?ItineraryEntry
+    {
+        return ItineraryEntry::query()->where('user_id', $user->id)->where('client_ref', $ref)->first();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function createEntry(User $user, Itinerary $itinerary, array $data, ?UploadedFile $photo): ItineraryEntry
+    {
+        $entry = new ItineraryEntry([
+            'type' => $data['type'],
+            'title' => $data['title'],
+            'body' => $data['body'] ?? null,
+            'itinerary_track_id' => $data['itinerary_track_id'] ?? null,
+        ]);
+        $entry->itinerary_id = $itinerary->id;
+        $entry->user_id = $user->id;
+        $entry->client_ref = $data['client_ref'] ?? null;
+
+        if (isset($data['lat'], $data['lon'])) {
+            $entry->setLocation((float) $data['lat'], (float) $data['lon']);
+        }
+
+        if ($data['type'] === ItineraryEntry::TYPE_POI) {
+            // Proposta da comunidade: fica pendente até ser aprovada.
+            $poi = new Poi([
+                'poi_category_id' => $data['poi_category_id'],
+                'name' => $data['title'],
+                'description' => $data['body'] ?? null,
+            ]);
+            $poi->forceFill(['user_id' => $user->id, 'source' => 'community', 'status' => 'pending'])
+                ->setLocation((float) $data['lat'], (float) $data['lon'])
+                ->save();
+            $entry->poi_id = $poi->id;
+        }
+
+        if ($data['type'] === ItineraryEntry::TYPE_PHOTO) {
+            $disk = config('james.photos_disk');
+            $entry->photo_disk = $disk;
+            $path = $photo?->store('itineraries/'.$itinerary->id, $disk) ?? false;
+
+            if ($path === false) {
+                throw ValidationException::withMessages(['photo' => 'Não foi possível guardar a foto.']);
+            }
+
+            $entry->photo_path = $path;
+        }
+
+        $entry->save();
+
+        return $entry;
+    }
 
     public function comment(User $user, ItineraryEntry $entry, string $body): ItineraryEntryComment
     {

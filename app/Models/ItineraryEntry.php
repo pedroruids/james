@@ -30,9 +30,10 @@ use Illuminate\Support\Facades\DB;
  * @property int|null $poi_id
  * @property string|null $photo_disk
  * @property string|null $photo_path
+ * @property string|null $client_ref
  */
 #[Fillable(['type', 'title', 'body', 'poi_id', 'itinerary_track_id'])]
-#[Hidden(['location', 'photo_disk', 'photo_path'])]
+#[Hidden(['location', 'photo_disk', 'photo_path', 'client_ref'])]
 class ItineraryEntry extends Model
 {
     use HasSeals;
