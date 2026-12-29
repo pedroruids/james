@@ -44,5 +44,5 @@ npm test
 
 - O trilho a seguir e os sítios à volta ficam no telemóvel; o fundo do mapa precisa de rede.
 - As viragens saem da forma da linha, não dos cruzamentos: uma curva apertada também dá aviso.
-- Abrem no site: desenhar, juntar trilhos numa rota nova, planear um Caminho e ajustar etapas.
+- Abrem no site: desenhar, juntar trilhos numa rota nova, fazer um Caminho ou uma GR e ajustar etapas.
 - Por fazer: passaporte, receber um GPX partilhado por outra app, avisos push, envio direto para o Karoo.
