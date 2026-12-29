@@ -17,6 +17,7 @@ export const entryStyles: Record<
     photo: { label: 'Foto', fg: '#7a4fa3', bg: '#efe7f6' },
     track: { label: 'Trilho', fg: '#1e4634', bg: '#e3ece6' },
     start: { label: 'Partida', fg: '#6b4e00', bg: '#fcefc4' },
+    end: { label: 'Fim', fg: '#6b4e00', bg: '#fcefc4' },
 };
 
 export const poiGroups: { key: PoiGroup; label: string; color: string }[] = [

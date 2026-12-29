@@ -1,7 +1,7 @@
 import type { ItineraryDetail, Leg } from './types';
 
-/** O dia (1, 2, 3...) em que se vai, e se a rota já começou. */
-export type RouteProgress = { started: boolean; day: number; finished: boolean; doneMeters: number };
+/** O dia (1, 2, 3...) em que se vai, se a rota já começou, se está toda feita e se a pessoa a terminou, mesmo com dias por fazer. */
+export type RouteProgress = { started: boolean; day: number; finished: boolean; ended: boolean; doneMeters: number };
 
 type Detail = Pick<ItineraryDetail, 'data' | 'meta'>;
 
@@ -32,6 +32,7 @@ export function progress(detail: Detail, userId: number | undefined, now = new D
         started: last > 0 || elapsed >= 0,
         day: Math.min(stages.length, last > 0 ? last + 1 : Math.max(0, elapsed) + 1),
         finished: stages.length > 0 && last === stages.length,
+        ended: (detail.meta.crew ?? []).some((m) => m.user.id === userId && m.ended_at),
         doneMeters: done.reduce((sum, d) => sum + d.distance_m, 0),
     };
 }

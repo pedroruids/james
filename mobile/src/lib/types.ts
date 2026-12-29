@@ -193,8 +193,8 @@ export type Caminho = {
 
 export type PoiCategory = { id: number; slug: string; name: string; group: PoiGroup };
 
-/** O dono ou um companheiro, e quando começou a rota. */
-export type CrewMember = { user: Person; owner: boolean; entry_id: number | null; started_at: string | null };
+/** O dono ou um companheiro, e quando começou e terminou a rota. */
+export type CrewMember = { user: Person; owner: boolean; entry_id: number | null; started_at: string | null; ended_at: string | null };
 
 export type Comment = {
     id: number;
@@ -213,6 +213,8 @@ export type Entry = {
     body: string | null;
     /** Preenchido quando a publicação diz que a pessoa começou a rota (vem com o tipo `note`). */
     started_at: string | null;
+    /** O mesmo para o fim da rota; o motivo vem em `body`. */
+    ended_at: string | null;
     leg_id: number | null;
     leg_label: string | null;
     lat: number | null;
@@ -251,6 +253,8 @@ export type Notification = {
     title: string | null;
     excerpt: string | null;
     started_at?: string;
+    /** Preenchido quando a pessoa terminou a rota (vem com `kind` entry). */
+    ended_at?: string;
     read: boolean;
     created_at: string | null;
 };

@@ -157,6 +157,18 @@ class Itinerary extends Model
     }
 
     /**
+     * As que a pessoa ainda não deu por terminadas.
+     *
+     * @param  Builder<Itinerary>  $query
+     */
+    public function scopeNotEndedBy(Builder $query, User $user): void
+    {
+        $query->whereDoesntHave('entries', fn (Builder $q) => $q
+            ->where('type', ItineraryEntry::TYPE_END)
+            ->where('user_id', $user->id));
+    }
+
+    /**
      * Todos os tracks da rota, pela ordem definida.
      *
      * @return HasMany<ItineraryTrack, $this>
@@ -262,6 +274,15 @@ class Itinerary extends Model
     {
         return $this->entries()
             ->where('type', ItineraryEntry::TYPE_START)
+            ->where('user_id', $user->id)
+            ->first();
+    }
+
+    /** O fim da rota de uma pessoa, se já terminou (no último dia ou antes). */
+    public function endOf(User $user): ?ItineraryEntry
+    {
+        return $this->entries()
+            ->where('type', ItineraryEntry::TYPE_END)
             ->where('user_id', $user->id)
             ->first();
     }

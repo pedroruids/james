@@ -4,6 +4,7 @@ import {
     Download,
     Ellipsis,
     Flag,
+    FlagOff,
     MessageSquareText,
     Pencil,
 } from 'lucide-react';
@@ -64,6 +65,7 @@ export function RouteHeader({
         totals.optional > 0 &&
             `${totals.optional} ${totals.optional === 1 ? 'variante' : 'variantes'}`,
         itinerary.starts_on && `parte a ${stageDate(itinerary.starts_on, 1)}`,
+        header.phase === 'ended' && 'terminaste esta rota',
         !header.can_edit && itinerary.user && `por ${itinerary.user.name}`,
     ].filter(Boolean);
     const next =
@@ -71,7 +73,7 @@ export function RouteHeader({
             ? {
                   icon: Flag,
                   label: 'Começar a rota',
-                  href: routeUrl(slug, 'pessoas', true),
+                  href: routeUrl(slug, 'pessoas', 'start'),
                   className:
                       'bg-caminho text-[#17211b] hover:bg-caminho/85 h-11',
               }
@@ -107,7 +109,7 @@ export function RouteHeader({
                         </Button>
                     )}
                     <SendToDevice
-                        prominent={next === null}
+                        prominent={next === null && header.phase !== 'ended'}
                         courses={legs.map((leg) => ({
                             key: leg.id,
                             label: `${leg.label}: ${leg.name}`,
@@ -133,6 +135,7 @@ export function RouteHeader({
                     <MoreOptions
                         slug={slug}
                         header={header}
+                        tab={tab}
                         hasLegs={legs.length > 0}
                     />
                 </div>
@@ -145,15 +148,19 @@ export function RouteHeader({
 function MoreOptions({
     slug,
     header,
+    tab,
     hasLegs,
 }: {
     slug: string;
     header: RouteHeaderInfo;
+    tab: RouteTab;
     hasLegs: boolean;
 }) {
     if (!hasLegs && !header.can_edit) {
         return null;
     }
+
+    const endUrl = routeUrl(slug, 'pessoas', 'end');
 
     return (
         <DropdownMenu>
@@ -186,6 +193,15 @@ function MoreOptions({
                         <Link href={edit(slug)}>
                             <Pencil /> Editar rota
                         </Link>
+                    </DropdownMenuItem>
+                )}
+                {header.phase === 'started' && (
+                    <DropdownMenuItem
+                        className="min-h-10"
+                        // Sem link: travar o clique deixava o menu aberto.
+                        onSelect={() => goTo(endUrl, tab)}
+                    >
+                        <FlagOff /> Terminar a rota
                     </DropdownMenuItem>
                 )}
             </DropdownMenuContent>
@@ -251,7 +267,15 @@ function openHere(event: MouseEvent, from: RouteTab, href: string) {
     }
 
     event.preventDefault();
-    router.push({ url: href, preserveScroll: true, preserveState: true });
+    goTo(href, from);
+}
+
+function goTo(href: string, from: RouteTab) {
+    if (from === 'dormir') {
+        router.visit(href);
+    } else {
+        router.push({ url: href, preserveScroll: true, preserveState: true });
+    }
 }
 
 /** Sítios com local, do plano e do feed, que vão no ficheiro deste dia. */

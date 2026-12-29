@@ -69,6 +69,10 @@ function action(n: Notification): string {
 
     switch (n.kind) {
         case 'entry':
+            if (n.ended_at) {
+                return `terminou a rota a ${moment(n.ended_at)}`;
+            }
+
             return title ? `publicou ${title}` : 'publicou na rota';
         case 'comment':
             return `comentou ${title ?? (n.track ? 'o trilho' : 'uma publicação')}`;

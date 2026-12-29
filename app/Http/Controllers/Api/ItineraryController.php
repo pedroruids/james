@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Enums\ItineraryVisibility;
 use App\Enums\MemberRole;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\EndItineraryRequest;
 use App\Http\Requests\StartItineraryRequest;
 use App\Itineraries\DayPlan;
 use App\Itineraries\FeedActions;
@@ -115,6 +116,29 @@ class ItineraryController extends Controller
         Gate::authorize('start', $itinerary);
 
         $itinerary->startOf($request->user())?->delete();
+
+        return response()->json(['data' => $presenter->crew($itinerary, $request->user())]);
+    }
+
+    /**
+     * POST /api/itineraries/{slug}/end: terminei a rota, agora ou em `ended_at` (ISO 8601), com `reason` opcional.
+     * Repetir acerta a hora e o motivo. Devolve quem faz a rota.
+     */
+    public function end(EndItineraryRequest $request, Itinerary $itinerary, FeedActions $actions, ItineraryPresenter $presenter): JsonResponse
+    {
+        $actions->end($request->user(), $itinerary, $request->endedAt(), $request->validated('reason'));
+
+        return response()->json(['data' => $presenter->crew($itinerary, $request->user())]);
+    }
+
+    /**
+     * DELETE /api/itineraries/{slug}/end: afinal continuo.
+     */
+    public function undoEnd(Request $request, Itinerary $itinerary, ItineraryPresenter $presenter): JsonResponse
+    {
+        Gate::authorize('start', $itinerary);
+
+        $itinerary->endOf($request->user())?->delete();
 
         return response()->json(['data' => $presenter->crew($itinerary, $request->user())]);
     }

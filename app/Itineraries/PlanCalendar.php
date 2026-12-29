@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\URL;
 
 /**
  * Ficheiro iCalendar com os lembretes para reservar e as noites da rota, para
- * o telemóvel avisar mesmo sem abrir o james.
+ * o telemóvel avisar mesmo sem abrir o james. Se o dono já terminou a rota,
+ * vão só as noites até esse dia.
  */
 class PlanCalendar
 {
@@ -19,11 +20,13 @@ class PlanCalendar
         $lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//james//plano//PT', 'CALSCALE:GREGORIAN'];
         $url = URL::route('itineraries.plan', $itinerary);
 
+        $end = $itinerary->endOf($itinerary->user)?->ended_at?->setTimezone(BookingReminders::TIMEZONE)->toDateString();
+
         foreach ($itinerary->stops()->with(['leg', 'poi'])->orderBy('id')->get() as $stop) {
             $stop->setRelation('itinerary', $itinerary);
             $details = implode("\n", array_filter([$itinerary->name, BookingReminders::when($stop), $stop->poi?->phone, $stop->poi?->website, $stop->note, $url]));
 
-            if ($stop->booking === ItineraryStop::BOOKING_TODO && $stop->remind_on !== null) {
+            if ($stop->booking === ItineraryStop::BOOKING_TODO && $stop->remind_on !== null && $end === null) {
                 array_push($lines, ...$this->event("reservar-{$stop->id}", $stop->remind_on, "Reservar: {$stop->name}", $details, [
                     'BEGIN:VALARM', 'ACTION:DISPLAY', self::text('DESCRIPTION', "Reservar: {$stop->name}"),
                     // Às 9 h do próprio dia.
@@ -32,7 +35,7 @@ class PlanCalendar
             }
 
             $night = BookingReminders::date($stop);
-            if ($stop->kind === StopKind::Sleep && $night !== null) {
+            if ($stop->kind === StopKind::Sleep && $night !== null && ($end === null || $night->toDateString() <= $end)) {
                 array_push($lines, ...$this->event("dormir-{$stop->id}", $night, "Dormir: {$stop->name}", $details));
             }
         }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Notifications\FeedActivity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -20,12 +21,24 @@ class NotificationController extends Controller
         return response()->json([
             'data' => array_map(fn (DatabaseNotification $n) => [
                 'id' => $n->id,
-                ...$n->data,
+                ...self::forApp($n->data),
                 'read' => $n->read_at !== null,
                 'created_at' => $n->created_at?->toIso8601String(),
             ], $page->items()),
             'next_page' => $page->hasMorePages() ? $page->currentPage() + 1 : null,
         ]);
+    }
+
+    /**
+     * As versões já instaladas da app não conhecem o aviso `end`: recebem uma
+     * publicação, e as novas olham para `ended_at`.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function forApp(array $data): array
+    {
+        return ($data['kind'] ?? null) === FeedActivity::END ? [...$data, 'kind' => FeedActivity::ENTRY] : $data;
     }
 
     /**
