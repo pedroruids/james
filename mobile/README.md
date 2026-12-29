@@ -20,6 +20,11 @@ Depois de instalada uma vez, basta `npm start` e abrir a app no telemóvel.
 
 `npm run web` abre a app no browser, só para ver ecrãs durante o desenvolvimento (ficheiros `*.web.*`).
 
+## iPhone sem Mac
+
+O workflow `ios` (`.github/workflows/ios.yml`) compila a app num Mac do GitHub, abre-a no simulador e deixa nos ficheiros da execução
+um `.ipa` por assinar (`james-iphoneos`). Quem o instala assina-o com a sua conta Apple; com uma conta gratuita, deixa de abrir ao fim de 7 dias.
+
 ## Verificar
 
 ```bash

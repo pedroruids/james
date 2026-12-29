@@ -14,7 +14,11 @@ const config: ExpoConfig = {
     backgroundColor: '#F5F7F2',
     ios: {
         bundleIdentifier: 'dev.setuptech.james',
+        // Sobe em cada versão que se instala no iPhone.
+        buildNumber: '3',
         supportsTablet: false,
+        // Sem "audio", o iPhone cala as indicações do co-piloto com o ecrã bloqueado.
+        infoPlist: { UIBackgroundModes: ['audio'] },
         config: { usesNonExemptEncryption: false },
     },
     android: {
@@ -30,7 +34,7 @@ const config: ExpoConfig = {
     plugins: [
         'expo-router',
         'expo-font',
-        'expo-secure-store',
+        ['expo-secure-store', { faceIDPermission: false }],
         'expo-sqlite',
         ['expo-splash-screen', { image: './assets/splash.png', imageWidth: 160, backgroundColor: '#F5F7F2' }],
         [
@@ -39,6 +43,7 @@ const config: ExpoConfig = {
                 locationWhenInUsePermission: location,
                 locationAlwaysAndWhenInUsePermission:
                     'Com o ecrã desligado, o james só usa a localização enquanto estás a gravar um percurso.',
+                motionUsagePermission: false,
                 isIosBackgroundLocationEnabled: true,
                 isAndroidForegroundServiceEnabled: true,
                 // Com o serviço em primeiro plano (a notificação da gravação) não é
