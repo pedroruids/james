@@ -42,6 +42,14 @@ jobs:
         with:
           persist-credentials: false
 
+      # O primeiro arranque do simulador é lento: faz-se enquanto a app compila.
+      - name: Start the simulator
+        if: matrix.sdk == 'iphonesimulator'
+        run: |
+          device=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
+
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -84,26 +92,28 @@ jobs:
 
       - name: Open in the simulator
         if: matrix.sdk == 'iphonesimulator'
+        timeout-minutes: 20
         run: |
+          set -x
+          # O simctl às vezes fica preso: cada passo tem um limite, em segundos.
+          limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           app=build/Build/Products/Release-iphonesimulator/james.app
           id=dev.setuptech.james
-          device=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
           mkdir -p out
           codesign --force --deep --sign - "$app"
-          xcrun simctl bootstatus "$device" -b
-          xcrun simctl install "$device" "$app"
-          xcrun simctl privacy "$device" grant location "$id"
-          xcrun simctl location "$device" set 41.1496,-8.6109
+          limit 300 xcrun simctl bootstatus "$DEVICE"
+          limit 240 xcrun simctl install "$DEVICE" "$app"
+          limit 60 xcrun simctl privacy "$DEVICE" grant location "$id"
+          limit 60 xcrun simctl location "$DEVICE" set 41.1496,-8.6109
           # Sem isto, o iPhone pergunta se pode abrir o endereço james:// na app.
-          xcrun simctl spawn "$device" defaults write com.apple.launchservices.schemeapproval \
+          limit 60 xcrun simctl spawn "$DEVICE" defaults write com.apple.launchservices.schemeapproval \
             'com.apple.CoreSimulator.CoreSimulatorBridge-->james' "$id"
-          pid=$(xcrun simctl launch "$device" "$id" | awk '{print $2}')
+          pid=$(limit 240 xcrun simctl launch "$DEVICE" "$id" | awk '{print $2}')
           sleep 30
-          xcrun simctl io "$device" screenshot out/1-inicio.png
-          xcrun simctl openurl "$device" james:///explorar
-          sleep 20
-          xcrun simctl io "$device" screenshot out/2-explorar.png
-          xcrun simctl spawn "$device" log show --last 2m --style compact --predicate 'process == "james" AND messageType >= 16' | tail -n 40 || true
+          limit 60 xcrun simctl io "$DEVICE" screenshot out/1-inicio.png
+          limit 120 xcrun simctl openurl "$DEVICE" james:///explorar
+          sleep 30
+          limit 60 xcrun simctl io "$DEVICE" screenshot out/2-explorar.png
           kill -0 "$pid"
 
       # O texto dos ecrãs fica no registo; sem a barra de baixo, a app não abriu bem.
