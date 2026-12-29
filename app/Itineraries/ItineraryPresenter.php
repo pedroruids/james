@@ -186,10 +186,10 @@ class ItineraryPresenter
     }
 
     /**
-     * Quem faz a rota (o dono e os companheiros) e quando cada um começou. Só
+     * Quem faz a rota (o dono e os companheiros) e quando cada um começou e terminou. Só
      * para o dono e os convidados; `null` para os outros.
      *
-     * @return list<array{user: array{id: int, name: string}, owner: bool, entry_id: int|null, started_at: string|null}>|null
+     * @return list<array{user: array{id: int, name: string}, owner: bool, entry_id: int|null, started_at: string|null, end_id: int|null, ended_at: string|null, end_reason: string|null}>|null
      */
     public function crew(Itinerary $itinerary, ?User $viewer): ?array
     {
@@ -199,12 +199,16 @@ class ItineraryPresenter
 
         $itinerary->loadMissing('user:id,name');
         $starts = $itinerary->entries()->where('type', ItineraryEntry::TYPE_START)->get()->keyBy('user_id');
+        $ends = $itinerary->entries()->where('type', ItineraryEntry::TYPE_END)->get()->keyBy('user_id');
 
         $row = fn (User $user, bool $owner) => [
             'user' => ['id' => $user->id, 'name' => $user->name],
             'owner' => $owner,
             'entry_id' => $starts->get($user->id)?->id,
             'started_at' => $starts->get($user->id)?->started_at?->toIso8601String(),
+            'end_id' => $ends->get($user->id)?->id,
+            'ended_at' => $ends->get($user->id)?->ended_at?->toIso8601String(),
+            'end_reason' => $ends->get($user->id)?->body,
         ];
 
         return [
@@ -221,15 +225,16 @@ class ItineraryPresenter
     }
 
     /**
-     * Entrada para a app móvel. As versões já instaladas não conhecem o tipo
-     * `start` e parariam: recebem uma nota, e as novas olham para `started_at`.
+     * Entrada para a app móvel. As versões já instaladas não conhecem os
+     * tipos `start` e `end` e parariam: recebem uma nota, e as novas olham para
+     * `started_at` e `ended_at`.
      *
      * @param  array<string, mixed>  $entry
      * @return array<string, mixed>
      */
     public static function forApp(array $entry): array
     {
-        return $entry['type'] === ItineraryEntry::TYPE_START ? [...$entry, 'type' => ItineraryEntry::TYPE_NOTE] : $entry;
+        return in_array($entry['type'], ItineraryEntry::INSIDER_TYPES, true) ? [...$entry, 'type' => ItineraryEntry::TYPE_NOTE] : $entry;
     }
 
     /**
@@ -248,6 +253,7 @@ class ItineraryPresenter
             'title' => $entry->title,
             'body' => $entry->body,
             'started_at' => $entry->started_at?->toIso8601String(),
+            'ended_at' => $entry->ended_at?->toIso8601String(),
             'leg_id' => $entry->itinerary_track_id,
             'leg_label' => $label,
             'lat' => $entry->getAttribute('lat') !== null ? (float) $entry->getAttribute('lat') : null,

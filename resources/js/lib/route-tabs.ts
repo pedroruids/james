@@ -2,10 +2,15 @@ import { plan, show } from '@/routes/itineraries';
 
 export type RouteTab = 'percurso' | 'dormir' | 'feed' | 'pessoas';
 
-/**
- * Endereço de cada parte da rota. `start` abre o formulário "Comecei a rota".
- */
-export function routeUrl(slug: string, tab: RouteTab, start = false): string {
+/** O formulário a abrir em Pessoas: "Comecei a rota" ou "Terminar a rota". */
+export type RouteAction = 'start' | 'end';
+
+/** Endereço de cada parte da rota, com o formulário a abrir, se houver. */
+export function routeUrl(
+    slug: string,
+    tab: RouteTab,
+    action?: RouteAction,
+): string {
     if (tab === 'dormir') {
         return plan.url(slug);
     }
@@ -13,7 +18,8 @@ export function routeUrl(slug: string, tab: RouteTab, start = false): string {
     return show.url(slug, {
         query: {
             ver: tab === 'percurso' ? undefined : tab,
-            comecar: start ? 1 : undefined,
+            comecar: action === 'start' ? 1 : undefined,
+            terminar: action === 'end' ? 1 : undefined,
         },
     });
 }
@@ -21,13 +27,17 @@ export function routeUrl(slug: string, tab: RouteTab, start = false): string {
 /** O separador pedido no endereço da página da rota. */
 export function readRouteTab(url: string): {
     tab: Exclude<RouteTab, 'dormir'>;
-    starting: boolean;
+    action: RouteAction | null;
 } {
     const query = new URLSearchParams(url.split('?')[1] ?? '');
     const ver = query.get('ver');
 
     return {
         tab: ver === 'feed' || ver === 'pessoas' ? ver : 'percurso',
-        starting: query.has('comecar'),
+        action: query.has('terminar')
+            ? 'end'
+            : query.has('comecar')
+              ? 'start'
+              : null,
     };
 }

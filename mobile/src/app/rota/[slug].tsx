@@ -77,7 +77,7 @@ export default function RouteScreen() {
     const { meta } = data;
     const { totals } = itinerary;
     const status = progress(data, user?.id);
-    const today = meta.can_start && !status.finished ? stagesOf(data).find((l) => l.day === status.day) : undefined;
+    const today = meta.can_start && !status.finished && !status.ended ? stagesOf(data).find((l) => l.day === status.day) : undefined;
     const from = departure(data, user?.id);
     const doneOf = (leg: Leg) => meta.done.find((d) => d.leg_id === leg.id && d.done);
     // Sem dia marcado, o menu serve o próximo por fazer.
@@ -124,7 +124,7 @@ export default function RouteScreen() {
                     {meta.can_start && status.started && (
                         <View style={{ gap: 6 }}>
                             <Text size={14} weight="semibold">
-                                {status.finished ? 'Rota feita!' : `Dia ${status.day} de ${totals.stages}`} · {wholeKm(status.doneMeters)} de {wholeKm(totals.distance_m)} feitos
+                                {status.finished ? 'Rota feita!' : status.ended ? 'Rota terminada' : `Dia ${status.day} de ${totals.stages}`} · {wholeKm(status.doneMeters)} de {wholeKm(totals.distance_m)} feitos
                             </Text>
                             <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.track, overflow: 'hidden' }}>
                                 <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.forest, width: `${Math.min(100, (status.doneMeters / Math.max(1, totals.distance_m)) * 100)}%` }} />

@@ -1,7 +1,8 @@
 import { router } from '@inertiajs/react';
-import { Check, Flag } from 'lucide-react';
+import { Check, Flag, FlagOff } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import ItineraryEndController from '@/actions/App/Http/Controllers/ItineraryEndController';
 import ItineraryEntryController from '@/actions/App/Http/Controllers/ItineraryEntryController';
 import ItineraryStartController from '@/actions/App/Http/Controllers/ItineraryStartController';
 import InputError from '@/components/input-error';
@@ -9,42 +10,44 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatDateTime, toLocalInput } from '@/lib/itinerary';
+import type { RouteAction } from '@/lib/route-tabs';
 import type { CrewMember } from '@/types';
 
 type Props = {
     slug: string;
     crew: CrewMember[];
     userId: number;
-    /** O dono e os companheiros dizem quando começaram; quem acompanha só vê. */
+    /** O dono e os companheiros dizem quando começaram e terminaram; quem acompanha só vê. */
     canStart: boolean;
-    /** Abre já o formulário, para quem carregou em "Começar a rota". */
-    starting?: boolean;
+    /** Abre já o formulário, para quem carregou em "Começar" ou "Terminar a rota". */
+    action?: RouteAction | null;
 };
 
-/** Quem faz a rota e quando cada um começou, com o botão para dizer que se começou. */
+/** Quem faz a rota, quando cada um começou e terminou, e os botões para o dizer. */
 export function RouteCrew({
     slug,
     crew,
     userId,
     canStart,
-    starting = false,
+    action = null,
 }: Props) {
-    const [editing, setEditing] = useState(
-        starting &&
-            crew.some((m) => m.user.id === userId && m.started_at === null),
-    );
     const me = crew.find((m) => m.user.id === userId);
+    const [editing, setEditing] = useState<RouteAction | null>(() => {
+        // Começar só se ainda não começou, terminar só se já começou.
+        const fits =
+            action === 'start'
+                ? me?.started_at === null
+                : me?.started_at != null && me.ended_at === null;
+
+        return fits ? action : null;
+    });
     const owner = crew.find((m) => m.owner);
     const others = crew.filter(
         (m) => m.user.id !== userId && m.started_at !== null,
     );
 
-    const undo = (entryId: number) => {
-        if (
-            confirm(
-                'Anular o início? Sai do feed, com os comentários que tiver.',
-            )
-        ) {
+    const undo = (entryId: number, question: string) => {
+        if (confirm(question)) {
             router.delete(ItineraryEntryController.destroy.url(entryId), {
                 preserveScroll: true,
             });
@@ -82,6 +85,11 @@ export function RouteCrew({
                                     ? `Começou a ${formatDateTime(member.started_at)}`
                                     : 'Ainda não começou'}
                             </span>
+                            {member.ended_at && (
+                                <span className="block text-xs text-muted-foreground">
+                                    Terminou a {formatDateTime(member.ended_at)}
+                                </span>
+                            )}
                         </span>
                         {member.started_at && (
                             <Check
@@ -107,41 +115,92 @@ export function RouteCrew({
                             <Button
                                 type="button"
                                 className="self-start"
-                                onClick={() => setEditing(true)}
+                                onClick={() => setEditing('start')}
                             >
                                 <Flag /> Comecei a rota
                             </Button>
                         </>
-                    ) : (
-                        <div className="flex gap-4 text-xs text-muted-foreground">
-                            <button
+                    ) : me.ended_at === null ? (
+                        <>
+                            {!me.owner && owner?.ended_at && (
+                                <p className="text-sm">
+                                    {owner.user.name} já terminou. A tua rota
+                                    continua até a terminares.
+                                </p>
+                            )}
+                            <Button
                                 type="button"
-                                onClick={() => setEditing(true)}
-                                className="min-h-8 underline"
+                                variant="outline"
+                                className="self-start"
+                                onClick={() => setEditing('end')}
                             >
-                                Mudar a hora
-                            </button>
-                            {me.entry_id !== null && (
+                                <FlagOff /> Terminar a rota
+                            </Button>
+                            <div className="flex gap-4 text-xs text-muted-foreground">
                                 <button
                                     type="button"
-                                    onClick={() => undo(me.entry_id!)}
+                                    onClick={() => setEditing('start')}
+                                    className="min-h-8 underline"
+                                >
+                                    Mudar a hora da partida
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        undo(
+                                            me.entry_id!,
+                                            'Anular o início? Sai do feed, com os comentários que tiver.',
+                                        )
+                                    }
                                     className="min-h-8 underline"
                                 >
                                     Afinal não comecei
                                 </button>
-                            )}
-                        </div>
+                            </div>
+                        </>
+                    ) : (
+                        <>
+                            <p className="text-sm">
+                                Terminaste esta rota. O que fizeste e o que
+                                publicaste continuam aqui.
+                            </p>
+                            <div className="flex gap-4 text-xs text-muted-foreground">
+                                <button
+                                    type="button"
+                                    onClick={() => setEditing('end')}
+                                    className="min-h-8 underline"
+                                >
+                                    Mudar a hora ou o motivo
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        undo(
+                                            me.end_id!,
+                                            'Continuar a rota? O fim sai do feed, com os comentários que tiver.',
+                                        )
+                                    }
+                                    className="min-h-8 underline"
+                                >
+                                    Afinal continuo
+                                </button>
+                            </div>
+                        </>
                     )}
                 </div>
             )}
 
-            {canStart && me && editing && (
+            {canStart && me && editing === 'start' && (
                 <StartForm
                     slug={slug}
                     startedAt={me.started_at}
                     others={others}
-                    onClose={() => setEditing(false)}
+                    onClose={() => setEditing(null)}
                 />
+            )}
+
+            {canStart && me && editing === 'end' && (
+                <EndForm slug={slug} me={me} onClose={() => setEditing(null)} />
             )}
         </section>
     );
@@ -218,6 +277,89 @@ function StartForm({
             <div className="flex gap-2">
                 <Button type="submit" disabled={saving}>
                     {startedAt === null ? 'Confirmar' : 'Guardar'}
+                </Button>
+                <Button type="button" variant="ghost" onClick={onClose}>
+                    Cancelar
+                </Button>
+            </div>
+        </form>
+    );
+}
+
+function EndForm({
+    slug,
+    me,
+    onClose,
+}: {
+    slug: string;
+    me: CrewMember;
+    onClose: () => void;
+}) {
+    const [value, setValue] = useState(() =>
+        toLocalInput(me.ended_at ? new Date(me.ended_at) : new Date()),
+    );
+    const [reason, setReason] = useState(me.end_reason ?? '');
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [saving, setSaving] = useState(false);
+
+    const save = (e: FormEvent) => {
+        e.preventDefault();
+        router.post(
+            ItineraryEndController.store.url(slug),
+            { ended_at: new Date(value).toISOString(), reason },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onStart: () => setSaving(true),
+                onFinish: () => setSaving(false),
+                onError: setErrors,
+                onSuccess: onClose,
+            },
+        );
+    };
+
+    return (
+        <form
+            onSubmit={save}
+            className="flex flex-col items-start gap-2 border-t pt-3"
+        >
+            {me.ended_at === null && (
+                <p className="text-sm">
+                    Podes terminar em qualquer dia, mesmo com etapas por fazer.
+                    Não se apaga nada: ficam os dias feitos, os trilhos e o
+                    feed.
+                </p>
+            )}
+            <Label htmlFor="ended_at">Quando terminaste?</Label>
+            <Input
+                id="ended_at"
+                type="datetime-local"
+                required
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                className="w-auto"
+            />
+            <InputError message={errors.ended_at} />
+            <Label htmlFor="reason">Queres dizer porquê? (opcional)</Label>
+            <textarea
+                id="reason"
+                rows={2}
+                maxLength={1000}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="Ex.: o joelho não deixou, volto na primavera"
+                className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+            />
+            <InputError message={errors.reason} />
+            {me.ended_at === null && (
+                <p className="text-xs text-muted-foreground">
+                    Aparece no feed e nos avisos do dono e dos convidados. Mais
+                    ninguém vê. Se mudares de ideias, podes continuar a rota.
+                </p>
+            )}
+            <div className="flex gap-2">
+                <Button type="submit" disabled={saving}>
+                    {me.ended_at === null ? 'Terminar a rota' : 'Guardar'}
                 </Button>
                 <Button type="button" variant="ghost" onClick={onClose}>
                     Cancelar

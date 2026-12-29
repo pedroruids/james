@@ -99,6 +99,7 @@ export function EntryBody({ entry, large = false }: { entry: Entry; large?: bool
             <View style={{ paddingHorizontal: 14, paddingTop: entry.photo_url ? 10 : 0, paddingBottom: 2, gap: 3 }}>
                 {entry.title && <Text size={large ? 20 : 16} weight={large ? 'display' : 'semibold'} style={{ lineHeight: large ? 25 : 21 }}>{entry.title}</Text>}
                 {entry.started_at && <Text size={14} color={colors.text}>Partiu a {moment(entry.started_at)}</Text>}
+                {entry.ended_at && <Text size={14} color={colors.text}>Terminou a {moment(entry.ended_at)}</Text>}
                 {entry.poi && <Text size={13} weight="medium" color={colors.variant}>{entry.poi.category}{entry.poi.status === 'pending' ? ' · à espera de aprovação' : ''}</Text>}
                 {entry.body && <Text size={large ? 15 : 14} color={colors.text} numberOfLines={large ? undefined : 4} style={{ lineHeight: large ? 22 : 20 }}>{entry.body}</Text>}
             </View>

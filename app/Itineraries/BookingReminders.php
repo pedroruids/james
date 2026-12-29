@@ -2,6 +2,7 @@
 
 namespace App\Itineraries;
 
+use App\Models\ItineraryEntry;
 use App\Models\ItineraryStop;
 use App\Notifications\BookingReminder;
 use Carbon\CarbonInterface;
@@ -9,6 +10,7 @@ use Illuminate\Support\Facades\Date;
 
 /**
  * Lembretes para reservar: avisa o dono da rota no dia que escolheu, uma vez.
+ * Quem já terminou a rota não é avisado; se a retomar, os que faltam voltam.
  */
 class BookingReminders
 {
@@ -28,6 +30,9 @@ class BookingReminders
             ->where('booking', ItineraryStop::BOOKING_TODO)
             ->where('remind_on', '<=', self::today())
             ->whereNull('reminded_at')
+            ->whereDoesntHave('itinerary.entries', fn ($q) => $q
+                ->where('type', ItineraryEntry::TYPE_END)
+                ->whereColumn('itinerary_entries.user_id', 'itineraries.user_id'))
             ->with(['itinerary.user', 'leg'])
             ->chunkById(100, function ($stops) use (&$sent) {
                 foreach ($stops as $stop) {

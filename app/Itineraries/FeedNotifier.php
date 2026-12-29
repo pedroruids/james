@@ -50,6 +50,22 @@ class FeedNotifier
         ));
     }
 
+    /** Alguém terminou a rota: o dono e os convidados. */
+    public function routeEnded(ItineraryEntry $entry): void
+    {
+        $itinerary = $entry->itinerary;
+        $ids = $itinerary->members()->pluck('user_id')->push($itinerary->user_id);
+
+        $this->send($ids, $entry->user_id, new FeedActivity(
+            FeedActivity::END,
+            $entry->user,
+            $itinerary,
+            $entry->title,
+            $this->excerpt($entry->body),
+            endedAt: $entry->ended_at,
+        ));
+    }
+
     /** Novo comentário: quem publicou a entrada, o dono da rota (ou do trilho) e quem já comentou. */
     public function commentPosted(ItineraryEntryComment $comment): void
     {

@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Publicar, comentar, carimbar e começar uma rota, com os respetivos avisos. Usado pelo site e pela API.
+ * Publicar, comentar, carimbar, começar e terminar uma rota, com os respetivos avisos. Usado pelo site e pela API.
  */
 class FeedActions
 {
@@ -137,6 +137,12 @@ class FeedActions
             $entry->itinerary_id = $itinerary->id;
             $entry->user_id = $user->id;
             $entry->started_at = Carbon::instance($at ?? now())->utc();
+
+            // Ao minuto: os formulários não têm segundos.
+            if ($itinerary->endOf($user)?->ended_at?->lt($entry->started_at->copy()->startOfMinute())) {
+                throw ValidationException::withMessages(['started_at' => 'Essa hora é depois de teres terminado a rota.']);
+            }
+
             $entry->save();
 
             return $entry;
@@ -144,6 +150,46 @@ class FeedActions
 
         if ($entry->wasRecentlyCreated) {
             $this->notifier->routeStarted($entry);
+        }
+
+        return $entry;
+    }
+
+    /**
+     * Diz que a pessoa terminou a rota, mesmo com dias por fazer. O que já se fez
+     * fica como está, e os outros continuam a deles. Dizer outra vez só acerta a
+     * hora e o motivo, sem novo aviso.
+     */
+    public function end(User $user, Itinerary $itinerary, ?CarbonInterface $at = null, ?string $reason = null): ItineraryEntry
+    {
+        Gate::forUser($user)->authorize('start', $itinerary);
+
+        $entry = DB::transaction(function () use ($user, $itinerary, $at, $reason) {
+            Itinerary::query()->whereKey($itinerary->id)->lockForUpdate()->first();
+
+            $startedAt = $itinerary->startOf($user)?->started_at;
+            $endedAt = Carbon::instance($at ?? now())->utc();
+
+            if ($startedAt === null) {
+                throw ValidationException::withMessages(['ended_at' => 'Ainda não disseste que começaste esta rota.']);
+            }
+            if ($endedAt->lt($startedAt->copy()->startOfMinute())) {
+                throw ValidationException::withMessages(['ended_at' => 'Essa hora é antes de teres começado a rota.']);
+            }
+
+            $entry = $itinerary->endOf($user)
+                ?? new ItineraryEntry(['type' => ItineraryEntry::TYPE_END, 'title' => 'Terminou a rota']);
+            $entry->itinerary_id = $itinerary->id;
+            $entry->user_id = $user->id;
+            $entry->ended_at = $endedAt;
+            $entry->body = $reason;
+            $entry->save();
+
+            return $entry;
+        });
+
+        if ($entry->wasRecentlyCreated) {
+            $this->notifier->routeEnded($entry);
         }
 
         return $entry;

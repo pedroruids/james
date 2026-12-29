@@ -14,7 +14,7 @@
 - Explorar (`/explorar`, `ExploreController`): uma pesquisa para Caminhos, rotas, trilhos e sítios; cada Caminho aparece uma vez (`TrackFilters::withoutCaminhos()`).
   Separadores em `components/explore-tabs.tsx`; `App\Tracks\TrackStarts` dá os ícones do mapa.
 - Página de uma rota: um cabeçalho (`components/route-header.tsx`, dados em `App\Itineraries\RouteHeader`) e separadores Percurso, Dormir e comer (`/plano`), Feed (`?ver=feed`) e
-  Pessoas (`?ver=pessoas`, `&comecar=1` abre "Comecei a rota"); endereços em `lib/route-tabs.ts`. Um só botão em destaque, conforme a fase (enviar, começar, publicar); o resto vai em "Mais opções".
+  Pessoas (`?ver=pessoas`, `&comecar=1` abre "Comecei a rota", `&terminar=1` abre "Terminar a rota"); endereços em `lib/route-tabs.ts`. Um só botão em destaque, conforme a fase (enviar, começar, publicar); o resto vai em "Mais opções".
 - Editor de trilhos em `app/Tracks/Editor` (TrackSlicer corta troços, TrackComposer junta e grava GPX).
   Os troços ficam em `track_segments` (drawn|reused, `source_track_id`, frações): mantém o crédito ao autor de origem.
 - Explorar trilhos (`/tracks`): o mapa tem um ícone no início de cada trilho filtrado (`starts`, `hooks/use-start-pins.ts`) e só desenha as linhas dos escolhidos.
@@ -75,9 +75,12 @@
 - Começar uma rota (`ItineraryStartController`, `FeedActions::start()`): entrada `start` no feed com `started_at`, uma por pessoa e rota; apagá-la anula o início. Só o dono e os
   companheiros começam (`start`), e só o dono e os convidados veem, mesmo em rotas públicas: quem listar entradas usa `ItineraryEntry::seenBy($user)`. "Quem faz a rota" =
   `ItineraryPresenter::crew()` e `components/route-crew.tsx`. Na API estas entradas vão com `type` note (`forApp()`), porque a app já instalada não conhece `start`.
+- Terminar uma rota (`ItineraryEndController`, `FeedActions::end()`), no último dia ou antes: entrada `end` com `ended_at` e o motivo em `body`, com as mesmas regras do início
+  (`ItineraryEntry::INSIDER_TYPES`); só fecha a de quem o diz. Não apaga nada; apagar a entrada é continuar a rota, e apagar o início apaga o fim. Quem procura rotas por fazer usa
+  `Itinerary::notEndedBy($user)`; os lembretes param quando o dono termina. Na API a entrada vai como note e o aviso `end` como entry, com `ended_at`.
 - Feed: página `/feed` (`FeedController`, consultas em `App\Itineraries\RoutesFeed`: mine|shared|public). Comentários e gostos
   em `itinerary_entry_comments`/`itinerary_entry_likes` (`FeedInteractionController`, gate `interact` = vê o feed).
-- Avisos: notificações Laravel na base (`App\Notifications\FeedActivity`: entry|comment|invite|companion|joined|start), decididas em
+- Avisos: notificações Laravel na base (`App\Notifications\FeedActivity`: entry|comment|invite|companion|joined|start|end), decididas em
   `App\Itineraries\FeedNotifier` (quem fez a ação nunca é avisado). Página `/avisos`; prop partilhada `unreadNotifications`.
 - Carimbos (o "gosto" do james): tabela `seals` polimórfica (morph map `entry`, `comment`, `itinerary`, `track`), trait `HasSeals`
   (`withSeals($user)`, `toggleSeal`, `sealSummary`), `SealController` e ability `seal` nas policies (não se carimba o que é seu).
