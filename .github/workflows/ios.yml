@@ -42,14 +42,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # O primeiro arranque do simulador é lento: faz-se enquanto a app compila.
-      - name: Start the simulator
-        if: matrix.sdk == 'iphonesimulator'
-        run: |
-          device=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-          echo "DEVICE=$device" >> "$GITHUB_ENV"
-          xcrun simctl boot "$device"
-
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -90,35 +82,68 @@ jobs:
           (cd out && zip -qry "james-$version-teste.ipa" Payload && rm -rf Payload)
           shasum -a 256 out/*.ipa
 
-      - name: Open in the simulator
+      - name: Package for the simulator
         if: matrix.sdk == 'iphonesimulator'
+        run: |
+          app=build/Build/Products/Release-iphonesimulator/james.app
+          test -s "$app/main.jsbundle"
+          codesign --force --deep --sign - "$app"
+          mkdir -p out
+          ditto -c -k --keepParent "$app" out/james-simulador.zip
+
+      - name: Upload
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: james-${{ matrix.sdk }}
+          path: mobile/out
+          if-no-files-found: error
+          retention-days: 14
+
+  # Num Mac à parte: o arranque do simulador atrasa a compilação, e assim repete-se só isto.
+  open:
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 30
+
+    steps:
+      - name: Download the app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: james-iphonesimulator
+          path: app
+
+      - name: Start the simulator
+        timeout-minutes: 10
+        run: |
+          device=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$device" -b
+
+      - name: Open in the simulator
         timeout-minutes: 20
         run: |
           set -x
           # O simctl às vezes fica preso: cada passo tem um limite, em segundos.
           limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          app=build/Build/Products/Release-iphonesimulator/james.app
           id=dev.setuptech.james
           mkdir -p out
-          codesign --force --deep --sign - "$app"
-          limit 300 xcrun simctl bootstatus "$DEVICE"
-          limit 240 xcrun simctl install "$DEVICE" "$app"
-          limit 60 xcrun simctl privacy "$DEVICE" grant location "$id"
-          limit 60 xcrun simctl location "$DEVICE" set 41.1496,-8.6109
+          ditto -x -k app/james-simulador.zip .
+          limit 400 xcrun simctl install "$DEVICE" james.app
+          limit 150 xcrun simctl privacy "$DEVICE" grant location "$id"
+          limit 150 xcrun simctl location "$DEVICE" set 41.1496,-8.6109
           # Sem isto, o iPhone pergunta se pode abrir o endereço james:// na app.
-          limit 60 xcrun simctl spawn "$DEVICE" defaults write com.apple.launchservices.schemeapproval \
+          limit 150 xcrun simctl spawn "$DEVICE" defaults write com.apple.launchservices.schemeapproval \
             'com.apple.CoreSimulator.CoreSimulatorBridge-->james' "$id"
-          pid=$(limit 240 xcrun simctl launch "$DEVICE" "$id" | awk '{print $2}')
+          pid=$(limit 400 xcrun simctl launch "$DEVICE" "$id" | awk '{print $2}')
           sleep 30
-          limit 60 xcrun simctl io "$DEVICE" screenshot out/1-inicio.png
+          limit 150 xcrun simctl io "$DEVICE" screenshot out/1-inicio.png
           limit 120 xcrun simctl openurl "$DEVICE" james:///explorar
           sleep 30
-          limit 60 xcrun simctl io "$DEVICE" screenshot out/2-explorar.png
+          limit 150 xcrun simctl io "$DEVICE" screenshot out/2-explorar.png
           kill -0 "$pid"
 
       # O texto dos ecrãs fica no registo; sem a barra de baixo, a app não abriu bem.
       - name: Read the screens
-        if: matrix.sdk == 'iphonesimulator'
         run: |
           cat > "$RUNNER_TEMP/read.swift" <<'SWIFT'
           import AppKit
@@ -137,11 +162,11 @@ jobs:
           grep -q 'Caminhos' screens.txt
           ! grep -q 'Open in' screens.txt || { echo '::error::O ecrã Explorar não abriu'; exit 1; }
 
-      - name: Upload
+      - name: Upload the screens
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: james-${{ matrix.sdk }}
-          path: mobile/out
+          name: james-ecras
+          path: out
           if-no-files-found: ignore
           retention-days: 14
