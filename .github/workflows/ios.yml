@@ -94,6 +94,9 @@ jobs:
           xcrun simctl install "$device" "$app"
           xcrun simctl privacy "$device" grant location "$id"
           xcrun simctl location "$device" set 41.1496,-8.6109
+          # Sem isto, o iPhone pergunta se pode abrir o endereço james:// na app.
+          xcrun simctl spawn "$device" defaults write com.apple.launchservices.schemeapproval \
+            'com.apple.CoreSimulator.CoreSimulatorBridge-->james' "$id"
           pid=$(xcrun simctl launch "$device" "$id" | awk '{print $2}')
           sleep 30
           xcrun simctl io "$device" screenshot out/1-inicio.png
@@ -122,6 +125,7 @@ jobs:
           SWIFT
           swift "$RUNNER_TEMP/read.swift" out/1-inicio.png out/2-explorar.png | tee screens.txt
           grep -q 'Caminhos' screens.txt
+          ! grep -q 'Open in' screens.txt || { echo '::error::O ecrã Explorar não abriu'; exit 1; }
 
       - name: Upload
         if: always()
