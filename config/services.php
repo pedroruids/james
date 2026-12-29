@@ -55,4 +55,19 @@ return [
         'timeout' => (int) env('BROUTER_TIMEOUT', 20),
     ],
 
+    // Previsão e tempo habitual. O plano grátis é só para uso não comercial, até 10 000 pedidos
+    // por dia (cada ponto conta); com chave (`OPEN_METEO_KEY`) os endereços são customer-*.
+    'open_meteo' => [
+        'forecast_url' => env('OPEN_METEO_URL', 'https://api.open-meteo.com/v1/forecast'),
+        'archive_url' => env('OPEN_METEO_ARCHIVE_URL', 'https://archive-api.open-meteo.com/v1/archive'),
+        'key' => env('OPEN_METEO_KEY') ?: null,
+        'daily_limit' => (int) env('OPEN_METEO_DAILY_LIMIT', 9000),
+    ],
+
+    // Avisos oficiais: IPMA (só sem fins lucrativos, com a fonte) e AEMET (com a fonte).
+    'weather_warnings' => [
+        'ipma_url' => env('IPMA_URL', 'https://api.ipma.pt'),
+        'aemet_url' => env('AEMET_URL', 'https://www.aemet.es/documentos_d/eltiempo/prediccion/avisos/rss/CAP_AFAE_ATOM.xml'),
+    ],
+
 ];

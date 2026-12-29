@@ -16,6 +16,7 @@ use App\Models\ItineraryTrack;
 use App\Routing\BRouter;
 use App\Routing\RoutingException;
 use App\Tracks\TrackParseException;
+use App\Weather\Climates;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,7 +49,7 @@ class CaminhoController extends Controller
         ]);
     }
 
-    public function show(Request $request, Caminho $caminho): Response
+    public function show(Request $request, Caminho $caminho, Climates $climates): Response
     {
         [$mode, $plan] = $this->plan($request, $caminho);
 
@@ -61,6 +62,8 @@ class CaminhoController extends Controller
             ],
             'points' => $this->caminhos->points($caminho, $plan),
             'story' => $caminho->story,
+            // O tempo habitual em cada mês; vazio enquanto não se calcula.
+            'climate' => $climates->of($plan, $caminho),
             'guide' => $caminho->guide[$mode->value] ?? [],
         ]);
     }

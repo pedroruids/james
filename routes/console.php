@@ -8,6 +8,9 @@ use App\Osm\OsmPoiSource;
 use App\Osm\OsmRoute;
 use App\Pois\OsmPoiImporter;
 use App\Pois\TrackSurroundings;
+use App\Weather\Climates;
+use App\Weather\EveningBefore;
+use App\Weather\OfficialWarnings;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -138,8 +141,31 @@ Artisan::command('james:pois-trilhos', function (TrackSurroundings $surroundings
     $this->info("Trilhos com sítios novos: {$done}. Ainda sem resposta: {$failed}.");
 })->purpose('Repete as pesquisas de POIs à volta de trilhos a que o OpenStreetMap não respondeu');
 
+Artisan::command('james:avisos-tempo', function (OfficialWarnings $warnings) {
+    foreach ($warnings->refresh() as $source => $count) {
+        $this->line($source.': '.($count ?? 'sem resposta, fica o que havia'));
+    }
+})->purpose('Lê os avisos de mau tempo e o risco de incêndio (IPMA e AEMET)');
+
+Artisan::command('james:tempo-vespera', function (EveningBefore $evening) {
+    $this->info("Avisos do tempo enviados: {$evening->send()}.");
+})->purpose('Avisa quem faz uma rota do mau tempo do dia seguinte');
+
+Artisan::command('james:clima {--pontos=18 : Pontos novos, no máximo; cada um conta por 261 pedidos ao Open-Meteo}', function (Climates $climates) {
+    ['done' => $done, 'left' => $left] = $climates->fill(max(1, (int) $this->option('pontos')), $this->line(...));
+    $this->info("Pontos novos: {$done}. Por fazer: {$left}.");
+})->purpose('Calcula o tempo habitual em cada mês nos Caminhos e GR (10 anos de dados)');
+
 // O Overpass recusa pedidos muitas vezes, mas costuma responder passado algum tempo.
 Schedule::command('james:pois-trilhos')->everyFiveMinutes()->withoutOverlapping(10)->runInBackground();
 
 // De hora a hora: um lembrete marcado para hoje ainda chega hoje.
 Schedule::command('james:lembretes')->hourly()->between('8:00', '22:00')->timezone(BookingReminders::TIMEZONE)->withoutOverlapping();
+
+Schedule::command('james:avisos-tempo')->everyThirtyMinutes()->withoutOverlapping(10)->runInBackground();
+
+// Ao fim do dia, quando já se sabe o de amanhã; repete-se para apanhar avisos que saiam mais tarde.
+Schedule::command('james:tempo-vespera')->hourly()->between('18:00', '21:30')->timezone(BookingReminders::TIMEZONE)->withoutOverlapping();
+
+// De noite e aos poucos, por causa do limite diário do Open-Meteo; sem pontos por fazer, não pede nada.
+Schedule::command('james:clima')->dailyAt('03:30')->withoutOverlapping()->runInBackground();

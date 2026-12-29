@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PlanController;
 use App\Http\Controllers\Api\PoiController;
 use App\Http\Controllers\Api\TrackController;
+use App\Http\Controllers\Api\WeatherController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\ItineraryEntryController;
 use Illuminate\Support\Facades\Route;
@@ -83,6 +84,9 @@ Route::middleware(['auth:sanctum', 'verified', 'throttle:120,1'])->group(functio
     Route::delete('itineraries/{itinerary}/start', [ItineraryController::class, 'undoStart'])->name('api.itineraries.start.undo');
     Route::post('itineraries/{itinerary}/end', [ItineraryController::class, 'end'])->name('api.itineraries.end');
     Route::delete('itineraries/{itinerary}/end', [ItineraryController::class, 'undoEnd'])->name('api.itineraries.end.undo');
+
+    // Vai chover nos sítios por onde se vai passar?
+    Route::post('weather/rain', [WeatherController::class, 'rain'])->name('api.weather.rain');
 
     Route::get('notifications', [NotificationController::class, 'index'])->name('api.notifications.index');
     Route::post('notifications/read', [NotificationController::class, 'markAsRead'])->name('api.notifications.read');
