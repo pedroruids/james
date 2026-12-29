@@ -29,11 +29,11 @@ export default function ItineraryCreate({ activityTypes, tracks }: Props) {
 
     return (
         <>
-            <Head title="Planear rota" />
+            <Head title="Criar rota" />
 
             <div className="max-w-xl space-y-6 p-4 md:p-6">
                 <Heading
-                    title="Planear rota"
+                    title="Criar rota"
                     description={
                         tracks.length > 0
                             ? 'Dá um nome à rota. Cada trilho fica como um dia; a seguir podes mudar a ordem ou passar algum a opcional.'
@@ -122,7 +122,7 @@ export default function ItineraryCreate({ activityTypes, tracks }: Props) {
                             <InputError message={errors.tracks} />
                             <Button disabled={processing}>
                                 {processing && <Spinner />}
-                                Continuar para o planeador
+                                Criar rota
                             </Button>
                         </>
                     )}

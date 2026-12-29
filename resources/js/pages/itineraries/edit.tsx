@@ -92,7 +92,7 @@ export default function ItineraryPlanner({
 
     return (
         <>
-            <Head title={`Planear · ${itinerary.name}`} />
+            <Head title={`Editar · ${itinerary.name}`} />
 
             <div className="flex min-h-full flex-1 flex-col">
                 {/* Barra da rota */}
@@ -122,7 +122,7 @@ export default function ItineraryPlanner({
                         {totals.stages > 0 && (
                             <Button variant="outline" size="sm" asChild>
                                 <Link href={plan(itinerary.slug)}>
-                                    <CalendarDays /> Dormir, comer e visitar
+                                    <CalendarDays /> Dormir e comer
                                 </Link>
                             </Button>
                         )}
@@ -167,7 +167,7 @@ export default function ItineraryPlanner({
                     {/* Tracks da rota */}
                     <aside className="flex flex-col gap-3 border-b bg-card p-4 lg:w-80 lg:shrink-0 lg:border-r lg:border-b-0">
                         <h2 className="text-xs font-bold tracking-wide text-muted-foreground">
-                            TRACKS
+                            TRILHOS
                         </h2>
 
                         {itinerary.legs.length === 0 && (
@@ -217,7 +217,7 @@ export default function ItineraryPlanner({
                                 onClick={() => setAdding(true)}
                                 className="flex min-h-11 items-center justify-center gap-1 rounded-xl border-2 border-dashed border-muted-foreground/40 text-sm font-bold text-forest hover:border-forest"
                             >
-                                <Plus className="size-4" /> Track (dia ou
+                                <Plus className="size-4" /> Trilho (dia ou
                                 variante)
                             </button>
                         )}
@@ -309,7 +309,7 @@ ItineraryPlanner.layout = (props: Props) => ({
     breadcrumbs: [
         { title: 'Os meus', href: library({ query: { ver: 'rotas' } }) },
         { title: props.itinerary.name, href: show(props.itinerary.slug) },
-        { title: 'Planear', href: '#' },
+        { title: 'Editar', href: '#' },
     ],
 });
 
@@ -547,7 +547,7 @@ function LegActions({
                 </Button>
                 {!point && (
                     <p className="text-xs text-muted-foreground">
-                        Para dividir, clica no mapa em cima deste track.
+                        Para dividir, clica no mapa em cima deste trilho.
                     </p>
                 )}
                 <InputError message={errors.leg} />
@@ -631,7 +631,7 @@ function AddLegForm({
 
                     {source === 'reuse' ? (
                         <div className="grid gap-1">
-                            <Label htmlFor="track_id">Track</Label>
+                            <Label htmlFor="track_id">Trilho</Label>
                             <select
                                 id="track_id"
                                 name="track_id"

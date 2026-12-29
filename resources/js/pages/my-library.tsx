@@ -14,7 +14,7 @@ import { library } from '@/routes';
 import {
     create as createItinerary,
     download as itineraryGpx,
-    edit as planItinerary,
+    edit as editItinerary,
     show as showItinerary,
 } from '@/routes/itineraries';
 import { course as legCourse } from '@/routes/itineraries/legs';
@@ -103,7 +103,7 @@ export default function MyLibrary({
                         ) : (
                             <Button asChild>
                                 <Link href={createItinerary()}>
-                                    <Plus /> Planear rota
+                                    <Plus /> Criar rota
                                 </Link>
                             </Button>
                         )}
@@ -132,7 +132,7 @@ export default function MyLibrary({
                             ? `Nada com “${q}” no nome.`
                             : view === 'trilhos'
                               ? 'Ainda não tens trilhos. Carrega um GPX ou FIT, ou desenha o primeiro.'
-                              : 'Ainda não tens rotas. Planeia a primeira ou parte de um Caminho de Santiago.'}
+                              : 'Ainda não tens rotas. Cria a primeira ou parte de um Caminho de Santiago.'}
                     </p>
                 )}
 
@@ -426,10 +426,10 @@ function ItineraryCard({ itinerary }: { itinerary: MyItinerary }) {
 
             {itinerary.can_plan && (
                 <Link
-                    href={planItinerary(itinerary.slug)}
+                    href={editItinerary(itinerary.slug)}
                     className="self-start text-sm font-semibold text-forest hover:underline"
                 >
-                    Planear
+                    Editar rota
                 </Link>
             )}
         </li>
