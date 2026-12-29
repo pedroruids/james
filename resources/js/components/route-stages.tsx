@@ -199,13 +199,13 @@ export function AddStages({
                     </p>
                 ) : options === null ? (
                     <p className="flex items-center gap-2 text-muted-foreground">
-                        <Spinner /> A ver que Caminhos passam aqui…
+                        <Spinner /> A ver que Caminhos e GR passam aqui…
                     </p>
                 ) : list.length === 0 ? (
                     <p className="text-muted-foreground">
                         {side === 'after'
-                            ? 'Nenhum Caminho continua a partir daqui.'
-                            : 'Nenhum Caminho chega até aqui.'}{' '}
+                            ? 'Nenhum Caminho ou GR continua a partir daqui.'
+                            : 'Nenhum Caminho ou GR chega até aqui.'}{' '}
                         Podes juntar um trilho teu ou um GPX.
                     </p>
                 ) : (

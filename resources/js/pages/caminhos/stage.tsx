@@ -6,6 +6,7 @@ import { ElevationProfile } from '@/components/elevation-profile';
 import { LegsMap } from '@/components/legs-map';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
 import { Button } from '@/components/ui/button';
+import { CAMINHOS_TITLE } from '@/lib/caminhos';
 import { formatDistance, formatElevation } from '@/lib/format';
 import { estimateTimes, legColors } from '@/lib/itinerary';
 import { cn } from '@/lib/utils';
@@ -140,7 +141,11 @@ export default function CaminhoStage({
                     )}
                 </section>
 
-                <Services services={services} mode={mode} />
+                <Services
+                    services={services}
+                    mode={mode}
+                    stamps={caminho.kind === 'santiago'}
+                />
 
                 {highlights.length > 0 && (
                     <section>
@@ -178,7 +183,7 @@ export default function CaminhoStage({
 
 CaminhoStage.layout = (props: Props) => ({
     breadcrumbs: [
-        { title: 'Caminhos de Santiago', href: index() },
+        { title: CAMINHOS_TITLE, href: index() },
         { title: props.caminho.name, href: show(props.caminho.slug) },
         {
             title: `Etapa ${props.stage.day}`,
@@ -190,13 +195,17 @@ CaminhoStage.layout = (props: Props) => ({
 function Services({
     services,
     mode,
+    stamps,
 }: {
     services: StageService[];
     mode: TravelMode;
+    /** Com os sítios que carimbam a credencial: só nos Caminhos de Santiago. */
+    stamps: boolean;
 }) {
     const [group, setGroup] = useState('dormir');
     const groups = serviceGroups
         .filter((g) => !g.bikeOnly || mode === 'bike')
+        .filter((g) => stamps || g.key !== 'carimbar')
         .map((g) => ({
             ...g,
             items: services.filter(

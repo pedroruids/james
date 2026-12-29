@@ -35,6 +35,8 @@ type Props = {
     onPreview?: (place: MapPlace | null) => void;
     /** Ex.: a que distância fica do Caminho. */
     describe?: (place: FoundPlace) => string;
+    /** "Caminho" ou, numa Grande Rota, "percurso". */
+    noun?: string;
     /** Onde fica uma localidade do Caminho. */
     locate: (place: RoutePlace) => { lat: number; lon: number };
 };
@@ -60,6 +62,7 @@ export function PlacePicker({
     onPickElsewhere,
     onPreview,
     describe,
+    noun = 'Caminho',
     locate,
 }: Props) {
     const listId = useId();
@@ -78,7 +81,7 @@ export function PlacePicker({
         ...onRoute.map((place) => ({
             key: `r${place.distance_m}`,
             name: place.name,
-            detail: `No Caminho, km ${formatKm(place.distance_m)}`,
+            detail: `No ${noun}, km ${formatKm(place.distance_m)}`,
             at: locate(place),
             pick: () => onPickRoute(place),
         })),
@@ -165,7 +168,7 @@ export function PlacePicker({
                 placeholder={
                     canSearchPlaces
                         ? 'Escreve uma terra'
-                        : 'Escolhe uma localidade do Caminho'
+                        : `Escolhe uma localidade do ${noun}`
                 }
                 onFocus={() => {
                     setBrowsing(false);

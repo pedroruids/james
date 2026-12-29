@@ -15,7 +15,7 @@ export function MobileTabs() {
             aria-label="Menu"
             className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
         >
-            <ul className="grid h-16 grid-cols-5">
+            <ul className="grid h-16 grid-cols-[1fr_1fr_1fr_1.5fr_1fr]">
                 {sections.slice(0, 2).map((s) => (
                     <Tab key={s.key} link={s} active={section === s.key} />
                 ))}
@@ -47,7 +47,7 @@ function Tab({ link, active }: { link: SectionLink; active: boolean }) {
                 prefetch
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                    'flex h-full flex-col items-center justify-center gap-1 text-xs',
+                    'flex h-full flex-col items-center justify-center gap-1 text-xs whitespace-nowrap',
                     active
                         ? 'font-semibold text-forest dark:text-primary'
                         : 'text-muted-foreground',

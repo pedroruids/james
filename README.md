@@ -106,10 +106,12 @@ cd .. && ./misc/scripts/standalone/server.sh   # escuta em 17777
 
 No `.env`: `BROUTER_URL=http://127.0.0.1:17777`. Sem esta variável a opção fica desligada.
 
-## Caminhos de Santiago
+## Caminhos de Santiago e Grandes Rotas
 
-A secção `/caminhos` mostra os Caminhos mantidos pela equipa, com um plano de etapas a pé e
-outro de bicicleta. São 13, um ficheiro cada em `database/data/caminhos/{nome}.php`:
+A secção `/caminhos` ("Caminhos e GR" no menu) mostra os percursos mantidos pela equipa, em dois grupos
+(`caminhos.kind`): 13 Caminhos de Santiago e 7 Grandes Rotas (GR11, GR13, GR15, GR22, GR33, GR45 e GR50),
+cada um com um plano de etapas a pé e outro de bicicleta (a GR50 só a pé). Há um ficheiro por percurso em
+`database/data/caminhos/{nome}.php`:
 
 ```bash
 php artisan james:caminho portugues-central              # traçado, etapas, textos e pontos
@@ -120,7 +122,7 @@ O comando lê o ficheiro do Caminho, vai buscar as relações (`osm_relations`) 
 `--pasta=` com os XML já descarregados, `{número}.xml`), liga as vias numa rede, tira dela o
 percurso entre as localidades de cada plano, troca os troços com desvio de bicicleta, corta as
 etapas e junta a altitude do Copernicus DEM. Os textos, avisos e desvios que vários Caminhos
-partilham estão em `_comum.php`; os que faltam publicar, em `em-preparacao.php`. As
+partilham estão em `_comum.php`, os das Grandes Rotas em `_gr.php`; os que faltam publicar, em `em-preparacao.php`. As
 rotas ficam na conta do james. Repetir o comando refaz as etapas sem mexer nas rotas que os
 utilizadores já copiaram.
 
@@ -144,9 +146,9 @@ alojamento. Os albergues de peregrinos e os postos de informação do peregrino 
 como "Carimba a credencial" (`pois.stamps`), tal como qualquer sítio com `stamp=yes`. O dono da
 ficha pode ligar ou desligar o carimbo, e o filtro "Carimbo da credencial" mostra todos.
 
-### Planear a minha rota
+### Fazer este Caminho
 
-Em cada Caminho, "Planear a minha rota" escolhe onde começar e acabar (terra do plano, ponto do mapa ou
+Em cada Caminho, "Fazer este Caminho" ("Fazer esta rota" nas GR) escolhe onde começar e acabar (terra do plano, ponto do mapa ou
 uma morada fora do Caminho), os dias e a data de partida, e cria uma cópia privada. Quem parte de fora do
 Caminho precisa do BRouter para ter a ligação até ao traçado; sem ele, a rota começa no ponto de entrada.
 

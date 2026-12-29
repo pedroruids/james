@@ -16,6 +16,9 @@ class OsmRouteGraph
     /** Pontas soltas mais perto do que isto (m) ligam-se em linha reta. */
     public const JOIN_M = 400.0;
 
+    /** Duas pontas soltas quase encostadas (m) são o mesmo caminho, com uma falha. */
+    public const GAP_M = 100.0;
+
     /** @var array<string, Position> */
     private array $nodes = [];
 
@@ -43,6 +46,7 @@ class OsmRouteGraph
         }
 
         $this->join();
+        $this->closeGaps();
     }
 
     /**
@@ -149,6 +153,23 @@ class OsmRouteGraph
         $meters = OsmRoute::distance($this->nodes[$a], $this->nodes[$b]);
         $this->edges[$a][$b] = $meters;
         $this->edges[$b][$a] = $meters;
+    }
+
+    /**
+     * Fecha as falhas entre duas pontas soltas do mesmo pedaço. Numa rota
+     * circular, uma falha de poucos metros obrigava a dar a volta toda.
+     */
+    private function closeGaps(): void
+    {
+        $ends = array_keys(array_filter($this->edges, fn (array $neighbours) => count($neighbours) === 1));
+
+        foreach ($ends as $i => $a) {
+            foreach (array_slice($ends, $i + 1) as $b) {
+                if (! isset($this->edges[$a][$b]) && OsmRoute::distance($this->nodes[$a], $this->nodes[$b]) <= self::GAP_M) {
+                    $this->connect($a, $b);
+                }
+            }
+        }
     }
 
     /**

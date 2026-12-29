@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { SectionList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/app-header';
@@ -22,12 +22,18 @@ export default function Caminhos() {
 
         return plan ? [{ caminho, plan }] : [];
     });
+    const sections = [
+        { title: 'Caminhos de Santiago', data: list.filter(({ caminho }) => caminho.kind !== 'gr') },
+        { title: 'Grandes Rotas', data: list.filter(({ caminho }) => caminho.kind === 'gr') },
+    ].filter((section) => section.data.length > 0);
 
     return (
-        <FlatList
+        <SectionList
             style={{ flex: 1 }}
             contentContainerStyle={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 44, gap: 10 }}
-            data={list}
+            sections={sections}
+            stickySectionHeadersEnabled={false}
+            renderSectionHeader={({ section }) => <Title size={19}>{section.title}</Title>}
             keyExtractor={({ caminho }) => caminho.slug}
             refreshing={false}
             onRefresh={() => void state.reload()}
@@ -35,7 +41,7 @@ export default function Caminhos() {
                 <View style={{ gap: 12, marginBottom: 4 }}>
                     <AppHeader />
                     <View style={{ gap: 4 }}>
-                        <Title>Caminhos de Santiago</Title>
+                        <Title>Caminhos e GR</Title>
                         <Text color={colors.muted} style={{ lineHeight: 21 }}>Livres para todos. Escolhe um e vê as etapas, os sítios e os avisos.</Text>
                     </View>
                     <Segmented label="Como vais" value={mode} onChange={setMode} options={[{ value: 'foot', label: 'A pé' }, { value: 'bike', label: 'De bicicleta' }]} />
@@ -57,7 +63,7 @@ export default function Caminhos() {
                 </Touch>
             )}
             ListFooterComponent={<ListFooter list={{ ...state, data: state.data ? list : null, loadMore: () => undefined, loadingMore: false, hasMore: false }}
-                empty="Ainda não há Caminhos para fazer assim." />}
+                empty="Ainda não há percursos para fazer assim." />}
         />
     );
 }

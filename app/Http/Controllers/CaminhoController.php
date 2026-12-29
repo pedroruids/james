@@ -28,8 +28,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Caminhos de Santiago: lista, página de cada um, etapas e "Planear a
- * minha rota". O modo (a pé ou de bicicleta) vem em `?modo=` e fica lembrado.
+ * Caminhos de Santiago e Grandes Rotas: lista, página de cada um, etapas e "Fazer este
+ * Caminho". O modo (a pé ou de bicicleta) vem em `?modo=` e fica lembrado.
  */
 class CaminhoController extends Controller
 {
@@ -81,12 +81,12 @@ class CaminhoController extends Controller
             'previous' => $stages[$day - 2]['name'] ?? null,
             'next' => $stages[$day]['name'] ?? null,
             'points' => $this->caminhos->points($caminho, $plan, $leg),
-            'services' => $this->caminhos->services($leg, $mode),
+            'services' => $this->caminhos->services($caminho, $leg, $mode),
         ]);
     }
 
     /**
-     * Planear a minha rota: onde começar e acabar (em qualquer ponto, ou fora do
+     * Fazer este Caminho (ou esta rota): onde começar e acabar (em qualquer ponto, ou fora do
      * Caminho), em quantos dias e quando. Exige conta, porque cria uma rota.
      */
     public function start(Request $request, Caminho $caminho, StageAdjuster $adjuster, RouteExtender $extender, BRouter $router): Response
@@ -259,7 +259,14 @@ class CaminhoController extends Controller
     {
         $mode = $this->mode($request);
 
-        return [$mode, $caminho->plan($mode) ?? abort(404)];
+        $plan = $caminho->plan($mode);
+        if ($plan === null) {
+            // Há Grandes Rotas só a pé: vale o modo que existe.
+            $plan = $caminho->plans()->first() ?? abort(404);
+            $mode = $plan->mode ?? $mode;
+        }
+
+        return [$mode, $plan];
     }
 
     private function mode(Request $request): TravelMode

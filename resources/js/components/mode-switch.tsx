@@ -13,9 +13,12 @@ const modes = [
  */
 export function ModeSwitch({
     mode,
+    only,
     href,
 }: {
     mode: TravelMode;
+    /** Só estes modos (há Grandes Rotas só a pé). Por omissão, todos. */
+    only?: TravelMode[];
     /** Endereço da mesma página noutro modo. */
     href: (param: string) => string;
 }) {
@@ -24,23 +27,25 @@ export function ModeSwitch({
             aria-label="Como vais"
             className="inline-flex gap-1 rounded-full border bg-card p-1"
         >
-            {modes.map(({ mode: key, param, label, icon: Icon }) => (
-                <Link
-                    key={key}
-                    href={href(param)}
-                    preserveScroll
-                    replace
-                    aria-current={key === mode ? 'true' : undefined}
-                    className={cn(
-                        'flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold',
-                        key === mode
-                            ? 'bg-forest text-white'
-                            : 'text-muted-foreground hover:text-foreground',
-                    )}
-                >
-                    <Icon className="size-4" /> {label}
-                </Link>
-            ))}
+            {modes
+                .filter((m) => !only || only.includes(m.mode))
+                .map(({ mode: key, param, label, icon: Icon }) => (
+                    <Link
+                        key={key}
+                        href={href(param)}
+                        preserveScroll
+                        replace
+                        aria-current={key === mode ? 'true' : undefined}
+                        className={cn(
+                            'flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold',
+                            key === mode
+                                ? 'bg-forest text-white'
+                                : 'text-muted-foreground hover:text-foreground',
+                        )}
+                    >
+                        <Icon className="size-4" /> {label}
+                    </Link>
+                ))}
         </nav>
     );
 }

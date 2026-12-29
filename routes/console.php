@@ -84,7 +84,7 @@ Artisan::command('james:caminho {caminho=portugues-central : Ficheiro em databas
     $this->info("Caminho publicado: /caminhos/{$caminho}");
 
     return 0;
-})->purpose('Publica um Caminho de Santiago: textos, pontos e etapas a pé e de bicicleta');
+})->purpose('Publica um Caminho de Santiago ou uma Grande Rota: textos, pontos e etapas a pé e de bicicleta');
 
 Artisan::command('james:pois-osm {rota : Slug da rota}
     {--distancia=300 : Distância máxima ao traçado, em metros}

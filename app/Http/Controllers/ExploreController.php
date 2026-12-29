@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ActivityType;
 use App\Itineraries\CaminhoPresenter;
 use App\Itineraries\ItineraryPresenter;
 use App\Models\Caminho;
@@ -112,7 +111,7 @@ class ExploreController extends Controller
      */
     private function caminhoStarts(Builder $caminhos): array
     {
-        $caminhos = (clone $caminhos)->get(['id', 'slug', 'name'])->keyBy('id');
+        $caminhos = (clone $caminhos)->get(['id', 'slug', 'name', 'kind'])->keyBy('id');
         $first = ItineraryTrack::query()
             ->join('itineraries', 'itineraries.id', '=', 'itinerary_tracks.itinerary_id')
             ->whereIn('itineraries.caminho_id', $caminhos->keys())
@@ -133,7 +132,7 @@ class ExploreController extends Controller
                     ...$start,
                     'id' => -$caminho->id,
                     'name' => $caminho->name,
-                    'activity_type' => ActivityType::Pilgrimage->value,
+                    'activity_type' => $caminho->kind->activity()->value,
                     'slug' => $caminho->slug,
                 ];
             }

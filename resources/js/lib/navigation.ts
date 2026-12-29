@@ -1,6 +1,7 @@
 import { Compass, FolderHeart, Footprints, House } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { dashboard, explore, library } from '@/routes';
+import { CAMINHOS_TITLE } from '@/lib/caminhos';
 import { index as caminhosIndex } from '@/routes/caminhos';
 
 export type Section = 'inicio' | 'explorar' | 'caminhos' | 'meus' | 'criar';
@@ -18,7 +19,7 @@ export const sections: SectionLink[] = [
     { key: 'explorar', title: 'Explorar', href: explore.url(), icon: Compass },
     {
         key: 'caminhos',
-        title: 'Caminhos',
+        title: CAMINHOS_TITLE,
         href: caminhosIndex.url(),
         icon: Footprints,
     },
