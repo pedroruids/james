@@ -2,6 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import {
     BedDouble,
     Bell,
+    CloudLightning,
     Flag,
     FlagOff,
     Footprints,
@@ -27,7 +28,8 @@ type Kind =
     | 'start'
     | 'end'
     | 'seal'
-    | 'booking';
+    | 'booking'
+    | 'weather';
 
 type Notice = {
     id: string;
@@ -66,6 +68,7 @@ const icons: Record<Kind, ReactNode> = {
     end: <FlagOff />,
     seal: <SealMark />,
     booking: <BedDouble />,
+    weather: <CloudLightning />,
 };
 
 function sentence(n: Notice): ReactNode {
@@ -163,6 +166,12 @@ function sentence(n: Notice): ReactNode {
                     rota {route}
                 </>
             );
+        case 'weather':
+            return (
+                <>
+                    <strong>{n.title}</strong>, na rota {route}
+                </>
+            );
         case 'joined':
             return (
                 <>
@@ -199,7 +208,8 @@ export default function Notifications({ notifications }: Props) {
                         <Bell className="size-6" />
                         Sem avisos. Quando alguém publicar, comentar ou carimbar
                         nas tuas rotas, ou te convidar para uma, aparece aqui.
-                        Os lembretes para reservar também.
+                        Os lembretes para reservar e o mau tempo nas tuas rotas
+                        também.
                     </p>
                 ) : (
                     <ul className="flex flex-col gap-2">
@@ -221,7 +231,13 @@ export default function Notifications({ notifications }: Props) {
                                             {sentence(n)}
                                         </span>
                                         {n.excerpt && (
-                                            <span className="mt-1 block truncate text-sm text-muted-foreground">
+                                            <span
+                                                className={cn(
+                                                    'mt-1 block text-sm text-muted-foreground',
+                                                    n.kind !== 'weather' &&
+                                                        'truncate',
+                                                )}
+                                            >
                                                 {n.excerpt}
                                             </span>
                                         )}

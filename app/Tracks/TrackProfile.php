@@ -118,7 +118,7 @@ final readonly class TrackProfile
         return [$this->pointAt($from), ...$inside, $this->pointAt($to)];
     }
 
-    private function pointAt(float $distance): TrackPoint
+    public function pointAt(float $distance): TrackPoint
     {
         $value = fn (callable $of) => self::interpolate($this->distances, array_map($of, $this->points), $distance);
         $flat = array_filter($this->points, fn (TrackPoint $p) => $p->elevation === null) !== [];

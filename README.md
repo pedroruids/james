@@ -106,6 +106,14 @@ cd .. && ./misc/scripts/standalone/server.sh   # escuta em 17777
 
 No `.env`: `BROUTER_URL=http://127.0.0.1:17777`. Sem esta variável a opção fica desligada.
 
+## Meteorologia
+
+- Previsão, vento e tempo habitual: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, grátis só para uso não comercial).
+- Avisos: [IPMA](https://api.ipma.pt/) (sem fins lucrativos, com a fonte) e [AEMET](https://www.aemet.es/) (com a fonte).
+- Limites dos municípios (`database/data/municipios.jsonl.gz`): CAOP 2020, Direção-Geral do Território (CC BY 4.0), simplificada.
+- Com o `schedule:run` a correr não é preciso mais nada: `james:avisos-tempo` lê os avisos de meia em meia hora,
+  `james:tempo-vespera` avisa ao fim do dia e `james:clima` calcula o tempo habitual dos Caminhos e GR em algumas noites.
+
 ## Caminhos de Santiago e Grandes Rotas
 
 A secção `/caminhos` ("Caminhos e GR" no menu) mostra os percursos mantidos pela equipa, em dois grupos

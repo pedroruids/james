@@ -20,6 +20,7 @@ import { useSession } from '@/lib/session';
 import { updateSettings, useSettings } from '@/lib/settings';
 import { colors, poiColor } from '@/lib/theme';
 import type { LngLat } from '@/lib/types';
+import { useRain } from '@/lib/use-rain';
 import { activeSeconds } from '@/recording/accumulate';
 import { queueEntry } from '@/recording/outbox';
 import { dismissAlert, finish, followedRoute, pause, resume, useRecorder } from '@/recording/recorder';
@@ -57,6 +58,10 @@ export default function Recording() {
 
         return () => clearInterval(timer);
     }, []);
+
+    const rain = useRain(recording && user !== null, {
+        position: last, route, along: guidance?.along ?? null, mode: activity?.mode ?? 'foot',
+    }, now);
 
     if (!activity) {
         // Ao terminar, quem muda de ecrã é o `end`.
@@ -101,6 +106,15 @@ export default function Recording() {
                             <Icon name={alert.kind === 'climb' ? 'warning' : 'flag'} color={colors.forest} />
                             <Text style={{ flex: 1, lineHeight: 21 }}>{alert.text}</Text>
                             <IconButton icon="close" label="Fechar aviso" onPress={dismissAlert} />
+                        </View>
+                    )}
+                    {rain && (
+                        <View accessibilityLiveRegion="polite" style={[styles.alert, styles.rain]}>
+                            <Icon name="rain" color={colors.forest} />
+                            <View style={{ flex: 1 }}>
+                                <Text weight="semibold" style={{ lineHeight: 21 }}>{rain.title}</Text>
+                                <Text size={13} color={colors.muted}>{rain.detail} Previsão: Open-Meteo.com</Text>
+                            </View>
                         </View>
                     )}
                 </View>
@@ -244,4 +258,5 @@ const styles = StyleSheet.create({
     },
     next: { flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: colors.background, borderRadius: 14, padding: 12 },
     alert: { flexDirection: 'row', gap: 10, alignItems: 'center', borderRadius: 16, paddingLeft: 14, paddingVertical: 4, backgroundColor: '#FBE7A6' },
+    rain: { paddingVertical: 10, paddingRight: 14, backgroundColor: colors.surface },
 });

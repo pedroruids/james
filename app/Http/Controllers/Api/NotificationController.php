@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Notifications\FeedActivity;
+use App\Notifications\WeatherAlert;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -30,15 +31,15 @@ class NotificationController extends Controller
     }
 
     /**
-     * As versões já instaladas da app não conhecem o aviso `end`: recebem uma
-     * publicação, e as novas olham para `ended_at`.
+     * As versões já instaladas da app não conhecem os avisos `end` e `weather`: recebem
+     * uma publicação, e as novas olham para `ended_at` e `alerts`.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
     private static function forApp(array $data): array
     {
-        return ($data['kind'] ?? null) === FeedActivity::END ? [...$data, 'kind' => FeedActivity::ENTRY] : $data;
+        return in_array($data['kind'] ?? null, [FeedActivity::END, WeatherAlert::KIND], true) ? [...$data, 'kind' => FeedActivity::ENTRY] : $data;
     }
 
     /**

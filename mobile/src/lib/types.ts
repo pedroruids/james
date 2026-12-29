@@ -255,8 +255,21 @@ export type Notification = {
     started_at?: string;
     /** Preenchido quando a pessoa terminou a rota (vem com `kind` entry). */
     ended_at?: string;
+    /** Mau tempo no dia seguinte, na véspera (vem com `kind` entry). */
+    alerts?: { kind: string; level: 'yellow' | 'orange' | 'red' }[];
     read: boolean;
     created_at: string | null;
+};
+
+/** A chuva nas próximas duas horas, em minutos a contar de agora. */
+export type RainAhead = {
+    /** Falso quando não se conseguiu saber. */
+    known: boolean;
+    starts_in_min: number | null;
+    /** `null` com chuva: dura mais de duas horas. */
+    ends_in_min: number | null;
+    heavy: boolean;
+    thunder: boolean;
 };
 
 export type PoiGroup = 'dormir' | 'comer' | 'ver' | 'servicos';
