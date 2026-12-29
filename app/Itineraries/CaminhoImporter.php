@@ -2,6 +2,7 @@
 
 namespace App\Itineraries;
 
+use App\Enums\CaminhoKind;
 use App\Enums\TravelMode;
 use App\Models\Caminho;
 use App\Models\CaminhoPoint;
@@ -38,6 +39,7 @@ use RuntimeException;
  * @phpstan-type CaminhoConfig array{
  *     osm_relations: list<int>,
  *     osm_roles?: list<string>,
+ *     kind?: string,
  *     name: string,
  *     starts_at: string,
  *     ends_at: string,
@@ -80,6 +82,7 @@ class CaminhoImporter
             $caminho = Caminho::query()->firstOrNew(['slug' => $slug]);
             $caminho->slug = $slug;
             $caminho->fill([
+                'kind' => $config['kind'] ?? CaminhoKind::Santiago->value,
                 'name' => $config['name'],
                 'starts_at' => $config['starts_at'],
                 'ends_at' => $config['ends_at'],

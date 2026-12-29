@@ -15,7 +15,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * "Planear a minha rota" num Caminho: cria uma rota do utilizador com a parte
+ * "Fazer este Caminho": cria uma rota do utilizador com a parte
  * escolhida do plano oficial. As etapas inteiras apontam para os mesmos
  * trilhos; só as cortadas (ou com ligação) é que ganham trilhos novos.
  *

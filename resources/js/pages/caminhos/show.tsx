@@ -10,6 +10,7 @@ import { LegsMap } from '@/components/legs-map';
 import { ModeSwitch } from '@/components/mode-switch';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
 import { Button } from '@/components/ui/button';
+import { CAMINHOS_TITLE, doCaminho } from '@/lib/caminhos';
 import { formatDistance, formatElevation } from '@/lib/format';
 import { estimateTimes, legColors } from '@/lib/itinerary';
 import { cn } from '@/lib/utils';
@@ -53,14 +54,21 @@ export default function CaminhoShow({
         ['Média por dia', formatDistance(totals.distance_m / totals.stages)],
         ['Subida total', formatElevation(totals.elevation_gain_m)],
         ['Melhor época', caminho.best_season ?? '—'],
-        [
-            'Compostela',
-            current?.compostela
-                ? 'Sim, desde o início'
-                : current?.compostela_km
-                  ? `Não chega aos ${current.compostela_km} km`
-                  : 'Não se aplica',
-        ],
+        caminho.kind === 'gr'
+            ? [
+                  'Como se faz',
+                  caminho.modes.length > 1
+                      ? 'A pé ou de bicicleta'
+                      : (caminho.modes[0]?.label ?? '—'),
+              ]
+            : [
+                  'Compostela',
+                  current?.compostela
+                      ? 'Sim, desde o início'
+                      : current?.compostela_km
+                        ? `Não chega aos ${current.compostela_km} km`
+                        : 'Não se aplica',
+              ],
     ];
 
     return (
@@ -81,13 +89,14 @@ export default function CaminhoShow({
                     <div className="flex flex-wrap items-center gap-3">
                         <ModeSwitch
                             mode={mode}
+                            only={caminho.modes.map((m) => m.mode)}
                             href={(modo) =>
                                 show.url(caminho.slug, { query: { modo } })
                             }
                         />
                         <Button size="lg" asChild>
                             <Link href={start(caminho.slug, query)}>
-                                Planear a minha rota <ArrowRight />
+                                {doCaminho(caminho)} <ArrowRight />
                             </Link>
                         </Button>
                         <Button variant="outline" size="lg" asChild>
@@ -248,7 +257,7 @@ export default function CaminhoShow({
 
 CaminhoShow.layout = (props: Props) => ({
     breadcrumbs: [
-        { title: 'Caminhos de Santiago', href: index() },
+        { title: CAMINHOS_TITLE, href: index() },
         { title: props.caminho.name, href: show(props.caminho.slug) },
     ],
 });

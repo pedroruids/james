@@ -53,7 +53,7 @@ final readonly class TrackFilters
     }
 
     /**
-     * Sem as etapas dos Caminhos de Santiago.
+     * Sem as etapas dos Caminhos de Santiago nem das Grandes Rotas.
      *
      * @param  Builder<Track>  $query
      * @return Builder<Track>

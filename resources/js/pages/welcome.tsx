@@ -19,7 +19,7 @@ const NO_TRACKS: Track[] = [];
 export default function Welcome({ caminhos, caminhosCount, starts }: Props) {
     return (
         <>
-            <Head title="Trilhos e Caminhos de Santiago" />
+            <Head title="Trilhos, Caminhos de Santiago e Grandes Rotas" />
 
             <section className="flex flex-col bg-forest text-white lg:flex-row">
                 <div className="flex flex-col justify-center gap-5 px-4 py-10 md:px-8 lg:w-1/2 lg:py-14">
@@ -28,9 +28,10 @@ export default function Welcome({ caminhos, caminhosCount, starts }: Props) {
                         foi
                     </h1>
                     <p className="max-w-[46ch] text-lg">
-                        Trilhos a pé e de bicicleta, e os Caminhos de Santiago
-                        com etapas, sítios para dormir e avisos. Ver é livre. A
-                        conta serve para guardar, criar e comentar.
+                        Trilhos a pé e de bicicleta, os Caminhos de Santiago e
+                        Grandes Rotas com etapas, sítios para dormir e avisos.
+                        Ver é livre. A conta serve para guardar, criar e
+                        comentar.
                     </p>
                     <SearchBox
                         prominent
@@ -57,15 +58,16 @@ export default function Welcome({ caminhos, caminhosCount, starts }: Props) {
                 <section className="flex flex-col gap-4 px-4 py-8 md:px-8">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                         <h2 className="font-display text-xl font-bold">
-                            Caminhos de Santiago, prontos a seguir
+                            Caminhos de Santiago e Grandes Rotas, prontos a
+                            seguir
                         </h2>
                         <Link
                             href={caminhosIndex()}
                             className="font-semibold text-forest underline dark:text-primary"
                         >
                             {caminhosCount > caminhos.length
-                                ? `Ver os ${caminhosCount} Caminhos`
-                                : 'Ver os Caminhos'}
+                                ? `Ver os ${caminhosCount}`
+                                : 'Ver todos'}
                         </Link>
                     </div>
                     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

@@ -12,8 +12,12 @@ export type CaminhoMode = {
     compostela: boolean;
 };
 
+/** Caminho de Santiago ou Grande Rota (GR). */
+export type CaminhoKind = 'santiago' | 'gr';
+
 export type CaminhoSummary = {
     slug: string;
+    kind: CaminhoKind;
     name: string;
     starts_at: string;
     ends_at: string;

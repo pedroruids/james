@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publica os Caminhos que faltam e carrega os POIs do OpenStreetMap à volta de cada um.
+# Publica os Caminhos e as Grandes Rotas que faltam e carrega os POIs do OpenStreetMap à volta de cada um.
 # Arranca em segundo plano no fim do deploy (ploi-deploy.sh) e escreve em ~/caminhos.log.
 # O que já está feito não se repete: para refazer os POIs de um Caminho, apagar
 # ~/.caminhos-pois/{slug} e fazer deploy.
@@ -14,7 +14,9 @@ mkdir -p ~/.caminhos-pois
 
 # Os mais percorridos primeiro.
 CAMINHOS="portugues-central portugues-da-costa frances ingles primitivo norte portugues-de-lisboa
-  finisterra-e-muxia via-da-prata sanabres inverno portugues-interior geira-e-arrieiros"
+  finisterra-e-muxia via-da-prata sanabres inverno portugues-interior geira-e-arrieiros
+  gr11-rota-vicentina gr50-peneda-geres gr13-via-algarviana gr22-aldeias-historicas gr45-vale-do-coa gr33-zezere
+  gr15-guadiana"
 
 publicado() {
   psql -d james -Atc "select 1 from caminhos where slug = '$1'" | grep -q 1

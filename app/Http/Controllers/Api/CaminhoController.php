@@ -10,7 +10,7 @@ use Illuminate\Http\JsonResponse;
 class CaminhoController extends Controller
 {
     /**
-     * GET /api/caminhos: os Caminhos de Santiago. `modes[].plan` é o slug da rota com as etapas.
+     * GET /api/caminhos: os Caminhos de Santiago e as Grandes Rotas (`kind`). `modes[].plan` é o slug da rota com as etapas.
      */
     public function index(CaminhoPresenter $presenter): JsonResponse
     {

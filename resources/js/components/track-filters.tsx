@@ -92,7 +92,7 @@ export function TrackFiltersForm({
                     pressed={!filters.caminhos}
                     onClick={() => onChange({ caminhos: !filters.caminhos })}
                 >
-                    Sem etapas dos Caminhos
+                    Sem etapas dos Caminhos e GR
                 </FilterToggle>
             </div>
         </div>

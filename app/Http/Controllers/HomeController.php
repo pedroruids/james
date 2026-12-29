@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CaminhoKind;
 use App\Itineraries\CaminhoPresenter;
 use App\Models\Caminho;
 use App\Models\Track;
@@ -26,9 +27,12 @@ class HomeController extends Controller
         }
 
         $published = Caminho::query()->has('plans');
+        // Uma amostra dos dois grupos: Grandes Rotas até metade, o resto Caminhos de Santiago.
+        $routes = (clone $published)->where('kind', CaminhoKind::GrandeRota)->orderBy('position')->limit(intdiv(self::CAMINHOS, 2))->get();
+        $santiago = (clone $published)->where('kind', CaminhoKind::Santiago)->orderBy('position')->limit(self::CAMINHOS - $routes->count())->get();
 
         return Inertia::render('welcome', [
-            'caminhos' => (clone $published)->orderBy('position')->limit(self::CAMINHOS)->get()
+            'caminhos' => $santiago->concat($routes)
                 ->map(fn (Caminho $c) => $caminhos->summary($c)),
             'caminhosCount' => $published->count(),
             'starts' => TrackStarts::of(TrackFilters::withoutCaminhos(Track::query()->visibleTo(null))),

@@ -97,6 +97,35 @@ class CaminhoPagesTest extends TestCase
             ->where('caminho.modes.0.compostela_km', null));
     }
 
+    public function test_a_grande_rota_is_in_its_own_group_without_pilgrim_stamps(): void
+    {
+        $this->seed(PoiCategorySeeder::class);
+        $this->caminho()->update(['kind' => 'gr', 'ends_at' => 'D']);
+        $this->poi('cafe', 41.05, 'Café');
+        $this->poi('carimbo', 41.06, 'Posto de carimbo');
+
+        $this->get(route('caminhos.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('caminhos.0.kind', 'gr')
+            ->where('caminhos.0.modes.0.compostela_km', null));
+
+        $this->get(route('caminhos.stage', ['teste', 1]))->assertInertia(fn (Assert $page) => $page
+            ->has('services', 1)
+            ->where('services.0.name', 'Café'));
+    }
+
+    public function test_a_route_only_on_foot_opens_for_who_last_chose_the_bike(): void
+    {
+        $caminho = $this->caminho();
+        $caminho->plan(TravelMode::Bike)?->delete();
+
+        $this->withSession(['caminhos.modo' => 'bicicleta'])
+            ->get(route('caminhos.show', 'teste'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('mode', 'foot')
+                ->has('plan.legs', 3)
+                ->has('caminho.modes', 1));
+    }
+
     public function test_the_mode_changes_the_stages_alerts_and_advice_and_is_remembered(): void
     {
         $caminho = $this->caminho();
