@@ -184,7 +184,7 @@ function MoreOptions({
                 {header.can_edit && (
                     <DropdownMenuItem asChild className="min-h-10">
                         <Link href={edit(slug)}>
-                            <Pencil /> Editar nome, data e trilhos
+                            <Pencil /> Editar rota
                         </Link>
                     </DropdownMenuItem>
                 )}
