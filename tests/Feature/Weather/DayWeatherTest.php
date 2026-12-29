@@ -62,6 +62,25 @@ class DayWeatherTest extends TestCase
         });
     }
 
+    public function test_next_to_the_border_the_time_is_the_one_where_you_start(): void
+    {
+        // Alcoutim e Tui: as quadrículas caem do outro lado do rio, ou mudam a meio.
+        FakeWeather::forecast(timezones: ['-7.45' => 'Europe/Madrid', '-8.65' => 'Europe/Lisbon', '-8.60' => 'Europe/Madrid']);
+        $track = fn (array $line) => Track::factory()->along($line)->create(['distance_m' => 11000, 'elevation_gain_m' => 0]);
+        $alcoutim = $track([[-7.473, 37.471, 10], [-7.52, 37.55, 10]]);
+        $tui = $track([[-8.644, 42.047, 30], [-8.60, 42.14, 30]]);
+
+        $this->weather($alcoutim, '2026-12-30')
+            ->assertJsonPath('hours.0.time', '08:00')
+            ->assertJsonPath('hours.1.time', '09:00')
+            ->assertJsonPath('hours.2.time', '10:00')
+            ->assertJsonPath('summary.sunrise', '07:58');
+        $this->weather($tui, '2026-12-30')
+            ->assertJsonPath('hours.0.time', '08:00')
+            ->assertJsonPath('hours.1.time', '09:00')
+            ->assertJsonPath('summary.sunrise', '08:58');
+    }
+
     public function test_the_forecast_is_kept_and_a_failure_is_not_repeated(): void
     {
         FakeWeather::forecast();

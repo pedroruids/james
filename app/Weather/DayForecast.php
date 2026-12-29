@@ -5,6 +5,7 @@ namespace App\Weather;
 use App\Enums\TravelMode;
 use App\Models\Track;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 /**
  * O tempo num dia de caminho: o que se apanha a cada hora, no sítio por onde se passa a
@@ -23,6 +24,10 @@ class DayForecast
 
     /** Os avisos contam entre estas horas, mesmo que se acabe mais cedo. */
     private const WINDOW = [6, 21];
+
+    private const PORTUGAL = 'Europe/Lisbon';
+
+    private const SPAIN = 'Europe/Madrid';
 
     /** O ar arrefece com a altitude (°C por metro): a quadrícula é mais alta ou mais baixa do que o trilho. */
     private const LAPSE = 0.0065;
@@ -101,7 +106,7 @@ class DayForecast
         }
 
         $first = $passage === null ? null : ($forecast[$passage->spots[0]['cell']] ?? null);
-        $timezone = $first['timezone'] ?? 'Europe/Lisbon';
+        $timezone = $first === null ? self::PORTUGAL : self::timezone($first['timezone'], $passage->spots[0]);
         $midnight = CarbonImmutable::parse($date, $timezone);
         $official = $this->warnings->between(
             $track->id,
@@ -184,7 +189,7 @@ class DayForecast
 
         return [
             'at_m' => $spot['at_m'],
-            'time' => $time->setTimezone($cell['timezone'])->format('H:i'),
+            'time' => $time->format('H:i'),
             'temp' => (int) round($hourly['temperature_2m'][$now] + $colder),
             'feels' => (int) round($hourly['apparent_temperature'][$now] + $colder),
             'code' => (int) max($hourly['weather_code'][$now], self::isThunder($hourly['weather_code'][$next] ?? 0) ? $hourly['weather_code'][$next] : 0),
@@ -277,6 +282,24 @@ class DayForecast
     private static function isThunder(int|float|null $code): bool
     {
         return $code !== null && $code >= 95;
+    }
+
+    /**
+     * A hora do sítio de onde se parte, que vale para o dia todo. Junto à fronteira a
+     * quadrícula pode cair do outro lado: decide o município do ponto de partida.
+     *
+     * @param  Spot  $spot
+     */
+    private static function timezone(string $ofCell, array $spot): string
+    {
+        if (! in_array($ofCell, [self::PORTUGAL, self::SPAIN], true)) {
+            return $ofCell;
+        }
+
+        // Folga de ~300 m: os limites estão simplificados e deixam de fora margens e praias.
+        return DB::table('municipalities')
+            ->whereRaw('ST_DWithin(geom, ST_SetSRID(ST_MakePoint(?, ?), 4326), 0.003)', [$spot['lon'], $spot['lat']])
+            ->exists() ? self::PORTUGAL : self::SPAIN;
     }
 
     private static function clock(int $timestamp, string $timezone): string

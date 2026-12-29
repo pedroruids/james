@@ -21,14 +21,16 @@ class FakeWeather
     /**
      * @param  array<string, array<string, int|float>>  $at  "2026-12-30 15:00" (UTC) => valores que mudam nessa hora
      * @param  array<string, int|float>  $always  valores que mudam em todas as horas
+     * @param  array<string, string>  $timezones  longitude pedida ("-7.45") => fuso da quadrícula
      */
-    public static function forecast(array $at = [], array $always = []): void
+    public static function forecast(array $at = [], array $always = [], array $timezones = []): void
     {
-        Http::fake(['api.open-meteo.com/*' => function (Request $request) use ($at, $always) {
+        Http::fake(['api.open-meteo.com/*' => function (Request $request) use ($at, $always, $timezones) {
             $count = count(explode(',', (string) $request['latitude']));
             $body = self::location($at, $always);
+            $cells = array_map(fn (string $lon) => [...$body, 'timezone' => $timezones[$lon] ?? 'Europe/Lisbon'], explode(',', (string) $request['longitude']));
 
-            return Http::response($count === 1 ? $body : array_fill(0, $count, $body));
+            return Http::response($count === 1 ? $cells[0] : $cells);
         }]);
     }
 
