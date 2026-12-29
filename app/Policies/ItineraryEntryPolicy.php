@@ -10,12 +10,12 @@ class ItineraryEntryPolicy
 {
     /**
      * Vê quem vê o feed da rota, ou o trilho carregado (entradas `track`). O
-     * início de uma rota é só para o dono e os convidados.
+     * início e o fim de uma rota são só para o dono e os convidados.
      */
     public function view(?User $user, ItineraryEntry $entry): bool
     {
         return $entry->itinerary_id !== null
-            ? Gate::forUser($user)->allows($entry->type === ItineraryEntry::TYPE_START ? 'viewPlan' : 'viewFeed', $entry->itinerary)
+            ? Gate::forUser($user)->allows(in_array($entry->type, ItineraryEntry::INSIDER_TYPES, true) ? 'viewPlan' : 'viewFeed', $entry->itinerary)
             : Gate::forUser($user)->allows('view', $entry->track);
     }
 

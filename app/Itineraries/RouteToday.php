@@ -35,6 +35,7 @@ class RouteToday
         $today = Carbon::parse(BookingReminders::today(), BookingReminders::TIMEZONE);
         $routes = $this->recordings->routesOf($user)
             ->has('stages')
+            ->notEndedBy($user)
             ->withTotals()
             ->with([
                 'user:id,name',

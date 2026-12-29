@@ -3,6 +3,7 @@ import {
     BedDouble,
     Bell,
     Flag,
+    FlagOff,
     Footprints,
     MessageCircle,
     Rss,
@@ -24,6 +25,7 @@ type Kind =
     | 'companion'
     | 'joined'
     | 'start'
+    | 'end'
     | 'seal'
     | 'booking';
 
@@ -39,6 +41,8 @@ type Notice = {
     excerpt: string | null;
     /** Só em `start`: quando começou a rota. */
     started_at?: string;
+    /** Só em `end`: quando a terminou. */
+    ended_at?: string;
     url: string;
     read: boolean;
     created_at: string | null;
@@ -59,6 +63,7 @@ const icons: Record<Kind, ReactNode> = {
     companion: <Footprints />,
     joined: <Users />,
     start: <Flag />,
+    end: <FlagOff />,
     seal: <SealMark />,
     booking: <BedDouble />,
 };
@@ -111,6 +116,13 @@ function sentence(n: Notice): ReactNode {
                 <>
                     {who} começou a rota {route}
                     {n.started_at && <> a {formatDateTime(n.started_at)}</>}
+                </>
+            );
+        case 'end':
+            return (
+                <>
+                    {who} terminou a rota {route}
+                    {n.ended_at && <> a {formatDateTime(n.ended_at)}</>}
                 </>
             );
         case 'seal':

@@ -1,5 +1,13 @@
 import { Form, Link, router } from '@inertiajs/react';
-import { Flag, Lock, MapPin, MessageCircle, Send, Trash2 } from 'lucide-react';
+import {
+    Flag,
+    FlagOff,
+    Lock,
+    MapPin,
+    MessageCircle,
+    Send,
+    Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 import FeedInteractionController from '@/actions/App/Http/Controllers/FeedInteractionController';
 import InputError from '@/components/input-error';
@@ -113,6 +121,13 @@ export function FeedEntry({
                 <p className="flex items-center gap-1.5 text-sm">
                     <Flag className="size-4 text-forest" />
                     Partiu a {formatDateTime(entry.started_at)}
+                </p>
+            )}
+
+            {entry.ended_at && (
+                <p className="flex items-center gap-1.5 text-sm">
+                    <FlagOff className="size-4 text-forest" />
+                    Terminou a {formatDateTime(entry.ended_at)}
                 </p>
             )}
 

@@ -24,7 +24,7 @@ export type ItineraryLeg = {
     };
 };
 
-export type EntryType = 'note' | 'poi' | 'photo' | 'track' | 'start';
+export type EntryType = 'note' | 'poi' | 'photo' | 'track' | 'start' | 'end';
 
 /** Trilho carregado que aparece no feed (entradas `track`). */
 export type FeedTrack = {
@@ -46,6 +46,8 @@ export type ItineraryEntry = {
     body: string | null;
     /** Só nas entradas `start`: quando a pessoa começou a rota. */
     started_at: string | null;
+    /** Só nas entradas `end`: quando a terminou. O motivo vem em `body`. */
+    ended_at: string | null;
     leg_id: number | null;
     leg_label: string | null;
     lat: number | null;
@@ -90,6 +92,10 @@ export type CrewMember = {
     /** Entrada do feed que diz que começou: apagá-la anula o início. */
     entry_id: number | null;
     started_at: string | null;
+    /** Entrada do feed que diz que terminou: apagá-la é continuar a rota. */
+    end_id: number | null;
+    ended_at: string | null;
+    end_reason: string | null;
 };
 
 export type ItinerarySharing = {
@@ -208,8 +214,8 @@ export type TrackPlace = {
     poi: { id: number; category: string } | null;
 };
 
-/** Antes de partir, no dia da partida ou já a caminho. */
-export type RoutePhase = 'before' | 'departure' | 'started';
+/** Antes de partir, no dia da partida, já a caminho ou terminada. */
+export type RoutePhase = 'before' | 'departure' | 'started' | 'ended';
 
 /** O que é comum a todas as partes da página de uma rota. */
 export type RouteHeaderInfo = {

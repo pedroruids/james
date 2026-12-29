@@ -80,7 +80,7 @@ class NextRoute
     }
 
     /**
-     * As rotas que a pessoa faz: as dela e aquelas em que é companheira.
+     * As rotas que a pessoa faz e ainda não terminou: as dela e aquelas em que é companheira.
      *
      * @return Builder<Itinerary>
      */
@@ -88,6 +88,7 @@ class NextRoute
     {
         return Itinerary::query()
             ->withoutOfficial()
+            ->notEndedBy($user)
             ->has('stages')
             ->where(fn (Builder $q) => $q
                 ->where('itineraries.user_id', $user->id)

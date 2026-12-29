@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
  * Entrada do feed: nota, POI ou foto de uma rota (opcionalmente com local), ou
  * um trilho carregado (`track`, sem rota, ligado ao trilho). Uma entrada `start`
  * diz que a pessoa começou a rota, e quando: é o único registo disso, por isso
- * apagá-la é anular o início.
+ * apagá-la é anular o início. Uma entrada `end` diz, da mesma maneira, que a
+ * pessoa terminou (`body` é o motivo): apagá-la é continuar a rota.
  *
  * @property int $id
  * @property int|null $itinerary_id
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\DB;
  * @property int $user_id
  * @property string $type
  * @property Carbon|null $started_at
+ * @property Carbon|null $ended_at
  * @property int|null $itinerary_track_id
  * @property string|null $title
  * @property string|null $body
@@ -43,6 +45,11 @@ class ItineraryEntry extends Model
         // Os comentários vão em cascata na base: os carimbos deles também.
         static::deleting(function (ItineraryEntry $entry) {
             Seal::query()->forEntries([$entry->id])->delete();
+
+            // Sem início também não há fim.
+            if ($entry->type === self::TYPE_START) {
+                $entry->itinerary?->endOf($entry->user)?->delete();
+            }
         });
     }
 
@@ -56,9 +63,14 @@ class ItineraryEntry extends Model
 
     public const TYPE_START = 'start';
 
+    public const TYPE_END = 'end';
+
+    /** Dizem onde a pessoa anda: só para o dono e os convidados da rota. */
+    public const INSIDER_TYPES = [self::TYPE_START, self::TYPE_END];
+
     protected function casts(): array
     {
-        return ['started_at' => 'datetime'];
+        return ['started_at' => 'datetime', 'ended_at' => 'datetime'];
     }
 
     /** Publica no feed um trilho acabado de carregar. */
@@ -148,7 +160,7 @@ class ItineraryEntry extends Model
     }
 
     /**
-     * Deixa de fora os inícios de rotas em que a pessoa não entra: dizem que ela
+     * Deixa de fora os inícios e fins de rotas em que a pessoa não entra: dizem que ela
      * está fora de casa, por isso são só para o dono e os convidados, mesmo numa
      * rota pública (como o plano dos dias).
      *
@@ -157,7 +169,7 @@ class ItineraryEntry extends Model
     public function scopeSeenBy(Builder $query, ?User $user): void
     {
         $query->where(fn (Builder $q) => $q
-            ->where('itinerary_entries.type', '!=', self::TYPE_START)
+            ->whereNotIn('itinerary_entries.type', self::INSIDER_TYPES)
             ->when($user, fn (Builder $q, User $user) => $q
                 ->orWhereIn('itinerary_entries.itinerary_id', Itinerary::query()->select('id')->where('user_id', $user->id))
                 ->orWhereIn('itinerary_entries.itinerary_id', ItineraryMember::query()->select('itinerary_id')->where('user_id', $user->id))));

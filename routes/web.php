@@ -9,6 +9,7 @@ use App\Http\Controllers\FeedController;
 use App\Http\Controllers\FeedInteractionController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ItineraryController;
+use App\Http\Controllers\ItineraryEndController;
 use App\Http\Controllers\ItineraryEntryController;
 use App\Http\Controllers\ItineraryExtensionController;
 use App\Http\Controllers\ItineraryLegController;
@@ -146,6 +147,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('rotas/{itinerary}/comecar', [ItineraryStartController::class, 'store'])
         ->middleware('throttle:30,1')
         ->name('itineraries.start');
+    Route::post('rotas/{itinerary}/terminar', [ItineraryEndController::class, 'store'])
+        ->middleware('throttle:30,1')
+        ->name('itineraries.end');
 
     // Partilha: convidados, links de convite e chave do link.
     Route::scopeBindings()->group(function () {

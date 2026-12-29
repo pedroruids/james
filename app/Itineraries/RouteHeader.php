@@ -23,6 +23,9 @@ class RouteHeader
     /** Já começou: publicar no feed. */
     public const STARTED = 'started';
 
+    /** Terminou, no último dia ou antes: nada em destaque. */
+    public const ENDED = 'ended';
+
     /**
      * @return array{phase: string, can_edit: bool, can_plan: bool, has_people: bool, feed_places: list<array{leg_id: int|null, poi_id: int|null}>}
      */
@@ -48,13 +51,13 @@ class RouteHeader
             return self::BEFORE;
         }
 
-        $started = $itinerary->entries()
-            ->where('type', ItineraryEntry::TYPE_START)
+        $marks = $itinerary->entries()
+            ->whereIn('type', ItineraryEntry::INSIDER_TYPES)
             ->where('user_id', $user->id)
-            ->exists();
+            ->pluck('type');
 
-        if ($started) {
-            return self::STARTED;
+        if ($marks->isNotEmpty()) {
+            return $marks->contains(ItineraryEntry::TYPE_END) ? self::ENDED : self::STARTED;
         }
 
         if ($itinerary->starts_on === null || $days === 0) {

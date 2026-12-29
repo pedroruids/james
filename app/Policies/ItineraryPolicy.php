@@ -47,7 +47,7 @@ class ItineraryPolicy
         return $itinerary->isOwnedBy($user) || ($itinerary->roleOf($user)?->canPost() ?? false);
     }
 
-    /** Dizer que começou a rota: o dono e os companheiros. Os planos oficiais dos Caminhos copiam-se primeiro. */
+    /** Dizer que começou ou terminou a rota: o dono e os companheiros. Os planos oficiais dos Caminhos copiam-se primeiro. */
     public function start(User $user, Itinerary $itinerary): bool
     {
         return $itinerary->caminho_id === null

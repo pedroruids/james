@@ -11,7 +11,7 @@ use Illuminate\Notifications\Notification;
 /**
  * Aviso no james: alguém publicou no feed de uma rota, comentou uma entrada
  * (de uma rota ou de um trilho carregado, e aí vem `track` em vez de `itinerary`),
- * convidou-nos para acompanhar ou fazer uma rota, começou-a ou entrou numa rota nossa por um link de convite. Fica só na base de dados (página /avisos).
+ * convidou-nos para acompanhar ou fazer uma rota, começou-a, terminou-a ou entrou numa rota nossa por um link de convite. Fica só na base de dados (página /avisos).
  */
 class FeedActivity extends Notification
 {
@@ -28,6 +28,8 @@ class FeedActivity extends Notification
 
     public const START = 'start';
 
+    public const END = 'end';
+
     public function __construct(
         public readonly string $kind,
         public readonly User $actor,
@@ -36,6 +38,7 @@ class FeedActivity extends Notification
         public readonly ?string $excerpt = null,
         public readonly ?Track $track = null,
         public readonly ?CarbonInterface $startedAt = null,
+        public readonly ?CarbonInterface $endedAt = null,
     ) {}
 
     /**
@@ -59,6 +62,7 @@ class FeedActivity extends Notification
             'title' => $this->title,
             'excerpt' => $this->excerpt,
             ...($this->startedAt ? ['started_at' => $this->startedAt->toIso8601String()] : []),
+            ...($this->endedAt ? ['ended_at' => $this->endedAt->toIso8601String()] : []),
         ];
     }
 }

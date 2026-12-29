@@ -101,7 +101,7 @@ export default function ItineraryShow({
 }: Props) {
     const { url, props } = usePage();
     const { auth } = props;
-    const { tab, starting } = readRouteTab(url);
+    const { tab, action } = readRouteTab(url);
     const [draftPoint, setDraftPoint] = useState<Point | null>(null);
     const [selectedId, setSelectedId] = useState<number | null>(
         itinerary.legs[0]?.id ?? null,
@@ -396,12 +396,12 @@ export default function ItineraryShow({
 
                         {tab === 'pessoas' && crew && auth.user && (
                             <RouteCrew
-                                key={String(starting)}
+                                key={action}
                                 slug={itinerary.slug}
                                 crew={crew}
                                 userId={auth.user.id}
                                 canStart={canStart && totals.stages > 0}
-                                starting={starting}
+                                action={action}
                             />
                         )}
 

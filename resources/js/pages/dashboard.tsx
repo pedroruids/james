@@ -295,6 +295,14 @@ function NextRouteCard({ route }: { route: NextRoute }) {
                             Abrir a rota
                         </Link>
                     </Button>
+                    {route.phase === 'started' && (
+                        <Link
+                            href={routeUrl(route.slug, 'pessoas', 'end')}
+                            className="flex min-h-11 items-center px-2 underline"
+                        >
+                            Terminar a rota
+                        </Link>
+                    )}
                 </div>
             </div>
             <div className="h-44 bg-secondary md:h-auto md:min-h-64 md:w-2/5">
@@ -310,7 +318,7 @@ function NextStep({ route }: { route: NextRoute }) {
             ? {
                   icon: Flag,
                   label: 'Começar a rota',
-                  href: routeUrl(route.slug, 'pessoas', true),
+                  href: routeUrl(route.slug, 'pessoas', 'start'),
               }
             : route.phase === 'started'
               ? {
