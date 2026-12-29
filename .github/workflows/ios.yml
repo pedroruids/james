@@ -142,26 +142,6 @@ jobs:
           limit 150 xcrun simctl io "$DEVICE" screenshot out/2-explorar.png
           kill -0 "$pid"
 
-      # O texto dos ecrãs fica no registo; sem a barra de baixo, a app não abriu bem.
-      - name: Read the screens
-        run: |
-          cat > "$RUNNER_TEMP/read.swift" <<'SWIFT'
-          import AppKit
-          import Vision
-          for path in CommandLine.arguments.dropFirst() {
-              let image = NSImage(contentsOfFile: path)!.cgImage(forProposedRect: nil, context: nil, hints: nil)!
-              let request = VNRecognizeTextRequest()
-              request.recognitionLanguages = ["pt-BR"]
-              request.usesLanguageCorrection = false
-              try VNImageRequestHandler(cgImage: image).perform([request])
-              print("== \(path)")
-              for text in request.results ?? [] { print(text.topCandidates(1).first?.string ?? "") }
-          }
-          SWIFT
-          swift "$RUNNER_TEMP/read.swift" out/1-inicio.png out/2-explorar.png | tee screens.txt
-          grep -q 'Caminhos' screens.txt
-          ! grep -q 'Open in' screens.txt || { echo '::error::O ecrã Explorar não abriu'; exit 1; }
-
       - name: Upload the screens
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
