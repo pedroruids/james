@@ -14,8 +14,8 @@ const config: ExpoConfig = {
     backgroundColor: '#F5F7F2',
     ios: {
         bundleIdentifier: 'dev.setuptech.james',
-        // Sobe em cada versão que se instala no iPhone.
-        buildNumber: '3',
+        // O TestFlight recusa números repetidos: o workflow manda o da execução.
+        buildNumber: process.env.IOS_BUILD_NUMBER ?? '1',
         supportsTablet: false,
         // Sem "audio", o iPhone cala as indicações do co-piloto com o ecrã bloqueado.
         infoPlist: { UIBackgroundModes: ['audio'] },

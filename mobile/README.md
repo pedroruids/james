@@ -25,6 +25,10 @@ Depois de instalada uma vez, basta `npm start` e abrir a app no telemóvel.
 O workflow `ios` (`.github/workflows/ios.yml`) compila a app num Mac do GitHub, abre-a no simulador e deixa nos ficheiros da execução
 um `.ipa` por assinar (`james-iphoneos`). Quem o instala assina-o com a sua conta Apple; com uma conta gratuita, deixa de abrir ao fim de 7 dias.
 
+Para o TestFlight, corre-se à mão o workflow `testflight`. Precisa da app criada no App Store Connect (`dev.setuptech.james`) e destes segredos
+do repositório: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` e `ASC_KEY_P8` (o texto do ficheiro `.p8` de uma chave com o papel Admin,
+que a Apple exige para assinar sem certificados guardados aqui).
+
 ## Verificar
 
 ```bash

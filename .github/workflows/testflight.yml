@@ -1,0 +1,86 @@
+name: testflight
+
+# Compila, assina e envia a app para o TestFlight. Só corre à mão: usa a conta Apple.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+
+jobs:
+  upload:
+    runs-on: xcode-27
+    timeout-minutes: 90
+
+    defaults:
+      run:
+        working-directory: mobile
+
+    env:
+      EXPO_NO_TELEMETRY: 1
+      IOS_BUILD_NUMBER: ${{ github.run_number }}
+
+    steps:
+      - name: Check secrets
+        working-directory: .
+        run: |
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            [ -n "${!name}" ] || { echo "::error::Falta o segredo $name"; exit 1; }
+          done
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Xcode project
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Install pods
+        run: pod install
+        working-directory: mobile/ios
+
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive -workspace ios/james.xcworkspace -scheme james -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/james.xcarchive \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO 2>&1 | tee xcodebuild.log | grep -E '(error|fatal error):|^\*\* ' \
+            || { tail -n 80 xcodebuild.log; exit 1; }
+
+      # A assinatura é feita aqui, com um certificado que a Apple guarda.
+      - name: Sign and upload
+        run: |
+          key="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$ASC_KEY_P8" > "$key")
+          plist="$RUNNER_TEMP/export.plist"
+          plutil -create xml1 "$plist"
+          plutil -insert method -string app-store-connect "$plist"
+          plutil -insert destination -string upload "$plist"
+          plutil -insert signingStyle -string automatic "$plist"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" "$plist"
+          xcodebuild -exportArchive -archivePath build/james.xcarchive -exportPath build/export -exportOptionsPlist "$plist" \
+            -allowProvisioningUpdates -authenticationKeyPath "$key" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
