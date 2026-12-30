@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Notifications\BookingReminder;
 use App\Notifications\FeedActivity;
 use App\Notifications\SealReceived;
+use App\Notifications\WeatherAlert;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
@@ -13,7 +14,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Avisos: atividade no feed das rotas, convites, carimbos e lembretes para reservar.
+ * Avisos: atividade no feed das rotas, convites, carimbos, lembretes para reservar e mau tempo.
  */
 class NotificationController extends Controller
 {
@@ -66,6 +67,7 @@ class NotificationController extends Controller
         }
 
         return match ($data['kind'] ?? null) {
+            WeatherAlert::KIND => URL::route('itineraries.show', array_filter(['itinerary' => $slug, 'dia' => $data['day'] ?? null])),
             BookingReminder::KIND => URL::route('itineraries.plan', array_filter(['itinerary' => $slug, 'dia' => $data['day'] ?? null])),
             FeedActivity::ENTRY, FeedActivity::COMMENT => URL::route('feed', ['rota' => $slug]),
             default => URL::route('itineraries.show', $slug),

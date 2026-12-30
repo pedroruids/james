@@ -14,6 +14,7 @@ import { RoutePlan } from '@/components/route-plan';
 import { SealButton } from '@/components/seal-button';
 import { Choice, Sheet } from '@/components/sheet';
 import { BackButton, Button, Card, IconButton, Label, Notice, OfflineBanner, Segmented, Text, Title, Touch } from '@/components/ui';
+import { DayWeatherView, WeatherLine } from '@/components/weather';
 import { api, errorMessage } from '@/lib/api';
 import { API_URL } from '@/lib/config';
 import { EMPTY_DRAFT, isEmpty, type Draft } from '@/lib/draft';
@@ -24,8 +25,9 @@ import { dateOfDay, departure, progress, stagesOf } from '@/lib/route-day';
 import { useSession } from '@/lib/session';
 import { shareLink } from '@/lib/share';
 import { colors, poiTabs } from '@/lib/theme';
-import type { DoneLeg, ItineraryDetail, Leg, PoiGroup } from '@/lib/types';
+import type { DayWeather, DoneLeg, ItineraryDetail, Leg, PoiGroup } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
+import { useRouteWeather } from '@/lib/use-route-weather';
 import { queueEntry, useOutbox } from '@/recording/outbox';
 import { useRecorder } from '@/recording/recorder';
 import { syncPending } from '@/recording/sync';
@@ -40,6 +42,7 @@ export default function RouteScreen() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
     const { data, error, stale, reload, setData } = useApi<ItineraryDetail>(`itineraries/${encodeURIComponent(slug)}`);
+    const weather = useRouteWeather(data ? slug : null);
     const { user } = useSession();
     const recording = useRecorder().activity !== null;
     const [tab, setTab] = useState<Tab>(TABS.find((t) => t === asked) ?? 'legs');
@@ -79,6 +82,7 @@ export default function RouteScreen() {
     const status = progress(data, user?.id);
     const today = meta.can_start && !status.finished && !status.ended ? stagesOf(data).find((l) => l.day === status.day) : undefined;
     const from = departure(data, user?.id);
+    const weatherOf = (leg: Leg) => weather.data?.days.find((d) => d.leg_id === leg.id);
     const doneOf = (leg: Leg) => meta.done.find((d) => d.leg_id === leg.id && d.done);
     // Sem dia marcado, o menu serve o próximo por fazer.
     const forDevice = pickedLeg ?? today ?? legs[0];
@@ -149,14 +153,16 @@ export default function RouteScreen() {
                                         <Text size={17} weight="bold">{today.name}</Text>
                                         <Text size={14} color={colors.muted}>{km(today.track.distance_m)} · {climb(today.track.elevation_gain_m)}</Text>
                                     </View>
+                                    <DayWeatherView weather={weatherOf(today)} stale={weather.stale} />
                                     <Button title={recording ? 'Voltar à gravação' : `Começar o dia ${today.day}`} kind="go" onPress={() => begin(today)} />
                                     {status.started && <Button title="Já fiz, juntar o GPX" icon="file" kind="outline" small onPress={() => addFile(today)} />}
                                 </Card>
                             )}
                             {itinerary.description && <Text color={colors.text} style={{ lineHeight: 22 }}>{itinerary.description}</Text>}
                             {legs.map((leg) => (
-                                <LegRow key={leg.id} leg={leg} done={doneOf(leg)} date={dateOfDay(from, leg.day)} selected={leg.id === picked}
+                                <LegRow key={leg.id} leg={leg} done={doneOf(leg)} date={dateOfDay(from, leg.day)} selected={leg.id === picked} weather={doneOf(leg) ? undefined : weatherOf(leg)}
                                     onPress={() => setPicked(leg.id === picked ? null : leg.id)}>
+                                    {!doneOf(leg) && <DayWeatherView weather={weatherOf(leg)} stale={weather.stale} />}
                                     <Along groups={Array.isArray(itinerary.poi_groups) ? undefined : itinerary.poi_groups[leg.id]} />
                                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                                         {leg.id !== today?.id && !doneOf(leg) && (
@@ -315,8 +321,8 @@ function Along({ groups }: { groups: Partial<Record<PoiGroup, number>> | undefin
     );
 }
 
-function LegRow({ leg, done, date, selected, onPress, children }: {
-    leg: Leg; done: DoneLeg | undefined; date: Date | null; selected: boolean; onPress: () => void; children: React.ReactNode;
+function LegRow({ leg, done, date, weather, selected, onPress, children }: {
+    leg: Leg; done: DoneLeg | undefined; date: Date | null; weather: DayWeather | undefined; selected: boolean; onPress: () => void; children: React.ReactNode;
 }) {
     const optional = leg.kind === 'optional';
     const badge = done ? colors.forest : optional ? '#F8E6DA' : colors.chip;
@@ -336,6 +342,7 @@ function LegRow({ leg, done, date, selected, onPress, children }: {
                             done ? 'feito' : date ? dayOf(date) : null, climb(leg.track.elevation_gain_m),
                         ].filter(Boolean).join(' · ')}
                     </Text>
+                    <WeatherLine weather={weather} />
                 </View>
                 <Text size={14} weight="bold">{km(done?.distance_m ?? leg.track.distance_m)}</Text>
             </Touch>

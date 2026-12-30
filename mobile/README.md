@@ -49,6 +49,9 @@ npm test
   `outbox.ts`: publicações, fotos e inícios por enviar.
 - `src/lib/use-api.ts`: mostra a última resposta guardada enquanto pede a nova, e fica com ela se não houver rede.
 
+- `src/components/weather.tsx`: previsão, avisos e vento de cada dia, em Início, na rota e no trilho. Os textos e ícones (`src/lib/weather.ts`)
+  são os do site; mudar um obriga a rever o outro.
+
 ## Limites conhecidos
 
 - O trilho a seguir e os sítios à volta ficam no telemóvel; o fundo do mapa precisa de rede.

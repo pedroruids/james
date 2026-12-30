@@ -6,3 +6,4 @@ export type * from './tracks';
 export type * from './itineraries';
 export type * from './pois';
 export type * from './seals';
+export type * from './weather';

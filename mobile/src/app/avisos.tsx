@@ -52,7 +52,9 @@ export default function Notifications() {
                         <Avatar name={item.actor.name} />
                         <View style={{ flex: 1, gap: 2 }}>
                             <Text style={{ lineHeight: 21 }}><Text weight="bold">{item.actor.name}</Text> {action(item)}</Text>
-                            {item.excerpt && <Text size={14} color={colors.text} numberOfLines={2}>“{item.excerpt}”</Text>}
+                            {item.excerpt && (
+                                <Text size={14} color={colors.text} numberOfLines={item.alerts ? 4 : 2}>{item.alerts ? item.excerpt : `“${item.excerpt}”`}</Text>
+                            )}
                             <Text size={13} color={colors.muted}>
                                 {[item.itinerary?.name ?? item.track?.name, ago(item.created_at)].filter(Boolean).join(' · ')}
                             </Text>
@@ -69,6 +71,9 @@ function action(n: Notification): string {
 
     switch (n.kind) {
         case 'entry':
+            if (n.alerts) {
+                return `avisa: ${n.title}`;
+            }
             if (n.ended_at) {
                 return `terminou a rota a ${moment(n.ended_at)}`;
             }

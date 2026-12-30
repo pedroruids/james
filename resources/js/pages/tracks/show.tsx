@@ -10,6 +10,7 @@ import { SealButton } from '@/components/seal-button';
 import { ElevationProfile } from '@/components/elevation-profile';
 import { TrackMap } from '@/components/track-map';
 import { TrackStats } from '@/components/track-stats';
+import { TrackWeather } from '@/components/weather/track-weather';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePlaceFinder } from '@/hooks/use-place-finder';
@@ -288,6 +289,8 @@ export default function TrackShow({
                         <ElevationProfile geometry={track.geometry} />
                     </section>
                 )}
+
+                <TrackWeather trackId={track.id} />
 
                 {segments.length > 0 && (
                     <section className="rounded-xl border p-4">

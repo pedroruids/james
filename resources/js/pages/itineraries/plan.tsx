@@ -22,6 +22,9 @@ import { RouteHeader } from '@/components/route-header';
 import { AddStages, RemoveStage } from '@/components/route-stages';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { WeatherAlerts } from '@/components/weather/weather-alerts';
+import { WeatherBadge } from '@/components/weather/weather-badge';
+import { useRouteWeather } from '@/hooks/use-weather';
 import { formatDistance, formatElevation } from '@/lib/format';
 import { poiGroups, stageDate } from '@/lib/itinerary';
 import { readMapLink } from '@/lib/map-link';
@@ -35,7 +38,7 @@ import {
 } from '@/lib/stops';
 import { cn } from '@/lib/utils';
 import { library } from '@/routes';
-import { plan, show } from '@/routes/itineraries';
+import { plan, show, weather as routeWeather } from '@/routes/itineraries';
 import { create as proposePoi, show as showPoi } from '@/routes/pois';
 import type {
     Itinerary,
@@ -95,6 +98,12 @@ export default function ItineraryPlan({
     const mapLegs = useMemo(
         () => (adding ? [...legs, adding] : legs),
         [legs, adding],
+    );
+
+    const days = useRouteWeather(
+        itinerary.starts_on || header.phase === 'started'
+            ? routeWeather.url(itinerary.slug)
+            : null,
     );
 
     const dayStops = stops.filter((s) => s.leg_id === leg.id);
@@ -213,6 +222,9 @@ export default function ItineraryPlan({
                         {legs.map((l) => {
                             const mine = stops.filter((s) => s.leg_id === l.id);
                             const open = l.id === leg.id;
+                            const weather = days?.find(
+                                (d) => d.leg_id === l.id,
+                            );
 
                             return (
                                 <li
@@ -252,11 +264,15 @@ export default function ItineraryPlan({
                                                     l.track.elevation_gain_m,
                                                 )}
                                             </span>
+                                            <WeatherBadge weather={weather} />
                                         </span>
                                         <DayDots stops={mine} />
                                     </button>
                                     {open && (
                                         <div className="flex flex-col gap-3 px-3 pb-3">
+                                            <WeatherAlerts
+                                                alerts={weather?.alerts ?? []}
+                                            />
                                             {mine.length === 0 && (
                                                 <p className="px-1 text-sm text-muted-foreground">
                                                     {canEdit
@@ -497,7 +513,8 @@ function StartDate({ itinerary }: { itinerary: ItinerarySummary }) {
             }}
         >
             <label htmlFor="starts_on">
-                Quando partes? Com a data, dizemos-te o dia de cada noite.
+                Quando partes? Com a data, dizemos-te o dia de cada noite e o
+                tempo que vai estar.
             </label>
             <Input
                 id="starts_on"

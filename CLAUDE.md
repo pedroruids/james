@@ -82,6 +82,13 @@
   em `itinerary_entry_comments`/`itinerary_entry_likes` (`FeedInteractionController`, gate `interact` = vê o feed).
 - Avisos: notificações Laravel na base (`App\Notifications\FeedActivity`: entry|comment|invite|companion|joined|start|end), decididas em
   `App\Itineraries\FeedNotifier` (quem fez a ação nunca é avisado). Página `/avisos`; prop partilhada `unreadNotifications`.
+- Meteorologia (`app/Weather`): `DayForecast` dá o tempo de um dia (hora a hora no sítio por onde se passa, avisos, vento para bicicleta) e `RouteWeather` o de cada dia de uma rota (datas em
+  `StageDates`). As páginas pedem-no à parte (`tracks.weather`, `itineraries.weather`, `hooks/use-weather.ts`), nunca nas props. Só `OpenMeteo` fala com o Open-Meteo: guarda as respostas, conta o
+  limite diário, para 5 minutos depois de uma falha e só manda coordenadas arredondadas a 0,05 graus. Avisos oficiais em `weather_warnings` (`OfficialWarnings`: IPMA por distrito, risco de incêndio
+  por município e AEMET por polígono, com `municipalities`; os marítimos ficam de fora); sem aviso oficial valem os limites do `DayForecast`. Comandos agendados: `james:avisos-tempo`, `james:tempo-vespera`
+  (aviso `weather` na véspera, uma vez por dia; na API vai como `entry` com `alerts`) e `james:clima` ("Quando ir" nos Caminhos, aos poucos de noite). Na app, `POST /api/weather/rain` (`RainAhead`,
+  `mobile/src/lib/rain.ts`); o tempo de cada dia vem de `GET /api/tracks/{id}/weather` e `/api/itineraries/{slug}/weather`
+  (`mobile/src/components/weather.tsx`, textos e ícones em `lib/weather.ts`, iguais aos do site). Mostrar sempre a fonte. O Open-Meteo grátis e o IPMA são só para uso sem fins lucrativos. Testes com `tests/Support/FakeWeather.php`.
 - Carimbos (o "gosto" do james): tabela `seals` polimórfica (morph map `entry`, `comment`, `itinerary`, `track`), trait `HasSeals`
   (`withSeals($user)`, `toggleSeal`, `sealSummary`), `SealController` e ability `seal` nas policies (não se carimba o que é seu).
   Aviso `App\Notifications\SealReceived` (kind `seal`). Frontend: `components/seal-button.tsx`. Não confundir com `pois.stamps`.

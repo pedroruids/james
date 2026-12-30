@@ -18,8 +18,11 @@ import { RatingsSection } from '@/components/ratings-section';
 import { SealButton } from '@/components/seal-button';
 import SealController from '@/actions/App/Http/Controllers/SealController';
 import { Button } from '@/components/ui/button';
+import { DayWeather } from '@/components/weather/day-weather';
+import { WeatherBadge } from '@/components/weather/weather-badge';
 import { usePlaceFinder } from '@/hooks/use-place-finder';
 import type { ListedPlace } from '@/hooks/use-place-finder';
+import { useRouteWeather } from '@/hooks/use-weather';
 import { formatDistance, formatElevation } from '@/lib/format';
 import {
     entryStyles,
@@ -31,8 +34,9 @@ import {
 import { readRouteTab } from '@/lib/route-tabs';
 import { stopKinds } from '@/lib/stops';
 import { cn } from '@/lib/utils';
+import { longDate } from '@/lib/weather';
 import { explore, library } from '@/routes';
-import { edit, show } from '@/routes/itineraries';
+import { edit, show, weather as routeWeather } from '@/routes/itineraries';
 import {
     nearby as nearbyPlaces,
     search as searchPlaces,
@@ -54,6 +58,7 @@ import type {
     RatingSummary,
     RouteHeaderInfo,
     SealSummary,
+    StageWeather,
 } from '@/types';
 
 type Props = {
@@ -103,9 +108,19 @@ export default function ItineraryShow({
     const { auth } = props;
     const { tab, action } = readRouteTab(url);
     const [draftPoint, setDraftPoint] = useState<Point | null>(null);
-    const [selectedId, setSelectedId] = useState<number | null>(
-        itinerary.legs[0]?.id ?? null,
+    const [selectedId, setSelectedId] = useState<number | null>(() => {
+        // Um aviso do tempo abre a rota no dia a que diz respeito.
+        const day = Number(new URLSearchParams(url.split('?')[1]).get('dia'));
+
+        return (itinerary.legs.find((l) => l.day === day) ?? itinerary.legs[0])
+            ?.id;
+    });
+    const days = useRouteWeather(
+        itinerary.starts_on || header.phase === 'started'
+            ? routeWeather.url(itinerary.slug)
+            : null,
     );
+    const weatherOf = (legId: number) => days?.find((d) => d.leg_id === legId);
     const selected =
         itinerary.legs.find((leg) => leg.id === selectedId) ?? null;
 
@@ -225,6 +240,7 @@ export default function ItineraryShow({
                                             <StageButton
                                                 leg={stage}
                                                 startsOn={itinerary.starts_on}
+                                                weather={weatherOf(stage.id)}
                                                 selected={
                                                     stage.id === selectedId
                                                 }
@@ -232,6 +248,13 @@ export default function ItineraryShow({
                                                     setSelectedId(stage.id)
                                                 }
                                             />
+                                            {stage.id === selectedId && (
+                                                <StageWeatherPanel
+                                                    weather={weatherOf(
+                                                        stage.id,
+                                                    )}
+                                                />
+                                            )}
                                             {canEdit &&
                                                 stage.id === selectedId && (
                                                     <RemoveStage
@@ -566,14 +589,37 @@ function listPlaces(
     ];
 }
 
+/** O tempo hora a hora no dia escolhido; aberto se houver avisos. */
+function StageWeatherPanel({ weather }: { weather?: StageWeather }) {
+    if (!weather || weather.status === 'past') {
+        return null;
+    }
+
+    return (
+        <details
+            open={weather.alerts.length > 0}
+            className="rounded-2xl border bg-card px-4 py-3"
+        >
+            <summary className="cursor-pointer font-semibold">
+                O tempo, {longDate(weather.date)}
+            </summary>
+            <div className="mt-3">
+                <DayWeather weather={weather} />
+            </div>
+        </details>
+    );
+}
+
 function StageButton({
     leg,
     startsOn = null,
+    weather,
     selected,
     onClick,
 }: {
     leg: ItineraryLeg;
     startsOn?: string | null;
+    weather?: StageWeather;
     selected: boolean;
     onClick: () => void;
 }) {
@@ -613,6 +659,7 @@ function StageButton({
                         ` · alternativa ao ${leg.alternative_to_label}`}{' '}
                     · ↑ {formatElevation(leg.track.elevation_gain_m)}
                 </span>
+                <WeatherBadge weather={weather} />
             </span>
             <span className="shrink-0 font-display text-lg font-bold">
                 {formatDistance(leg.track.distance_m)}
