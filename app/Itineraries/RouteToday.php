@@ -20,7 +20,7 @@ class RouteToday
     public const UPCOMING = 'upcoming';
 
     /** Dias de folga (descansos) antes de dar por acabada uma rota sem gravações. */
-    private const GRACE_DAYS = 3;
+    public const GRACE_DAYS = 3;
 
     public function __construct(
         private readonly RouteRecordings $recordings,

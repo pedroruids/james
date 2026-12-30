@@ -5,6 +5,7 @@ namespace Tests\Feature\Weather;
 use App\Enums\ActivityType;
 use App\Enums\MemberRole;
 use App\Models\Itinerary;
+use App\Models\ItineraryRecording;
 use App\Models\Track;
 use App\Models\User;
 use App\Weather\EveningBefore;
@@ -179,6 +180,42 @@ class DayWeatherTest extends TestCase
             ->assertJsonPath('days.2.status', 'later');
 
         $this->getJson(route('itineraries.weather', $this->route([], 1)))->assertJsonPath('days', []);
+    }
+
+    public function test_after_a_rest_the_next_day_is_today(): void
+    {
+        FakeWeather::forecast();
+        $route = $this->route(['starts_on' => '2026-12-26'], 3);
+        $made = Track::factory()->for($route->user)->create(['distance_m' => 10007, 'started_at' => '2026-12-26 09:00:00']);
+        ItineraryRecording::query()->forceCreate([
+            'itinerary_id' => $route->id, 'itinerary_track_id' => $route->stages()->firstOrFail()->id, 'track_id' => $made->id,
+        ]);
+        $dates = fn () => array_column($this->actingAs($route->user)->getJson(route('itineraries.weather', $route))->json('days'), 'date');
+
+        $this->assertSame(['2026-12-26', '2026-12-29', '2026-12-30'], $dates());
+
+        // Dias depois do fim, a rota já não está a decorrer.
+        Carbon::setTestNow('2027-01-10 12:00:00');
+        $this->assertSame(['2026-12-26', '2026-12-27', '2026-12-28'], $dates());
+    }
+
+    public function test_the_app_gets_the_same_weather(): void
+    {
+        FakeWeather::forecast();
+        $track = $this->north();
+        $route = $this->route(['starts_on' => '2026-12-30'], 2);
+        $private = Itinerary::factory()->private()->create(['starts_on' => '2026-12-30']);
+
+        $this->getJson("/api/tracks/{$track->id}/weather?dia=2026-12-30&hora=9")
+            ->assertOk()
+            ->assertJsonPath('summary.hour', 9);
+        $this->getJson("/api/itineraries/{$route->slug}/weather")
+            ->assertOk()
+            ->assertJsonCount(2, 'days')
+            ->assertJsonPath('days.1.date', '2026-12-31');
+        $this->getJson("/api/itineraries/{$private->slug}/weather")->assertForbidden();
+        Sanctum::actingAs($private->user);
+        $this->getJson("/api/itineraries/{$private->slug}/weather")->assertOk();
     }
 
     public function test_the_eve_warns_once_whoever_does_the_route(): void
