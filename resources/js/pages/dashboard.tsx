@@ -14,13 +14,20 @@ import { FeedEntry } from '@/components/feed-entry';
 import { LegsMap } from '@/components/legs-map';
 import { ListRow, RowIcon } from '@/components/list-row';
 import { Button } from '@/components/ui/button';
+import { WeatherAlerts } from '@/components/weather/weather-alerts';
+import { WeatherBadge } from '@/components/weather/weather-badge';
+import { useRouteWeather } from '@/hooks/use-weather';
 import { formatDistance, formatElevation } from '@/lib/format';
 import { stageDate } from '@/lib/itinerary';
 import { routeUrl } from '@/lib/route-tabs';
 import { cn } from '@/lib/utils';
+import { daysUntil, longDate } from '@/lib/weather';
 import { create, dashboard, explore, feed, library } from '@/routes';
 import { index as moderationIndex } from '@/routes/admin/pois';
-import { show as showItinerary } from '@/routes/itineraries';
+import {
+    show as showItinerary,
+    weather as routeWeather,
+} from '@/routes/itineraries';
 import { show as showTrack } from '@/routes/tracks';
 import type {
     DashboardFeedEntry,
@@ -106,6 +113,7 @@ export default function Dashboard({
                 )}
 
                 {next ? <NextRouteCard route={next} /> : <Welcome />}
+                {next && <NextDays route={next} />}
 
                 <div className="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
                     <section className="flex flex-col gap-3">
@@ -308,6 +316,51 @@ function NextRouteCard({ route }: { route: NextRoute }) {
             <div className="h-44 bg-secondary md:h-auto md:min-h-64 md:w-2/5">
                 <LegsMap legs={route.legs} static className="h-full w-full" />
             </div>
+        </section>
+    );
+}
+
+/** O tempo dos próximos dias da rota, e os avisos do primeiro deles. */
+function NextDays({ route }: { route: NextRoute }) {
+    const days = useRouteWeather(
+        route.starts_on || route.phase === 'started'
+            ? routeWeather.url(route.slug)
+            : null,
+    )
+        ?.filter((d) => d.summary !== null || d.alerts.length > 0)
+        .slice(0, 3);
+
+    if (!days || days.length === 0) {
+        return null;
+    }
+
+    const [first] = days;
+
+    return (
+        <section className="flex flex-col gap-3">
+            <h2 className="font-display text-xl font-bold">
+                O tempo na tua rota
+            </h2>
+            {daysUntil(first.date) <= 2 && (
+                <WeatherAlerts alerts={first.alerts} />
+            )}
+            <ul className="grid gap-2 sm:grid-cols-3">
+                {days.map((day) => (
+                    <li key={day.leg_id}>
+                        <Link
+                            href={showItinerary(route.slug, {
+                                query: { dia: day.day },
+                            })}
+                            className="block h-full rounded-2xl border bg-card px-4 py-3 hover:border-forest"
+                        >
+                            <span className="block font-semibold">
+                                Dia {day.day}, {longDate(day.date)}
+                            </span>
+                            <WeatherBadge weather={day} />
+                        </Link>
+                    </li>
+                ))}
+            </ul>
         </section>
     );
 }

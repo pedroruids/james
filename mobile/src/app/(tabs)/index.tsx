@@ -8,12 +8,14 @@ import { EntryCard } from '@/components/entry-card';
 import { ListFooter } from '@/components/list-footer';
 import { Choice } from '@/components/sheet';
 import { Button, Label, Notice, OfflineBanner, Segmented, Text, Title } from '@/components/ui';
+import { WeatherLine } from '@/components/weather';
 import { climb, dayOf, km, plural, wholeKm } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { colors } from '@/lib/theme';
 import type { Entry, NextRoute } from '@/lib/types';
 import { usePages } from '@/lib/use-api';
 import { useNextRoute } from '@/lib/use-next-route';
+import { useRouteWeather } from '@/lib/use-route-weather';
 import { useRecorder } from '@/recording/recorder';
 
 export default function Home() {
@@ -105,6 +107,7 @@ function Hero({ next }: { next: NextRoute | null }) {
         return (
             <HeroCard label={`${next.done_today ? 'Amanhã' : 'Hoje'}, dia ${day} de ${days}`} title={leg.name}
                 text={[km(leg.distance_m), climb(leg.elevation_gain_m), next.sleep ? `dormes em ${next.sleep}` : null].filter(Boolean).join(' · ')}>
+                <HeroWeather next={next} />
                 <Button title={next.done_today ? `Ver o dia ${day}` : `Começar o dia ${day}`} kind="go"
                     onPress={() => (next.done_today ? open() : router.push({ pathname: '/preparar', params: { rota: itinerary.slug, dia: String(leg.id) } }))} />
                 <Button title="Abrir a rota" kind="outline" onPress={open} />
@@ -117,6 +120,7 @@ function Hero({ next }: { next: NextRoute | null }) {
             [itinerary.starts_on ? dayOf(new Date(`${itinerary.starts_on}T00:00:00`)) : null, plural(days, 'dia', 'dias'), wholeKm(itinerary.distance_m)].filter(Boolean).join(' · '),
             next.nights_missing > 0 ? `Falta escolher onde dormir em ${plural(next.nights_missing, 'dia', 'dias')}.` : null,
         ].filter(Boolean).join('. ')}>
+            <HeroWeather next={next} />
             {next.nights_missing > 0 && (
                 <Button title="Escolher onde dormir" kind="go"
                     onPress={() => router.push({ pathname: '/rota/[slug]', params: { slug: itinerary.slug, tab: 'plan' } })} />
@@ -124,6 +128,13 @@ function Hero({ next }: { next: NextRoute | null }) {
             <Button title="Abrir a rota" kind={next.nights_missing > 0 ? 'outline' : 'go'} onPress={open} />
         </HeroCard>
     );
+}
+
+/** O tempo no dia que o cartão mostra; sem data de partida ou sem previsão, nada. */
+function HeroWeather({ next }: { next: NextRoute }) {
+    const { data } = useRouteWeather(next.itinerary.slug);
+
+    return <WeatherLine weather={data?.days.find((d) => d.leg_id === next.leg.id)} color="#FFFFFF" alertColor={colors.caminho} />;
 }
 
 function HeroCard({ label, title, text, children }: { label: string; title: string; text?: string; children: React.ReactNode }) {

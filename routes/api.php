@@ -9,8 +9,10 @@ use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PlanController;
 use App\Http\Controllers\Api\PoiController;
 use App\Http\Controllers\Api\TrackController;
+use App\Http\Controllers\Api\WeatherController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\ItineraryEntryController;
+use App\Http\Controllers\WeatherController as DayWeatherController;
 use Illuminate\Support\Facades\Route;
 
 // Leitura pública (app móvel, Karoo, Garmin...). Com token, inclui o que é do próprio.
@@ -24,6 +26,9 @@ Route::middleware('throttle:120,1')->group(function () {
     Route::get('itineraries/{itinerary}/legs/{leg}/course.{format}', [CourseController::class, 'leg'])
         ->whereNumber('leg')->whereIn('format', ['gpx', 'fit'])->name('api.itineraries.legs.course');
     Route::get('itineraries/{itinerary}', [ItineraryController::class, 'show'])->name('api.itineraries.show');
+    // O tempo num trilho (`dia`, `hora`) e em cada dia de uma rota, como no site.
+    Route::get('tracks/{track}/weather', [DayWeatherController::class, 'track'])->whereNumber('track')->name('api.tracks.weather');
+    Route::get('itineraries/{itinerary}/weather', [DayWeatherController::class, 'itinerary'])->name('api.itineraries.weather');
     Route::get('caminhos', [CaminhoController::class, 'index'])->name('api.caminhos.index');
     Route::get('pois', [PoiController::class, 'index'])->name('api.pois.index');
     Route::get('pois/categories', [PoiController::class, 'categories'])->name('api.pois.categories');
@@ -83,6 +88,9 @@ Route::middleware(['auth:sanctum', 'verified', 'throttle:120,1'])->group(functio
     Route::delete('itineraries/{itinerary}/start', [ItineraryController::class, 'undoStart'])->name('api.itineraries.start.undo');
     Route::post('itineraries/{itinerary}/end', [ItineraryController::class, 'end'])->name('api.itineraries.end');
     Route::delete('itineraries/{itinerary}/end', [ItineraryController::class, 'undoEnd'])->name('api.itineraries.end.undo');
+
+    // Vai chover nos sítios por onde se vai passar?
+    Route::post('weather/rain', [WeatherController::class, 'rain'])->name('api.weather.rain');
 
     Route::get('notifications', [NotificationController::class, 'index'])->name('api.notifications.index');
     Route::post('notifications/read', [NotificationController::class, 'markAsRead'])->name('api.notifications.read');

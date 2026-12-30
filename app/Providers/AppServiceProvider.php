@@ -13,6 +13,8 @@ use App\Routing\BRouter;
 use App\Terrain\CopernicusDem;
 use App\Terrain\ElevationProvider;
 use App\Terrain\NullElevationProvider;
+use App\Weather\OfficialWarnings;
+use App\Weather\OpenMeteo;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Date;
@@ -42,6 +44,18 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(BRouter::class, fn () => new BRouter(
             config('services.brouter.url') ?: null,
             (int) config('services.brouter.timeout', 20),
+        ));
+
+        $this->app->bind(OpenMeteo::class, fn () => new OpenMeteo(
+            (string) config('services.open_meteo.forecast_url'),
+            (string) config('services.open_meteo.archive_url'),
+            config('services.open_meteo.key') ?: null,
+            (int) config('services.open_meteo.daily_limit'),
+        ));
+
+        $this->app->bind(OfficialWarnings::class, fn () => new OfficialWarnings(
+            (string) config('services.weather_warnings.ipma_url'),
+            (string) config('services.weather_warnings.aemet_url'),
         ));
     }
 

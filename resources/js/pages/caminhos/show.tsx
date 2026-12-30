@@ -10,6 +10,7 @@ import { LegsMap } from '@/components/legs-map';
 import { ModeSwitch } from '@/components/mode-switch';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
 import { Button } from '@/components/ui/button';
+import { Climate } from '@/components/weather/climate';
 import { CAMINHOS_TITLE, doCaminho } from '@/lib/caminhos';
 import { formatDistance, formatElevation } from '@/lib/format';
 import { estimateTimes, legColors } from '@/lib/itinerary';
@@ -20,6 +21,7 @@ import type {
     CaminhoPoint,
     CaminhoSummary,
     CaminhoText,
+    ClimatePlace,
     Itinerary,
     TravelMode,
 } from '@/types';
@@ -31,6 +33,8 @@ type Props = {
     points: CaminhoPoint[];
     story: CaminhoText[];
     guide: CaminhoText[];
+    /** Vazio enquanto não se calcula. */
+    climate: ClimatePlace[];
 };
 
 export default function CaminhoShow({
@@ -40,6 +44,7 @@ export default function CaminhoShow({
     points,
     story,
     guide,
+    climate,
 }: Props) {
     const [hovered, setHovered] = useState<number | null>(null);
     const current = caminho.modes.find((m) => m.mode === mode);
@@ -225,6 +230,15 @@ export default function CaminhoShow({
                             Avisos
                         </h2>
                         <CaminhoAlerts points={alerts} showDay />
+                    </section>
+                )}
+
+                {climate.length > 0 && (
+                    <section>
+                        <h2 className="mb-3 font-display text-2xl font-bold">
+                            Quando ir
+                        </h2>
+                        <Climate places={climate} />
                     </section>
                 )}
 

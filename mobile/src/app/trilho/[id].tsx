@@ -10,6 +10,7 @@ import { ElevationProfile } from '@/components/profile';
 import { SealButton } from '@/components/seal-button';
 import { Choice, Sheet } from '@/components/sheet';
 import { WhoSees } from '@/components/track-fields';
+import { TrackWeather } from '@/components/weather';
 import { BackButton, Button, Card, ErrorText, Label, LinkRow, Notice, OfflineBanner, Text, Title, Touch } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { API_URL } from '@/lib/config';
@@ -104,6 +105,7 @@ export default function TrackScreen() {
                             <Text size={13} color={colors.muted}>{data.meta.seals.count === 1 ? 'carimbo' : 'carimbos'}</Text>
                         </View>
                     )}
+                    <TrackWeather trackId={track.id} />
                     <Places trackId={track.id} line={line} />
                     {track.description && <Text color={colors.text} style={{ lineHeight: 22 }}>{track.description}</Text>}
                     {mine && (

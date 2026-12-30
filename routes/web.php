@@ -28,6 +28,7 @@ use App\Http\Controllers\TrackController;
 use App\Http\Controllers\TrackEditorController;
 use App\Http\Controllers\TrackPlaceController;
 use App\Http\Controllers\TrackSplitController;
+use App\Http\Controllers\WeatherController;
 use Illuminate\Support\Facades\Route;
 
 // Página inicial: quem não tem sessão vê o que o james é; quem tem vai para o Início.
@@ -205,5 +206,11 @@ Route::get('tracks/{track}/gpx', [TrackController::class, 'gpx'])->whereNumber('
 // Para aparelhos: só a linha (e os sítios), em GPX ou FIT.
 Route::get('tracks/{track}/percurso.{format}', [CourseController::class, 'track'])
     ->whereNumber('track')->whereIn('format', ['gpx', 'fit'])->name('tracks.course');
+
+// O tempo onde se vai passar, à hora a que se passa. Pede-se depois de a página abrir.
+Route::middleware('throttle:60,1')->group(function () {
+    Route::get('tracks/{track}/tempo', [WeatherController::class, 'track'])->whereNumber('track')->name('tracks.weather');
+    Route::get('rotas/{itinerary}/tempo', [WeatherController::class, 'itinerary'])->name('itineraries.weather');
+});
 
 require __DIR__.'/settings.php';
