@@ -103,4 +103,5 @@
   (o do site é `NextRoute`). Publicar passa por `FeedActions::post()` e juntar paragens por `DayPlan::add()`, no site e na app; `client_ref` evita publicações repetidas.
 - App móvel em `mobile/` (Expo Router, MapLibre; ver `mobile/README.md`). Ecrãs em `src/app`, cálculo do co-piloto em `src/lib/copilot.ts`
   (puro, com testes), gravação em `src/recording` (`recorder.ts` é a única fonte de estado). Barra de baixo em `src/lib/tabs.ts`.
+  O aviso "a gravar" do Android (tempo e km no ecrã bloqueado) é o módulo nativo `modules/recording-notice`, chamado por `src/recording/notice.ts`: troca o aviso do expo-location, com o mesmo id.
   Os ficheiros `*.web.*` só servem para ver a app no browser. Mudar um presenter da API obriga a rever `mobile/src/lib/types.ts`.

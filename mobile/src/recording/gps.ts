@@ -1,4 +1,5 @@
 import * as Location from 'expo-location';
+import { PermissionsAndroid, Platform } from 'react-native';
 
 export const LOCATION_TASK = 'james-recording';
 
@@ -17,6 +18,13 @@ export async function startGps(): Promise<void> {
             notificationColor: '#1E4634',
         },
     });
+}
+
+/** No Android, o aviso "a gravar" só aparece na barra com esta autorização. Sem ela grava na mesma. */
+export async function askForNotice(): Promise<void> {
+    if (Platform.OS === 'android' && Platform.Version >= 33) {
+        await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS).catch(() => undefined);
+    }
 }
 
 export async function stopGps(): Promise<void> {

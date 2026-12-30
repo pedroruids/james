@@ -19,3 +19,5 @@ export async function stopGps(): Promise<void> {
 export async function gpsRunning(): Promise<boolean> {
     return subscription !== null;
 }
+
+export async function askForNotice(): Promise<void> {}

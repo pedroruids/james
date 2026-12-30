@@ -22,6 +22,7 @@ import { activities, colors, modeOf } from '@/lib/theme';
 import type { ItineraryDetail } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
 import { queueEntry, queueStart } from '@/recording/outbox';
+import { askForNotice } from '@/recording/gps';
 import { getRecorder, start } from '@/recording/recorder';
 import { syncPending } from '@/recording/sync';
 import { GUEST } from '@/recording/types';
@@ -97,6 +98,7 @@ function Form({ follow, route }: { follow: Follow | null; route: ItineraryDetail
 
                 return;
             }
+            await askForNotice();
             if (!getRecorder().activity) {
                 const now = new Date();
                 await start({
