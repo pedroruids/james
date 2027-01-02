@@ -14,7 +14,7 @@ import { totalDistance } from '@/lib/stage-split';
 import type { Lodging, SplitPlan, TrackSample } from '@/lib/stage-split';
 import { explore } from '@/routes';
 import { index, show } from '@/routes/tracks';
-import type { SelectOption, TravelMode } from '@/types';
+import type { Ebike, SelectOption, TravelMode } from '@/types';
 
 type Props = {
     track: {
@@ -29,6 +29,8 @@ type Props = {
     lodgings: Lodging[];
     maxDays: number;
     minStageM: number;
+    /** A última bicicleta elétrica que a pessoa indicou. */
+    lastEbike: Ebike | null;
     activityTypes: (SelectOption & { mode: TravelMode | null })[];
     defaults: {
         name: string;
@@ -45,6 +47,7 @@ export default function TrackSplit({
     lodgings,
     maxDays,
     minStageM,
+    lastEbike,
     activityTypes,
     defaults,
 }: Props) {
@@ -108,6 +111,7 @@ export default function TrackSplit({
                     maxDays={maxDays}
                     minDays={2}
                     minStage={minStageM}
+                    lastEbike={lastEbike}
                     startName={defaults.start_name}
                     endName={defaults.end_name}
                     onModeChange={(mode) =>

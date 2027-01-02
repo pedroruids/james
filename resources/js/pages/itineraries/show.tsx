@@ -10,6 +10,7 @@ import { FeedComposer } from '@/components/feed-composer';
 import { FeedEntry } from '@/components/feed-entry';
 import ItinerarySharingController from '@/actions/App/Http/Controllers/ItinerarySharingController';
 import RatingController from '@/actions/App/Http/Controllers/RatingController';
+import { BatteryBadge } from '@/components/battery-badge';
 import { DayStops } from '@/components/day-stops';
 import { ItinerarySharingPanel } from '@/components/itinerary-sharing';
 import { LegsMap } from '@/components/legs-map';
@@ -23,6 +24,7 @@ import { WeatherBadge } from '@/components/weather/weather-badge';
 import { usePlaceFinder } from '@/hooks/use-place-finder';
 import type { ListedPlace } from '@/hooks/use-place-finder';
 import { useRouteWeather } from '@/hooks/use-weather';
+import { batteryLevel, batteryShare } from '@/lib/ebike';
 import { formatDistance, formatElevation } from '@/lib/format';
 import {
     entryStyles,
@@ -49,6 +51,7 @@ import {
 import { index as poisIndex, show as showPoi } from '@/routes/pois';
 import type {
     CrewMember,
+    Ebike,
     Itinerary,
     ItineraryLeg,
     ItinerarySharing,
@@ -78,6 +81,8 @@ type Props = {
     /** Quem faz a rota; só para o dono e os convidados. */
     crew: CrewMember[] | null;
     canStart: boolean;
+    /** Só para o dono e os convidados. */
+    ebike: Ebike | null;
 };
 
 type Point = { lat: number; lon: number };
@@ -103,6 +108,7 @@ export default function ItineraryShow({
     stops,
     crew,
     canStart,
+    ebike,
 }: Props) {
     const { url, props } = usePage();
     const { auth } = props;
@@ -239,6 +245,7 @@ export default function ItineraryShow({
                                         >
                                             <StageButton
                                                 leg={stage}
+                                                ebike={ebike}
                                                 startsOn={itinerary.starts_on}
                                                 weather={weatherOf(stage.id)}
                                                 selected={
@@ -283,6 +290,7 @@ export default function ItineraryShow({
                                                     >
                                                         <StageButton
                                                             leg={alt}
+                                                            ebike={ebike}
                                                             selected={
                                                                 alt.id ===
                                                                 selectedId
@@ -302,6 +310,7 @@ export default function ItineraryShow({
                                         <li key={alt.id}>
                                             <StageButton
                                                 leg={alt}
+                                                ebike={ebike}
                                                 selected={alt.id === selectedId}
                                                 onClick={() =>
                                                     setSelectedId(alt.id)
@@ -612,18 +621,23 @@ function StageWeatherPanel({ weather }: { weather?: StageWeather }) {
 
 function StageButton({
     leg,
+    ebike,
     startsOn = null,
     weather,
     selected,
     onClick,
 }: {
     leg: ItineraryLeg;
+    ebike: Ebike | null;
     startsOn?: string | null;
     weather?: StageWeather;
     selected: boolean;
     onClick: () => void;
 }) {
     const optional = leg.kind === 'optional';
+    const share = ebike
+        ? batteryShare(ebike, leg.track.distance_m, leg.track.elevation_gain_m)
+        : null;
 
     return (
         <button
@@ -660,6 +674,9 @@ function StageButton({
                     · ↑ {formatElevation(leg.track.elevation_gain_m)}
                 </span>
                 <WeatherBadge weather={weather} />
+                {share !== null && batteryLevel(share) !== 'ok' && (
+                    <BatteryBadge share={share} />
+                )}
             </span>
             <span className="shrink-0 font-display text-lg font-bold">
                 {formatDistance(leg.track.distance_m)}

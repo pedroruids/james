@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ActivityType;
+use App\Enums\BatteryAssist;
 use App\Enums\FeedVisibility;
 use App\Enums\ItineraryVisibility;
 use App\Enums\MemberRole;
@@ -39,6 +40,8 @@ use Illuminate\Support\Str;
  * @property TravelMode|null $mode
  * @property int|null $source_itinerary_id
  * @property Carbon|null $starts_on
+ * @property int|null $battery_wh
+ * @property BatteryAssist|null $battery_assist
  */
 #[Fillable(['name', 'description', 'activity_type', 'visibility', 'feed_visibility', 'starts_on'])]
 #[Hidden(['share_token'])]
@@ -115,6 +118,8 @@ class Itinerary extends Model
             'feed_visibility' => FeedVisibility::class,
             'mode' => TravelMode::class,
             'starts_on' => 'date',
+            'battery_wh' => 'integer',
+            'battery_assist' => BatteryAssist::class,
         ];
     }
 

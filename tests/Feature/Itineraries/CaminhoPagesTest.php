@@ -374,4 +374,19 @@ class CaminhoPagesTest extends TestCase
             'location' => DB::raw(sprintf('ST_SetSRID(ST_MakePoint(%F, %F), 4326)', -8.6, $lat)),
         ]);
     }
+
+    public function test_an_electric_bike_goes_with_the_copy_of_a_bike_plan(): void
+    {
+        $this->caminho();
+        Itinerary::query()->where('mode', 'bike')->update(['activity_type' => 'gravel']);
+        $user = User::factory()->create();
+        $ebike = ['battery_wh' => 750, 'assist' => 'turbo'];
+
+        $this->actingAs($user)->create(['modo' => 'bicicleta', 'ebike' => $ebike])->assertSessionHasNoErrors();
+        $this->create(['ebike' => $ebike])->assertSessionHasNoErrors();
+
+        $this->assertSame([750, null], $user->itineraries()->orderBy('id')->pluck('battery_wh')->all());
+        $this->get(route('caminhos.start', 'teste'))
+            ->assertInertia(fn (Assert $page) => $page->where('lastEbike', $ebike));
+    }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\TravelMode;
 use App\Itineraries\DayPlan;
+use App\Itineraries\Ebike;
 use App\Itineraries\StageAdjuster;
 use App\Itineraries\StagePlanner;
 use App\Models\Itinerary;
@@ -40,7 +41,8 @@ class ItineraryStagesController extends Controller
         $profile = $line->profile;
         $lodgings = $this->planner->routeLodgings($line);
         $current = $this->adjuster->current($line);
-        $mode = $itinerary->activity_type->travelMode() ?? TravelMode::Foot;
+        $ebike = Ebike::of($itinerary);
+        $mode = $itinerary->activity_type->travelMode() ?? ($ebike === null ? TravelMode::Foot : TravelMode::Bike);
         $days = $request->integer('dias');
         // Com um salto a meio da rota não dá para a repartir toda de novo.
         $canReplan = $line->fixedEnds() === [] && $profile->distanceM() >= StagePlanner::MIN_TRACK_M;
@@ -69,6 +71,8 @@ class ItineraryStagesController extends Controller
             'maxDays' => fn () => max(count($line->pieces), $this->planner->maxDays($profile)),
             'canReplan' => $canReplan,
             'minStageM' => StagePlanner::MIN_STAGE_M,
+            'ebike' => $ebike,
+            'lastEbike' => fn () => Ebike::lastOf($request->user()),
         ]);
     }
 
@@ -85,7 +89,9 @@ class ItineraryStagesController extends Controller
             'cuts.*.name' => ['required', 'string', 'max:'.StagePlanner::MAX_NAME],
             // Onde se escolheu dormir: entra no plano dos dias.
             'cuts.*.poi_id' => ['nullable', 'integer'],
+            ...Ebike::rules(),
         ], attributes: [
+            ...Ebike::attributes(),
             'start_name' => 'início',
             'end_name' => 'fim',
             'cuts' => 'etapas',
@@ -103,6 +109,9 @@ class ItineraryStagesController extends Controller
             throw ValidationException::withMessages(['cuts' => $e->getMessage()]);
         }
 
+        if (array_key_exists('ebike', $data)) {
+            Ebike::save($itinerary, $data['ebike']);
+        }
         $plan->sleepAtEnds(
             $itinerary,
             array_map(fn (array $cut) => isset($cut['poi_id']) ? (int) $cut['poi_id'] : null, array_values($data['cuts'])),

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\TravelMode;
 use App\Itineraries\CaminhoPresenter;
+use App\Itineraries\Ebike;
 use App\Itineraries\ItineraryPresenter;
 use App\Itineraries\PlanCopier;
 use App\Itineraries\PlanSpan;
@@ -119,6 +120,7 @@ class CaminhoController extends Controller
             'dailyMinutes' => $mode->dailyMinutes(),
             'canLink' => $router->available(),
             'maxDays' => StagePlanner::MAX_DAYS,
+            'lastEbike' => Ebike::lastOf($request->user()),
         ]);
     }
 
@@ -165,9 +167,10 @@ class CaminhoController extends Controller
             'beyond' => ['nullable', 'string', 'max:100'],
             'days' => ['nullable', 'integer', 'min:1', 'max:'.StagePlanner::MAX_DAYS],
             'starts_on' => ['nullable', 'date_format:Y-m-d'],
+            ...Ebike::rules(),
         ], ['end_m.gt' => 'Escolhe um fim que fique depois do início.'], [
             'modo' => 'modo', 'start_m' => 'início', 'start_name' => 'início', 'end_m' => 'fim', 'end_name' => 'fim',
-            'days' => 'dias', 'starts_on' => 'data de início',
+            'days' => 'dias', 'starts_on' => 'data de início', ...Ebike::attributes(),
         ]);
 
         [$mode, $plan] = $this->plan($request, $caminho);
@@ -194,6 +197,8 @@ class CaminhoController extends Controller
                     isset($data['starts_on']) ? Carbon::parse($data['starts_on']) : null,
                     isset($data['days']) ? (int) $data['days'] : null,
                 );
+
+                Ebike::save($copy, $data['ebike'] ?? null);
 
                 if ($beyond !== null) {
                     $extender->extend($request->user(), $copy, RouteExtender::AFTER, $beyond['key']);

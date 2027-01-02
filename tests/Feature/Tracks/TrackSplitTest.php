@@ -230,4 +230,19 @@ class TrackSplitTest extends TestCase
             ->get(route('tracks.split', $track))
             ->assertRedirect(route('tracks.show', $track));
     }
+
+    public function test_the_electric_bike_goes_with_the_new_route_unless_it_is_on_foot(): void
+    {
+        $track = $this->track();
+        $ebike = ['battery_wh' => 500, 'assist' => 'tour'];
+
+        $this->actingAs($track->user)
+            ->post(route('tracks.split.store', $track), $this->payload(['activity_type' => 'gravel', 'ebike' => $ebike]))
+            ->assertSessionHasNoErrors();
+        $this->post(route('tracks.split.store', $track), $this->payload(['ebike' => $ebike]))->assertSessionHasNoErrors();
+
+        $this->assertSame([500, null], Itinerary::query()->orderBy('id')->pluck('battery_wh')->all());
+        $this->get(route('tracks.split', $track))
+            ->assertInertia(fn (Assert $page) => $page->where('lastEbike', $ebike));
+    }
 }

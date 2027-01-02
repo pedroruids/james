@@ -6,6 +6,7 @@ use App\Enums\ActivityType;
 use App\Enums\ItineraryVisibility;
 use App\Enums\TravelMode;
 use App\Itineraries\DayPlan;
+use App\Itineraries\Ebike;
 use App\Itineraries\LegReshaper;
 use App\Itineraries\StagePlanner;
 use App\Itineraries\TrackSplitter;
@@ -70,6 +71,7 @@ class TrackSplitController extends Controller
             'lodgings' => fn () => $lodgings,
             'maxDays' => fn () => $this->planner->maxDays($profile),
             'minStageM' => StagePlanner::MIN_STAGE_M,
+            'lastEbike' => fn () => Ebike::lastOf($request->user()),
             'activityTypes' => fn () => array_map(fn (ActivityType $type) => [
                 'value' => $type->value,
                 'label' => $type->label(),
@@ -101,7 +103,9 @@ class TrackSplitController extends Controller
             'cuts.*.name' => ['required', 'string', 'max:'.StagePlanner::MAX_NAME],
             // Onde se escolheu dormir: entra no plano dos dias.
             'cuts.*.poi_id' => ['nullable', 'integer'],
+            ...Ebike::rules(),
         ], attributes: [
+            ...Ebike::attributes(),
             'name' => 'nome',
             'activity_type' => 'atividade',
             'visibility' => 'visibilidade',
@@ -129,6 +133,7 @@ class TrackSplitController extends Controller
             throw ValidationException::withMessages(['cuts' => $e->getMessage()]);
         }
 
+        Ebike::save($itinerary, $data['ebike'] ?? null);
         $plan->sleepAtEnds(
             $itinerary,
             array_map(fn (array $cut) => isset($cut['poi_id']) ? (int) $cut['poi_id'] : null, array_values($data['cuts'])),

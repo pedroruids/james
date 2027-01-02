@@ -32,6 +32,8 @@
 - Ajustar as etapas de uma rota (`/rotas/{slug}/etapas`, `ItineraryStagesController`): `RouteLine` junta as etapas numa linha só, `StageAdjuster` guarda
   (etapas iguais ficam com o mesmo trilho; notas e variantes passam para a etapa certa). A página e a de dividir usam `components/stage-editor.tsx`;
   `balanceCuts` em `lib/stage-split.ts` segue as regras do `StagePlanner::cuts()`.
+- Bicicleta elétrica: `itineraries.battery_wh` + `battery_assist` (`App\Itineraries\Ebike` valida, guarda e lembra a última). O gasto (por km e por metro de subida) e os limites dos
+  avisos estão só em `lib/ebike.ts`; mostram-se ao dividir, ao ajustar, em "Fazer este Caminho" (`components/ebike-fields.tsx`) e nos dias da rota (`battery-badge.tsx`, só com `viewPlan`).
 - Adicionar e remover etapas (`/rotas/{slug}/etapas/adicionar`, `ItineraryExtensionController`): `RouteExtender` vê que planos oficiais do mesmo modo passam a menos de 1 km
   da ponta da rota e encadeia Caminhos (Santiago para Finisterra). Uma ponta a meio de uma etapa passa a ser essa etapa inteira, se ninguém lá dorme. `beyond()` dá os destinos
   depois do fim de um Caminho a "Fazer este Caminho". Frontend: `components/route-stages.tsx`; `LegsMap` com `preview` mostra um sítio antes de o escolher.

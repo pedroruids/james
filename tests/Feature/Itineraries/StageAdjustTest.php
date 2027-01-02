@@ -206,4 +206,38 @@ class StageAdjustTest extends TestCase
             ->get(route('itineraries.stages.edit', $itinerary))
             ->assertRedirect(route('itineraries.edit', $itinerary));
     }
+
+    public function test_the_electric_bike_is_kept_and_only_shown_to_who_rides_along(): void
+    {
+        [$itinerary] = $this->route();
+        $itinerary->update(['activity_type' => 'gravel']);
+        $tracks = $itinerary->stages()->pluck('track_id')->all();
+        $cuts = [[100, 'Vila'], [200, 'Serra']];
+        $ebike = ['battery_wh' => 625, 'assist' => 'eco'];
+
+        $this->save($itinerary, $cuts, ['ebike' => $ebike])->assertSessionHasNoErrors();
+        $this->assertSame($tracks, $itinerary->stages()->pluck('track_id')->all());
+
+        $this->get(route('itineraries.stages.edit', $itinerary))
+            ->assertInertia(fn (Assert $page) => $page->where('ebike', $ebike)->where('lastEbike', $ebike));
+        $this->get(route('itineraries.show', $itinerary))
+            ->assertInertia(fn (Assert $page) => $page->where('ebike', $ebike));
+        $this->actingAs(User::factory()->create())->get(route('itineraries.show', $itinerary))
+            ->assertInertia(fn (Assert $page) => $page->where('ebike', null));
+
+        // Sem falar na bicicleta, fica a que estava; null tira-a.
+        $this->save($itinerary, $cuts)->assertSessionHasNoErrors();
+        $this->assertSame(625, $itinerary->refresh()->battery_wh);
+        $this->save($itinerary, $cuts, ['ebike' => null])->assertSessionHasNoErrors();
+        $this->assertNull($itinerary->refresh()->battery_wh);
+    }
+
+    public function test_the_battery_has_to_make_sense(): void
+    {
+        [$itinerary] = $this->route();
+
+        $this->save($itinerary, [[100, 'Vila']], ['ebike' => ['battery_wh' => 5, 'assist' => 'max']])
+            ->assertSessionHasErrors(['ebike.battery_wh', 'ebike.assist']);
+        $this->assertSame(3, $itinerary->stages()->count());
+    }
 }

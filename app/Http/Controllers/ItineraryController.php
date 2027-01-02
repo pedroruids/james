@@ -7,6 +7,7 @@ use App\Enums\ActivityType;
 use App\Enums\FeedVisibility;
 use App\Enums\ItineraryVisibility;
 use App\Itineraries\DayPlan;
+use App\Itineraries\Ebike;
 use App\Itineraries\GpxWriter;
 use App\Itineraries\ItineraryPresenter;
 use App\Itineraries\RouteHeader;
@@ -119,6 +120,8 @@ class ItineraryController extends Controller
             'canPost' => $canPost,
             // Onde se dorme e come: só para o dono e os convidados.
             'stops' => $user?->can('viewPlan', $itinerary) ? $plan->stops($itinerary) : null,
+            // Para avisar dos dias em que a bateria não chega.
+            'ebike' => $user?->can('viewPlan', $itinerary) ? Ebike::of($itinerary) : null,
             'membership' => $user ? $itinerary->members()->where('user_id', $user->id)->first(['id', 'role']) : null,
             // Quem faz a rota e quem já começou.
             'crew' => $this->presenter->crew($itinerary, $user),
