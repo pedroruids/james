@@ -1,6 +1,7 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { Minus, Plus } from 'lucide-react';
+import { BatteryCharging, Minus, Plus } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { EbikeFields } from '@/components/ebike-fields';
 import InputError from '@/components/input-error';
 import { selectClass } from '@/components/itinerary-settings-fields';
 import { LegsMap } from '@/components/legs-map';
@@ -15,6 +16,14 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useSmallScreen } from '@/hooks/use-small-screen';
 import { CAMINHOS_TITLE, caminhoNoun, doCaminho } from '@/lib/caminhos';
+import {
+    batteryLevel,
+    batteryPercent,
+    dailyShares,
+    daysThatFit,
+    evenEnds,
+    isComplete,
+} from '@/lib/ebike';
 import { formatDistance, formatDuration } from '@/lib/format';
 import { travelMinutes } from '@/lib/itinerary';
 import {
@@ -33,7 +42,13 @@ import {
     start,
     store,
 } from '@/routes/caminhos';
-import type { Bbox, CaminhoSummary, ItineraryLeg, TravelMode } from '@/types';
+import type {
+    Bbox,
+    CaminhoSummary,
+    Ebike,
+    ItineraryLeg,
+    TravelMode,
+} from '@/types';
 
 type Props = {
     caminho: CaminhoSummary;
@@ -47,6 +62,8 @@ type Props = {
     /** O servidor sabe calcular o caminho de um ponto qualquer até ao Caminho. */
     canLink: boolean;
     maxDays: number;
+    /** A última bicicleta elétrica que a pessoa indicou. */
+    lastEbike: Ebike | null;
 };
 
 type Point = { lat: number; lon: number };
@@ -76,6 +93,7 @@ function Planner({
     dailyMinutes,
     canLink,
     maxDays,
+    lastEbike,
 }: Props) {
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
     const total = totalDistance(samples);
@@ -93,6 +111,7 @@ function Planner({
     const [marking, setMarking] = useState<'start' | 'end'>('start');
     const [days, setDays] = useState<number | null>(null);
     const [startsOn, setStartsOn] = useState('');
+    const [chosenEbike, setEbike] = useState<Ebike | null>(null);
     const [saving, setSaving] = useState(false);
 
     const link = useLink(
@@ -118,6 +137,46 @@ function Planner({
         sampleAt(samples, from.distance_m)[4];
     const minutes = travelMinutes(onCaminho + linkM, Math.max(0, gain), mode);
     const suggested = Math.max(1, Math.ceil(minutes / dailyMinutes));
+    const ebike = mode === 'bike' ? chosenEbike : null;
+    const battery = useMemo(() => {
+        if (!isComplete(ebike) || !valid) {
+            return null;
+        }
+
+        // Aproximado: no servidor, a ligação e onde se dorme mexem um pouco nos dias.
+        const ends =
+            days === null
+                ? [
+                      ...places
+                          .map((p) => p.distance_m)
+                          .filter(
+                              (m) =>
+                                  m > from.distance_m + 1 &&
+                                  m < to.distance_m - 1,
+                          ),
+                      to.distance_m,
+                  ]
+                : evenEnds(samples, from.distance_m, to.distance_m, days);
+        const shares = dailyShares(ebike, samples, from.distance_m, ends);
+        const over = shares.filter((s) => batteryLevel(s) === 'over').length;
+
+        return {
+            days: shares.length,
+            over,
+            most: Math.max(...shares),
+            fit:
+                over > 0
+                    ? daysThatFit(
+                          ebike,
+                          samples,
+                          from.distance_m,
+                          to.distance_m,
+                          shares.length,
+                          maxDays,
+                      )
+                    : null,
+        };
+    }, [ebike, valid, days, places, samples, from, to, maxDays]);
     const minimum = current?.compostela_km;
     // A Compostela conta os últimos quilómetros até Santiago.
     const reachesEnd = total - to.distance_m < ON_ROUTE_M;
@@ -218,6 +277,7 @@ function Planner({
                         : null,
                 days,
                 starts_on: startsOn || null,
+                ebike,
             },
             {
                 onStart: () => setSaving(true),
@@ -293,6 +353,13 @@ function Planner({
                                     }
                                 />
                             </div>
+                            {mode === 'bike' && (
+                                <EbikeFields
+                                    value={chosenEbike}
+                                    last={lastEbike}
+                                    onChange={setEbike}
+                                />
+                            )}
                         </div>
 
                         <div className="grid gap-2">
@@ -483,6 +550,49 @@ function Planner({
                                 </p>
                             )}
                             <InputError message={errors.days} />
+                            {battery && (
+                                <div
+                                    className="grid gap-2 rounded-xl border bg-card p-3 text-sm"
+                                    aria-live="polite"
+                                >
+                                    {battery.over > 0 ? (
+                                        <p className="font-semibold text-variant">
+                                            {battery.days === 1
+                                                ? 'A bateria não chega para este dia'
+                                                : `A bateria não chega em ${battery.over} de ${battery.days} dias`}
+                                            : o mais duro pede cerca de{' '}
+                                            {batteryPercent(battery.most)}.
+                                        </p>
+                                    ) : (
+                                        <p className="font-semibold text-forest">
+                                            Uma carga por dia chega: o dia mais
+                                            duro gasta cerca de{' '}
+                                            {batteryPercent(battery.most)}.
+                                        </p>
+                                    )}
+                                    {battery.fit !== null && (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            className="w-fit"
+                                            onClick={() => setDays(battery.fit)}
+                                        >
+                                            <BatteryCharging /> Fazer em{' '}
+                                            {battery.fit} dias
+                                        </Button>
+                                    )}
+                                    <p className="text-xs text-muted-foreground">
+                                        Estimativa pela distância e pela subida,
+                                        a sair todos os dias com a bateria
+                                        cheia.
+                                        {link.line &&
+                                            ` Não conta com a ligação até ao ${noun}.`}
+                                        {further &&
+                                            ` Não conta com as etapas depois de ${to.name}.`}
+                                    </p>
+                                </div>
+                            )}
                         </fieldset>
 
                         <div className="grid gap-2">

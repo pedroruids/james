@@ -1,5 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import {
+    BatteryCharging,
     BedDouble,
     Bike,
     Footprints,
@@ -13,6 +14,8 @@ import {
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
+import { BatteryBadge } from '@/components/battery-badge';
+import { EbikeFields } from '@/components/ebike-fields';
 import InputError from '@/components/input-error';
 import { selectClass } from '@/components/itinerary-settings-fields';
 import { ResizableMapFrame } from '@/components/resizable-map-frame';
@@ -21,6 +24,13 @@ import { SplitProfile } from '@/components/split-profile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import {
+    batteryLevel,
+    dailyShares,
+    daysThatFit,
+    emptyAt,
+    isComplete,
+} from '@/lib/ebike';
 import { formatDistance, formatElevation } from '@/lib/format';
 import { estimateTimes } from '@/lib/itinerary';
 import {
@@ -44,13 +54,15 @@ import type {
     TrackSample,
 } from '@/lib/stage-split';
 import { cn } from '@/lib/utils';
-import type { TravelMode } from '@/types';
+import type { Ebike, TravelMode } from '@/types';
 
 /** O que se guarda: nomes das pontas e fins de etapa. */
 export type StagesPayload = {
     start_name: string;
     end_name: string;
     cuts: { distance_m: number; name: string; poi_id: number | null }[];
+    /** Null se a bicicleta não for elétrica. */
+    ebike: Ebike | null;
 };
 
 type Props = {
@@ -67,6 +79,9 @@ type Props = {
     canReplan?: boolean;
     startName: string;
     endName: string;
+    /** A bicicleta elétrica guardada na rota, e a última que a pessoa indicou. */
+    ebike?: Ebike | null;
+    lastEbike: Ebike | null;
     /** Sem isto não se pode trocar entre a pé e de bicicleta. */
     onModeChange?: (mode: TravelMode) => void;
     /** O botão de voltar atrás: à sugestão, ou ao que está guardado. */
@@ -106,6 +121,8 @@ export function StageEditor({
     canReplan = true,
     startName: initialStart,
     endName: initialEnd,
+    ebike: initialEbike = null,
+    lastEbike,
     onModeChange,
     resetTo,
     children,
@@ -114,6 +131,7 @@ export function StageEditor({
     const [cuts, setCuts] = useState<StageCut[]>(() => cutsFromPlan(plan));
     const [startName, setStartName] = useState(initialStart);
     const [endName, setEndName] = useState(initialEnd);
+    const [chosenEbike, setEbike] = useState(initialEbike);
     const [moved, setMoved] = useState(false);
     const [highlighted, setHighlighted] = useState<number | null>(null);
     const [planning, setPlanning] = useState(false);
@@ -127,6 +145,35 @@ export function StageEditor({
         return { distance: end - ends[i], gain: to[4] - from[4] };
     });
     const days = stages.length;
+    const ebike = plan.mode === 'bike' ? chosenEbike : null;
+    const battery = isComplete(ebike) ? ebike : null;
+    /** Parte da bateria que cada dia gasta, saindo sempre com ela cheia. */
+    const shares = battery
+        ? dailyShares(battery, samples, 0, ends.slice(1))
+        : null;
+    const emptyPoints = ends
+        .slice(1)
+        .map((end, i) =>
+            battery ? emptyAt(battery, samples, ends[i], end) : null,
+        );
+    const overDays = (shares ?? []).flatMap((share, i) =>
+        batteryLevel(share) === 'over' ? [i + 1] : [],
+    );
+    const tight = (shares ?? []).some((s) => batteryLevel(s) === 'tight');
+    const fitDays =
+        battery && canReplan && overDays.length > 0
+            ? daysThatFit(
+                  battery,
+                  samples,
+                  0,
+                  total,
+                  Math.max(2, days),
+                  maxDays,
+              )
+            : null;
+    const ebikeChanged =
+        ebike?.battery_wh !== initialEbike?.battery_wh ||
+        ebike?.assist !== initialEbike?.assist;
     const edited =
         moved || startName !== initialStart || endName !== initialEnd;
     const canBalance =
@@ -229,6 +276,7 @@ export function StageEditor({
             name: cut.name.trim() || markName(cut.distance_m),
             poi_id: cut.poi_id,
         })),
+        ebike,
     };
     const error =
         errors.cuts ??
@@ -335,6 +383,66 @@ export function StageEditor({
                 )}
             </div>
 
+            {plan.mode === 'bike' && (
+                <section className="flex flex-wrap items-start gap-x-8 gap-y-3 rounded-xl border bg-card p-3">
+                    <EbikeFields
+                        value={chosenEbike}
+                        last={lastEbike}
+                        onChange={setEbike}
+                    />
+                    {shares && (
+                        <div
+                            className="grid max-w-xl min-w-64 flex-1 gap-2 text-sm"
+                            aria-live="polite"
+                        >
+                            {overDays.length > 0 ? (
+                                <p className="font-semibold text-variant">
+                                    A bateria não chega para {dayList(overDays)}
+                                    .
+                                </p>
+                            ) : (
+                                <p className="font-semibold text-forest">
+                                    {tight
+                                        ? 'Uma carga por dia chega, mas há dias à justa.'
+                                        : 'Uma carga por dia chega para todos os dias.'}
+                                </p>
+                            )}
+                            {overDays.length > 0 && (
+                                <p>
+                                    Encurta{' '}
+                                    {overDays.length === 1
+                                        ? 'esse dia'
+                                        : 'esses dias'}
+                                    , pede menos ajuda ao motor ou conta com uma
+                                    paragem para carregar.
+                                </p>
+                            )}
+                            {fitDays !== null && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="w-fit"
+                                    disabled={planning}
+                                    onClick={() => replan(plan.mode, fitDays)}
+                                >
+                                    <BatteryCharging /> Repartir por {fitDays}{' '}
+                                    dias
+                                </Button>
+                            )}
+                            <p className="text-xs text-muted-foreground">
+                                Estimativa pela distância
+                                {hasElevation
+                                    ? ' e pela subida'
+                                    : ' (este trilho não tem altitude, e as subidas gastam muito mais)'}
+                                , a sair todos os dias com a bateria cheia. O
+                                frio, o vento e a carga gastam mais.
+                            </p>
+                        </div>
+                    )}
+                </section>
+            )}
+
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
                 <ol className="order-2 flex flex-col gap-2 lg:order-1 lg:w-96 lg:shrink-0">
                     <li>
@@ -372,6 +480,17 @@ export function StageEditor({
                                         · {time(stage.distance, stage.gain)}
                                     </span>
                                 </div>
+
+                                {shares && (
+                                    <BatteryBadge
+                                        share={shares[i]}
+                                        detail={
+                                            emptyPoints[i] === null
+                                                ? undefined
+                                                : `Deve acabar ao fim de ${formatDistance(emptyPoints[i] - ends[i])}, a ${formatDistance(ends[i + 1] - emptyPoints[i])} do destino.`
+                                        }
+                                    />
+                                )}
 
                                 <NameField
                                     label="Acaba em"
@@ -463,8 +582,20 @@ export function StageEditor({
                             cuts={cuts}
                             hasElevation={hasElevation}
                             minStage={minStage}
+                            withoutBattery={emptyPoints.flatMap(
+                                (point, i): [number, number][] =>
+                                    point === null
+                                        ? []
+                                        : [[point, ends[i + 1]]],
+                            )}
                             onMove={move}
                         />
+                        {overDays.length > 0 && (
+                            <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+                                <span className="h-1.5 w-5 rounded bg-variant" />
+                                Já sem bateria
+                            </p>
+                        )}
                     </section>
                     <p className="text-sm text-muted-foreground">
                         Arrasta os números amarelos, no mapa ou na altimetria,
@@ -475,9 +606,24 @@ export function StageEditor({
                 </div>
             </div>
 
-            {children({ days, planning, edited, payload, error })}
+            {children({
+                days,
+                planning,
+                edited: edited || ebikeChanged,
+                payload,
+                error,
+            })}
         </>
     );
+}
+
+/** "o dia 2", "os dias 2 e 5". */
+function dayList(days: number[]): string {
+    const last = days[days.length - 1];
+
+    return days.length === 1
+        ? `o dia ${last}`
+        : `os dias ${days.slice(0, -1).join(', ')} e ${last}`;
 }
 
 function NameField({

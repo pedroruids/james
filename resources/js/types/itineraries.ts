@@ -144,6 +144,12 @@ export type Itinerary = ItinerarySummary & {
     poi_groups: Record<number, Partial<Record<PoiGroup, number>>>;
 };
 
+/** Quanta ajuda se pede ao motor. */
+export type EbikeAssist = 'eco' | 'tour' | 'turbo';
+
+/** Bicicleta elétrica com que se faz a rota. */
+export type Ebike = { battery_wh: number; assist: EbikeAssist };
+
 export type PoiGroup = 'dormir' | 'comer' | 'ver' | 'servicos';
 
 export type ReusableTrack = {

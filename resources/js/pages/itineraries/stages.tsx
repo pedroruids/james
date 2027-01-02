@@ -9,6 +9,7 @@ import { Spinner } from '@/components/ui/spinner';
 import type { Lodging, SplitPlan, TrackSample } from '@/lib/stage-split';
 import { library } from '@/routes';
 import { edit, show } from '@/routes/itineraries';
+import type { Ebike } from '@/types';
 
 type Props = {
     itinerary: {
@@ -24,6 +25,9 @@ type Props = {
     maxDays: number;
     canReplan: boolean;
     minStageM: number;
+    ebike: Ebike | null;
+    /** A última bicicleta elétrica que a pessoa indicou. */
+    lastEbike: Ebike | null;
 };
 
 export default function ItineraryStages({
@@ -34,6 +38,8 @@ export default function ItineraryStages({
     maxDays,
     canReplan,
     minStageM,
+    ebike,
+    lastEbike,
 }: Props) {
     const [saving, setSaving] = useState(false);
 
@@ -78,6 +84,8 @@ export default function ItineraryStages({
                     maxDays={maxDays}
                     minDays={1}
                     minStage={minStageM}
+                    ebike={ebike}
+                    lastEbike={lastEbike}
                     canReplan={canReplan}
                     startName={itinerary.start_name}
                     endName={itinerary.end_name}

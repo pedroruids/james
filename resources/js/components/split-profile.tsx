@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
+import { legColors } from '@/lib/itinerary';
 import { publishHoverPoint } from '@/lib/map-hover';
 import {
     cutRange,
@@ -21,6 +22,8 @@ type Props = {
     cuts: StageCut[];
     hasElevation: boolean;
     minStage: number;
+    /** Bocados (m) que já ficam para lá da bateria. */
+    withoutBattery?: [number, number][];
     onMove: (index: number, distance: number) => void;
 };
 
@@ -33,6 +36,7 @@ export function SplitProfile({
     cuts,
     hasElevation,
     minStage,
+    withoutBattery = [],
     onMove,
 }: Props) {
     const frame = useRef<HTMLDivElement>(null);
@@ -105,6 +109,17 @@ export function SplitProfile({
                                 />
                             </clipPath>
                         ))}
+                        <clipPath id="stage-clip-battery">
+                            {withoutBattery.map(([from, to], i) => (
+                                <rect
+                                    key={i}
+                                    x={(from / total) * WIDTH}
+                                    y={0}
+                                    width={((to - from) / total) * WIDTH}
+                                    height={HEIGHT}
+                                />
+                            ))}
+                        </clipPath>
                     </defs>
                     {ends.slice(1).map((_, i) => (
                         <path
@@ -114,6 +129,13 @@ export function SplitProfile({
                             clipPath={`url(#stage-clip-${i})`}
                         />
                     ))}
+                    {withoutBattery.length > 0 && (
+                        <path
+                            d={area}
+                            fill={legColors.optional}
+                            clipPath="url(#stage-clip-battery)"
+                        />
+                    )}
                 </svg>
                 {cuts.map((cut, i) => (
                     <div

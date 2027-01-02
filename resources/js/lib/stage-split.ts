@@ -312,7 +312,7 @@ export function balanceCuts(
     return result;
 }
 
-function distanceAtEffort(
+export function distanceAtEffort(
     effort: (distance: number) => number,
     target: number,
     from: number,
